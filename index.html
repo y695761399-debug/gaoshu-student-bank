@@ -8,18 +8,38 @@
   <script>
     (function () {
       var host = location.hostname;
-      window.__GAOSHU_BASE__ = (location.protocol === 'https:' && host === 'y695761399-debug.github.io')
-        ? 'https://cdn.jsdelivr.net/gh/y695761399-debug/gaoshu-student-bank@e583540168d34bf79c3742866c0be2a215978136/'
+      var online = location.protocol === 'https:' && host === 'y695761399-debug.github.io';
+      var commit = '__GAOSHU_COMMIT__';
+      var ver = '20261217opt1';
+      window.20261217opt1 = ver;
+      window.__GAOSHU_BASE__ = online
+        ? 'https://cdn.jsdelivr.net/gh/y695761399-debug/gaoshu-student-bank@' + commit + '/'
         : '';
-      window.__GAOSHU_VER__ = '20261219g';
+      window.__GAOSHU_USE_FALLBACK__ = false;
       window.__addCss = function (href) {
+        var base = window.__GAOSHU_BASE__ || '';
         var l = document.createElement('link');
         l.rel = 'stylesheet';
-        l.href = window.__GAOSHU_BASE__ + href;
+        l.href = base + href;
         document.head.appendChild(l);
+        if (base) {
+          var done = false;
+          var timer = setTimeout(function () { fallback(); }, 5000);
+          function fallback() {
+            if (done) return;
+            done = true;
+            window.__GAOSHU_USE_FALLBACK__ = true;
+            var l2 = document.createElement('link');
+            l2.rel = 'stylesheet';
+            l2.href = href;
+            document.head.appendChild(l2);
+          }
+          l.onerror = fallback;
+          l.onload = function () { done = true; clearTimeout(timer); };
+        }
       };
-      window.__addCss('vendor/katex/katex.min.css?v=20261217e');
-      window.__addCss('style.css?v=' + window.__GAOSHU_VER__);
+      window.__addCss('vendor/katex/katex.min.css?v=' + ver);
+      window.__addCss('style.css?v=' + ver);
     })();
   </script>
 </head>
@@ -101,23 +121,51 @@
 
   <script>
     (function () {
-      var base = window.__GAOSHU_BASE__ || '';
-      var ver = window.__GAOSHU_VER__ || '20261219g';
+      var ver = window.20261217opt1 || 'dev';
       function load(src) {
         return new Promise(function (resolve) {
-          var s = document.createElement('script');
-          s.src = base + src;
-          s.onload = resolve;
-          s.onerror = resolve;
-          document.body.appendChild(s);
+          var cdn = window.__GAOSHU_BASE__ || '';
+          var useFallback = !!window.__GAOSHU_USE_FALLBACK__;
+          var bases = !cdn ? [''] : (useFallback ? ['', cdn] : [cdn, '']);
+          var idx = 0;
+          function tryNext() {
+            if (idx >= bases.length) { resolve(false); return; }
+            var base = bases[idx++];
+            var s = document.createElement('script');
+            var done = false;
+            var timer = setTimeout(function () {
+              if (done) return; done = true; s.onload = s.onerror = null;
+              if (base) window.__GAOSHU_USE_FALLBACK__ = true;
+              tryNext();
+            }, 5000);
+            s.onload = function () {
+              if (done) return; done = true; clearTimeout(timer);
+              if (base === '') window.__GAOSHU_USE_FALLBACK__ = true;
+              resolve(true);
+            };
+            s.onerror = function () {
+              if (done) return; done = true; clearTimeout(timer); s.onload = s.onerror = null;
+              if (base) window.__GAOSHU_USE_FALLBACK__ = true;
+              tryNext();
+            };
+            s.src = base + src;
+            document.body.appendChild(s);
+          }
+          tryNext();
         });
       }
-      Promise.all([
-        load('vendor/katex/katex.min.js?v=20261217e'),
-        load('data.js?v=' + ver)
-      ])
-        .then(function () { return load('vendor/katex/contrib/auto-render.min.js?v=20261217e'); })
-        .then(function () { return load('app.js?v=' + ver); });
+      load('data.js?v=' + ver).then(function (ok) {
+        if (!ok) {
+          document.getElementById('app').innerHTML = '<div class="empty-state"><strong>数据加载失败</strong>请检查网络后刷新页面。</div>';
+          return;
+        }
+        return load('app.js?v=' + ver);
+      });
+      if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname === 'y695761399-debug.github.io') {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('sw.js?v=' + ver).catch(function () {});
+        });
+      }
     })();
   </script>
 </body>

@@ -35,15 +35,38 @@
 
   function loadScript(src) {
     return new Promise(function (resolve) {
-      var s = document.createElement('script');
-      s.src = (window.__GAOSHU_BASE__ || '') + src;
-      s.onload = resolve;
-      s.onerror = resolve;
-      document.body.appendChild(s);
+      var cdn = window.__GAOSHU_BASE__ || '';
+      var useFallback = !!window.__GAOSHU_USE_FALLBACK__;
+      var bases = (!cdn || cdn === '') ? [''] : (useFallback ? ['', cdn] : [cdn, '']);
+      var idx = 0;
+      function tryNext() {
+        if (idx >= bases.length) { resolve(false); return; }
+        var base = bases[idx++];
+        var s = document.createElement('script');
+        var done = false;
+        var timer = setTimeout(function () {
+          if (done) return; done = true; s.onload = s.onerror = null;
+          if (base) window.__GAOSHU_USE_FALLBACK__ = true;
+          tryNext();
+        }, 5000);
+        s.onload = function () {
+          if (done) return; done = true; clearTimeout(timer);
+          if (base === '') window.__GAOSHU_USE_FALLBACK__ = true;
+          resolve(true);
+        };
+        s.onerror = function () {
+          if (done) return; done = true; clearTimeout(timer); s.onload = s.onerror = null;
+          if (base) window.__GAOSHU_USE_FALLBACK__ = true;
+          tryNext();
+        };
+        s.src = base + src;
+        document.body.appendChild(s);
+      }
+      tryNext();
     });
   }
   function assetVersion() {
-    return window.__GAOSHU_VER__ || '20261219g';
+    return window.__GAOSHU_VER__ || 'dev';
   }
   function stripTags(s) {
     return String(s == null ? '' : s).replace(/<[^>]*>/g, ' ');
@@ -52,10 +75,22 @@
   function ensureGraphLibs() {
     if (window.GAOSHU_INTERACTIVE && window.GAOSHU_GRAPHS) return Promise.resolve();
     if (!graphLibsPromise) {
-      graphLibsPromise = loadScript('graphs.js?v=20261219b')
-        .then(function () { return loadScript('interactive_graph.js?v=20261219b'); });
+      graphLibsPromise = loadScript('graphs.js?v=' + assetVersion())
+        .then(function (ok) { return ok ? loadScript('interactive_graph.js?v=' + assetVersion()) : false; });
     }
     return graphLibsPromise;
+  }
+
+  // KaTeX 运行时按需加载：题干与笔记摘要在构建期已预渲染；打开答案/笔记正文/规律时再加载。
+  let katexPromise = null;
+  function ensureKatexLoaded() {
+    if (window.renderMathInElement && window.katex) return Promise.resolve(true);
+    if (!katexPromise) {
+      katexPromise = loadScript('vendor/katex/katex.min.js?v=' + assetVersion())
+        .then(function (ok) { return ok ? loadScript('vendor/katex/contrib/auto-render.min.js?v=' + assetVersion()) : false; })
+        .then(function (ok) { if (!ok) katexPromise = null; return ok; });
+    }
+    return katexPromise;
   }
 
   // 按需加载拆分出去的答案与笔记正文数据，降低首屏下载量。
@@ -108,7 +143,10 @@
   }
 
   function typesetMath(root, onlyQuestionBody) {
-    if (!window.renderMathInElement) return;
+    if (!window.renderMathInElement) {
+      if (root && root.innerHTML && root.innerHTML.indexOf('$') >= 0) queueTypeset(root);
+      return;
+    }
     try {
       window.renderMathInElement(root || app, {
         delimiters: [
@@ -129,6 +167,13 @@
   function processMathQueue() {
     mathQueueTimer = null;
     const batch = mathQueue.splice(0, 3);
+    if (!window.renderMathInElement) {
+      mathQueue = batch.concat(mathQueue);
+      ensureKatexLoaded().then(function (ok) {
+        if (ok && !mathQueueTimer) mathQueueTimer = setTimeout(processMathQueue, 0);
+      });
+      return;
+    }
     batch.forEach(function (el) {
       if (el && el.isConnected) typesetMath(el);
     });
@@ -639,16 +684,35 @@
         const bodyEl = document.getElementById('note-detail-body');
         if (!bodyEl || !bodyEl.isConnected) return;
         bodyEl.innerHTML = n.body_html != null ? n.body_html : '<div class="empty-state"><strong>笔记正文加载失败，请刷新页面重试。</strong></div>';
-        typesetMath(bodyEl);
+        queueTypeset(bodyEl);
       });
     }
     var igSlot = document.getElementById('note-pilot-graph');
     if (igSlot) {
-      ensureGraphLibs().then(function () {
+      var graphObserver = null;
+      var igMounted = null;
+      var mountGraph = function () {
         if (!igSlot.isConnected || document.getElementById('note-pilot-graph') !== igSlot) return;
-        var igSpec = (window.GAOSHU_GRAPHS || []).find(function (s) { return s.id === n.id; });
-        if (igSpec && window.GAOSHU_INTERACTIVE) noteGraphCleanup = window.GAOSHU_INTERACTIVE.mount(igSlot, igSpec);
-      });
+        ensureGraphLibs().then(function (ok) {
+          if (!ok || !igSlot.isConnected || document.getElementById('note-pilot-graph') !== igSlot) return;
+          var igSpec = (window.GAOSHU_GRAPHS || []).find(function (s) { return s.id === n.id; });
+          if (igSpec && window.GAOSHU_INTERACTIVE) igMounted = window.GAOSHU_INTERACTIVE.mount(igSlot, igSpec);
+        });
+      };
+      if ('IntersectionObserver' in window) {
+        graphObserver = new IntersectionObserver(function (entries, obs) {
+          if (entries.some(function (en) { return en.isIntersecting; })) {
+            obs.disconnect(); graphObserver = null; mountGraph();
+          }
+        }, { rootMargin: '200px 0px' });
+        graphObserver.observe(igSlot);
+      } else {
+        mountGraph();
+      }
+      noteGraphCleanup = function () {
+        if (graphObserver) { graphObserver.disconnect(); graphObserver = null; }
+        if (igMounted) { igMounted(); igMounted = null; }
+      };
     }
     // 正文里的 #/ 内部链接由浏览器 hash 路由处理
     window.scrollTo(0, 0);
