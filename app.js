@@ -1752,7 +1752,10 @@
     let activeBranch = '';
     if (route.name === 'question') {
       const q = qById[route.id];
-      if (q) activeBranch = 'ch:' + q.chapter;
+      if (q) {
+        activeBranch = 'ch:' + q.chapter;
+        sideState.expanded['qr:' + q.chapter + '|' + (q.rule || '_none')] = true;
+      }
     } else if (route.name === 'note') {
       const n = noteById[route.id];
       if (n) activeBranch = 'part:' + n.part;
@@ -1762,24 +1765,71 @@
       sideState.lastActiveKey = activeBranch;
     }
     const chapters = DATA.stats.chapters || [];
+    const qFilter = sideState.qFilter || 'all';
+    function matchSideFilter(q) {
+      if (qFilter === 'all') return true;
+      const m = masteryOf(q.id);
+      if (qFilter === 'review') return m === 'fuzzy' || m === 'unknown' || (typeof isWrong === 'function' && isWrong(q.id));
+      if (qFilter === 'todo') return !m && !(typeof isWrong === 'function' && isWrong(q.id));
+      return true;
+    }
     let qTree = '';
     chapters.forEach(function (c, idx) {
       const ch = c.name;
       const key = 'ch:' + ch;
       const open = !!sideState.expanded[key];
-      const qs = questions.filter(function (q) { return q.chapter === ch; });
+      const allQs = questions.filter(function (q) { return q.chapter === ch; });
+      const qs = allQs.filter(matchSideFilter);
       const chActive = route.name === 'questions' && state.q.chapter === ch;
       const label = sidebarChapterTitle(ch, idx);
+      const groups = [];
+      const gmap = {};
+      qs.forEach(function (q) {
+        const rid = q.rule && ruleById[q.rule] ? q.rule : '_none';
+        if (!gmap[rid]) {
+          gmap[rid] = { id: rid, title: rid === '_none' ? '其他题目' : (ruleById[rid].title || rid), qs: [] };
+          groups.push(gmap[rid]);
+        }
+        gmap[rid].qs.push(q);
+      });
+      const groupHtml = groups.map(function (g) {
+        const rkey = 'qr:' + ch + '|' + g.id;
+        const ropen = !!sideState.expanded[rkey];
+        const ruleActive = route.name === 'rule' && route.id === g.id;
+        const headInner = '<span class="tree-text">' + escapeHtml(g.title) + '</span><span class="tree-count">' + g.qs.length + '</span>';
+        const headLink = g.id === '_none'
+          ? '<span class="tree-link tree-link-plain">' + headInner + '</span>'
+          : '<a class="tree-link' + (ruleActive ? ' active' : '') + '" href="#/rule/' + encodeURIComponent(g.id) + '" title="' + escapeHtml(g.title) + '">' + headInner + '</a>';
+        const items = g.qs.map(function (q) {
+          const a = route.name === 'question' && route.id === q.id;
+          const m = masteryOf(q.id);
+          let stCls = 'st-new', stChar = '○', stText = '未做';
+          if (m === 'mastered') { stCls = 'st-mastered'; stChar = '✓'; stText = '会了'; }
+          else if (m === 'fuzzy') { stCls = 'st-fuzzy'; stChar = '◐'; stText = '不太熟'; }
+          else if (m === 'unknown') { stCls = 'st-unknown'; stChar = '✗'; stText = '不会'; }
+          else if (typeof isWrong === 'function' && isWrong(q.id)) { stCls = 'st-wrong'; stChar = '!'; stText = '待复习'; }
+          const lv = Math.max(1, Math.min(10, Number(q.difficulty_level) || 5));
+          return '<a class="tree-link tree-qlink' + (a ? ' active' : '') + '" href="#/q/' + encodeURIComponent(q.id) + '" title="' + escapeHtml(q.title) + ' · ' + stText + ' · Lv.' + lv + '">' +
+            '<span class="q-status ' + stCls + '" aria-label="' + stText + '">' + stChar + '</span>' +
+            '<span class="tree-text">' + escapeHtml(q.title) + '</span>' +
+            '<span class="q-lv levdot-' + lv + '" title="Lv.' + lv + '"></span>' +
+          '</a>';
+        }).join('');
+        return '<div class="tree-branch qrule-branch' + (ropen ? ' open' : '') + '">' +
+          '<div class="tree-row">' +
+            '<button type="button" class="tree-chevron" data-toggle="' + escapeHtml(rkey) + '" aria-expanded="' + ropen + '" aria-label="展开或收起' + escapeHtml(g.title) + '">' + (ropen ? '▾' : '▸') + '</button>' +
+            headLink +
+          '</div>' +
+          '<div class="tree-children">' + items + '</div>' +
+        '</div>';
+      }).join('');
       qTree += '<div class="tree-branch' + (open ? ' open' : '') + '">' +
         '<div class="tree-row">' +
           '<button type="button" class="tree-chevron" data-toggle="' + escapeHtml(key) + '" aria-expanded="' + open + '" aria-label="展开或收起' + escapeHtml(label) + '">' + (open ? '▾' : '▸') + '</button>' +
-          '<a class="tree-link' + (chActive ? ' active' : '') + '" href="#/questions?ch=' + encodeURIComponent(ch) + '" data-side-chapter="' + escapeHtml(ch) + '" title="' + escapeHtml(label) + '"><span class="tree-text">' + escapeHtml(label) + '</span><span class="tree-count">' + qs.length + '</span></a>' +
+          '<a class="tree-link' + (chActive ? ' active' : '') + '" href="#/questions?ch=' + encodeURIComponent(ch) + '" data-side-chapter="' + escapeHtml(ch) + '" title="' + escapeHtml(label) + '"><span class="tree-text">' + escapeHtml(label) + '</span><span class="tree-count">' + qs.length + (qs.length !== allQs.length ? '/' + allQs.length : '') + '</span></a>' +
         '</div>' +
         '<div class="tree-children">' +
-          qs.map(function (q) {
-            const a = route.name === 'question' && route.id === q.id;
-            return '<a class="tree-link' + (a ? ' active' : '') + '" href="#/q/' + encodeURIComponent(q.id) + '" title="' + escapeHtml(q.title) + '"><span class="tree-text">' + escapeHtml(q.title) + '</span></a>';
-          }).join('') +
+          groupHtml +
         '</div>' +
       '</div>';
     });
@@ -1815,6 +1865,11 @@
       '<div class="tree-group">' +
         '<p class="tree-section-title">题库<span class="tree-section-count">' + questions.length + ' 题</span></p>' +
         '<a class="tree-doc-link' + (qAllActive ? ' active' : '') + '" href="#/questions" data-side-all-questions="1"><span class="tree-dot"></span><span class="tree-text">题库总览</span><span class="tree-count">' + questions.length + '</span></a>' +
+        '<div class="side-filter" role="group" aria-label="题目目录筛选">' +
+          '<button type="button" class="side-filter-btn' + (qFilter === 'all' ? ' active' : '') + '" data-side-qfilter="all">全部</button>' +
+          '<button type="button" class="side-filter-btn' + (qFilter === 'todo' ? ' active' : '') + '" data-side-qfilter="todo">未做</button>' +
+          '<button type="button" class="side-filter-btn' + (qFilter === 'review' ? ' active' : '') + '" data-side-qfilter="review">待复习</button>' +
+        '</div>' +
         qTree +
       '</div>' +
       '<div class="tree-group">' +
@@ -1955,6 +2010,7 @@
         '<h2>题库怎么用</h2>' +
         '<ul class="about-list">' +
           '<li>左侧“站内目录”可以像文件树一样展开各章节题目和知识点笔记，快速跳转；顶部“☰ 目录”可收起或展开，手机端会自动变成抽屉式目录。</li>' +
+          '<li>题目目录为「章节 → 同类题型规律 → 题目」三级结构：每道题前显示状态标记（○ 未做 / ✓ 会了 / ◐ 不太熟 / ✗ 不会 / ! 待复习），题目旁显示难度圆点；目录顶部可按「全部 / 未做 / 待复习」筛选，点击题目直接进入详情页，详情页可通过“返回题库”继续浏览。</li>' +
           '<li>可按章节、题型、难度等级（Lv.1–10）筛选，并支持「由易到难 / 由难到易」排序；筛选条件会写入网址，刷新或分享链接可直接打开同样结果。</li>' +
           '<li>每道题都配有答案、详细解析和“做题思路”，点击题目下方的“查看答案与解析”即可展开，建议先自己动笔做完再看。</li>' +
           '<li>工具栏可以一键展开全部答案；搜索会同时命中题干、答案、解析、做题思路、知识点与规律，结果按分页显示，滚动到页面底部自动加载更多。</li>' +
@@ -3565,6 +3621,12 @@
     if (sidebarEl) {
       sidebarEl.addEventListener('click', function (e) {
         if (e.target.closest('#side-close')) { closeMobileNav(); return; }
+        const qf = e.target.closest('[data-side-qfilter]');
+        if (qf) {
+          sideState.qFilter = qf.getAttribute('data-side-qfilter') || 'all';
+          renderSidebar(parseRoute());
+          return;
+        }
         const toggle = e.target.closest('[data-toggle]');
         if (toggle) {
           const key = toggle.getAttribute('data-toggle');

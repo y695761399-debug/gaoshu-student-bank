@@ -722,6 +722,60 @@ details.answer > summary:hover { background: rgba(30, 92, 88, 0.06); }
   select { flex: 1 1 auto; }
 }
 
+/* 题目子目录：章节 → 同类题型规律 → 题目 */
+.side-filter { display: flex; gap: 0.28rem; padding: 0.15rem 0.5rem 0.4rem; flex-wrap: wrap; }
+.side-filter-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 0.16rem 0.55rem;
+  font-family: inherit;
+  font-size: 0.74rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.side-filter-btn:hover { border-color: var(--accent); color: var(--accent); }
+.side-filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tree-link-plain { cursor: default; color: var(--ink-soft); }
+.tree-qrule-branch { margin-top: 0.08rem; }
+.tree-children .tree-children { margin-left: 11px; padding-left: 5px; border-left: 1px dashed var(--line); }
+.tree-qlink { gap: 0.35rem; padding-top: 0.27rem; padding-bottom: 0.27rem; }
+.tree-qlink .tree-text { flex: 1 1 auto; font-size: 0.96rem; }
+.tree-qlink.active .tree-text { font-weight: 600; }
+.tree-qlink .q-status {
+  flex: 0 0 1.05rem;
+  width: 1.05rem;
+  text-align: center;
+  font-size: 0.82rem;
+  line-height: 1;
+  font-weight: 700;
+}
+.q-status.st-new { color: #9aa5a8; font-weight: 500; }
+.q-status.st-mastered { color: #1e7a5b; }
+.q-status.st-fuzzy { color: #b07a1e; }
+.q-status.st-unknown { color: #c53030; }
+.q-status.st-wrong { color: #c53030; }
+.tree-qlink .q-lv {
+  flex: 0 0 auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  margin-left: 0.15rem;
+  background: #c7bbaa;
+}
+.levdot-1 { background: #9aa5a8 !important; }
+.levdot-2 { background: #7b9299 !important; }
+.levdot-3 { background: #5d8a94 !important; }
+.levdot-4 { background: #3f7f8c !important; }
+.levdot-5 { background: #3a7d5d !important; }
+.levdot-6 { background: #a17b22 !important; }
+.levdot-7 { background: #c06a1f !important; }
+.levdot-8 { background: #cc4b27 !important; }
+.levdot-9 { background: #c53030 !important; }
+.levdot-10 { background: #b71c1c !important; box-shadow: 0 0 0 1px rgba(183, 28, 28, 0.2); }
+
 @media print {
   .site-header, .toolbar, .site-footer, .btn, .badges, .q-footer, .back-link, .sidebar, .sidebar-overlay, .nav-toggle { display: none !important; }
   body { background: #fff; }
