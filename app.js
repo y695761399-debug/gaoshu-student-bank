@@ -474,7 +474,7 @@
     const initialOpen = !!(opts && opts.open);
     const openAttr = initialOpen ? ' open' : '';
     const focusClass = opts && opts.focus ? ' focus' : '';
-    return '<article class="q-card' + focusClass + '" id="q-' + escapeHtml(q.id) + '">' +
+    return '<article class="q-card' + focusClass + '" id="q-' + escapeHtml(q.id) + '" tabindex="0" aria-label="' + escapeHtml(q.title) + '，按回车展开答案">' +
       '<div class="q-head">' +
         '<h3 class="q-title">' + escapeHtml(q.title) + '</h3>' +
         '<div class="badges">' +
@@ -601,7 +601,7 @@
       progressDashboardHtml() +
       '<section class="toolbar" aria-label="题目筛选">' +
         '<div class="toolbar-row">' +
-          '<div class="search-box"><input id="q-search" type="search" placeholder="搜索题目、答案、知识点、章节…" value="' + escapeHtml(state.q.search) + '" aria-label="搜索题目"></div>' +
+          '<div class="search-box"><input id="q-search" type="search" placeholder="搜索题目、答案、解析、知识点…（按 / 或 Ctrl+K 聚焦）" value="' + escapeHtml(state.q.search) + '" aria-label="搜索题目"></div>' +
           '<select id="q-level" aria-label="按难度等级筛选">' + levelOptions + '</select>' +
           '<select id="q-sort" aria-label="题目排序">' + sortOptions + '</select>' +
           '<button type="button" class="btn" id="q-expand">' + (state.q.expanded ? '收起全部答案' : '展开全部答案') + '</button>' +
@@ -609,6 +609,7 @@
         '</div>' +
         '<div class="chips" id="q-chapters" aria-label="按章节筛选">' + chChips + '</div>' +
         '<div class="chips" id="q-types" aria-label="按题型筛选">' + tyChips + '</div>' +
+        '<p class="shortcut-hint">快捷键：<kbd>/</kbd> 或 <kbd>Ctrl</kbd>+<kbd>K</kbd> 聚焦搜索 · <kbd>Enter</kbd>（聚焦题目时）展开答案 · <kbd>A</kbd> 全部答案 · <kbd>Esc</kbd> 关闭侧栏/抽屉</p>' +
       '</section>' +
       '<p class="result-bar" id="q-result"></p>' +
       '<div class="q-list" id="q-list"></div>';
@@ -965,7 +966,22 @@
         ensureGraphLibs().then(function (ok) {
           if (!ok || !igSlot.isConnected || document.getElementById('note-pilot-graph') !== igSlot) return;
           var igSpec = (window.GAOSHU_GRAPHS || []).find(function (s) { return s.id === n.id; });
-          if (igSpec && window.GAOSHU_INTERACTIVE) igMounted = window.GAOSHU_INTERACTIVE.mount(igSlot, igSpec);
+          if (igSpec && window.GAOSHU_INTERACTIVE) {
+            igMounted = window.GAOSHU_INTERACTIVE.mount(igSlot, igSpec);
+            var igCard = igSlot.querySelector('.ig-card');
+            if (igCard && !igCard.querySelector('.graph-zoom-btn')) {
+              var zoomBtn = document.createElement('button');
+              zoomBtn.type = 'button';
+              zoomBtn.className = 'graph-zoom-btn';
+              zoomBtn.setAttribute('aria-label', '放大查看交互图');
+              zoomBtn.textContent = '⤢ 放大';
+              zoomBtn.addEventListener('click', function () {
+                var svg = igSlot.querySelector('.ig-svg');
+                if (svg) openZoomSvg(svg, n.title);
+              });
+              igCard.appendChild(zoomBtn);
+            }
+          }
         });
       };
       if ('IntersectionObserver' in window) {
@@ -1661,6 +1677,11 @@
     const open = isMobileNav() ? document.body.classList.contains('nav-open') : !document.body.classList.contains('nav-collapsed');
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     btn.innerHTML = open ? '☰ 收起目录' : '☰ 目录';
+    const sb = document.getElementById('sidebar');
+    if (sb) {
+      if (isMobileNav()) sb.setAttribute('aria-hidden', open ? 'false' : 'true');
+      else sb.removeAttribute('aria-hidden');
+    }
   }
 
   function closeMobileNav() {
@@ -1825,6 +1846,13 @@
         '<h2>模拟考试弱项分析</h2>' +
         '<ul class="about-list">' +
           '<li>模拟考试交卷后，成绩页会按章节统计失分，并列出失分题对应的题目、知识点笔记与同类题型规律链接，方便针对复习。</li>' +
+        '</ul>' +
+        '<h2>手机端与快捷键</h2>' +
+        '<ul class="about-list">' +
+          '<li>手机端：顶部目录可点击“☰ 目录”打开抽屉，也可从屏幕左边缘向右滑动打开，向左滑动或点击遮罩/按 Esc 关闭；底部导航可横向滑动。</li>' +
+          '<li>模拟考试答题卡：答题页点击“答题卡”可打开题号面板，已答/未答/主观题/当前题会自动标色，点击题号可直接跳转到对应题目；手机端答题卡从底部弹出。</li>' +
+          '<li>公式与配图：较长的公式可以左右滑动查看；交互图和图片点击右上角“⤢ 放大”可全屏查看，支持双指缩放、滚轮缩放、拖动平移，按 Esc 或点击空白关闭。</li>' +
+          '<li>快捷键：<kbd>/</kbd> 或 <kbd>Ctrl</kbd>+<kbd>K</kbd> 聚焦当前搜索框；<kbd>Esc</kbd> 依次关闭放大图 / 答题卡 / 我的笔记 / 手机端侧栏；聚焦题目卡片时按 <kbd>Enter</kbd> 或 <kbd>Space</kbd> 展开答案；题库页按 <kbd>A</kbd> 切换展开/收起全部答案。</li>' +
         '</ul>' +
         '<h2>知识库规模</h2>' +
         '<div class="about-grid">' +
@@ -2266,6 +2294,48 @@
     });
     const el = document.getElementById('exam-progress');
     if (el) el.textContent = total ? '选择题已答 ' + done + ' / ' + total : '本卷无选择题';
+    renderExamCard();
+  }
+
+  // ---------- 模拟考试答题卡 ----------
+  let examCardOpen = false;
+  let examCardCurrent = null;
+  let examCardObserver = null;
+  let examCardCleanup = null;
+  function renderExamCard() {
+    const grid = document.getElementById('exam-card-grid');
+    if (!grid || !examSession) return;
+    const qids = examSession.questionIds || [];
+    const html = qids.map(function (qid, idx) {
+      const q = qById[qid];
+      if (!q) return '';
+      let cls = 'exam-card-no';
+      let status = '';
+      if (q.type === '选择题') {
+        const ans = examSession.answers && examSession.answers[qid];
+        if (ans) { cls += ' answered'; status = '已答 ' + ans; }
+        else status = '未答';
+      } else { cls += ' subjective'; status = '主观题'; }
+      if (qid === examCardCurrent) cls += ' current';
+      return '<button type="button" class="' + cls + '" data-exam-card-go="' + escapeHtml(qid) + '" title="第 ' + (idx + 1) + ' 题 · ' + escapeHtml(q.title) + ' · ' + status + '" aria-label="第 ' + (idx + 1) + ' 题，' + status + '">' + (idx + 1) + '</button>';
+    }).join('');
+    grid.innerHTML = html;
+    const cur = document.getElementById('exam-card-current');
+    if (cur) {
+      const idx = qids.indexOf(examCardCurrent);
+      cur.textContent = idx >= 0 ? '当前：第 ' + (idx + 1) + ' 题' : '';
+    }
+  }
+  function setExamCardOpen(open) {
+    examCardOpen = !!open;
+    const panel = document.getElementById('exam-card-panel');
+    if (panel) panel.hidden = !examCardOpen;
+    document.body.classList.toggle('exam-card-open', examCardOpen);
+    const t = document.getElementById('exam-card-toggle');
+    const f = document.getElementById('exam-card-fab');
+    if (t) t.setAttribute('aria-expanded', examCardOpen ? 'true' : 'false');
+    if (f) f.setAttribute('aria-expanded', examCardOpen ? 'true' : 'false');
+    if (examCardOpen) renderExamCard();
   }
   function submitExam(expired) {
     if (!examSession || examSession.status !== 'running') return;
@@ -2462,12 +2532,20 @@
         '<div class="exam-timer-display" id="exam-timer-display">' + formatClock(rem / 1000) + '</div>' +
         '<div class="exam-progress" id="exam-progress"></div>' +
         '<div class="exam-side-actions">' +
+          '<button type="button" class="btn" id="exam-card-toggle" aria-expanded="false" aria-controls="exam-card-panel">答题卡</button>' +
           '<button type="button" class="btn btn-primary" id="exam-pause-btn">' + (s.paused ? '继续考试' : '暂停计时') + '</button>' +
           '<button type="button" class="btn" id="exam-submit-btn">交卷</button>' +
           '<button type="button" class="btn exam-abandon-btn" id="exam-abandon-btn">放弃考试</button>' +
         '</div>' +
         '<p class="exam-side-note">' + (s.paused ? '已暂停计时。' : '计时和作答会自动保存在本机浏览器。') + '</p>' +
-      '</div></aside></div>';
+      '</div></aside></div>' +
+      '<button type="button" class="exam-card-fab" id="exam-card-fab" aria-controls="exam-card-panel" aria-expanded="false">答题卡</button>' +
+      '<div class="exam-card-panel" id="exam-card-panel" hidden role="dialog" aria-label="答题卡">' +
+        '<div class="exam-card-head"><strong>答题卡</strong><span id="exam-card-current"></span>' +
+          '<button type="button" class="exam-card-close" id="exam-card-close" aria-label="关闭答题卡">✕</button></div>' +
+        '<div class="exam-card-legend"><span><i class="dot"></i>未答</span><span><i class="dot answered"></i>已答</span><span><i class="dot current"></i>当前</span><span><i class="dot subjective"></i>主观</span></div>' +
+        '<div class="exam-card-grid" id="exam-card-grid"></div>' +
+      '</div>';
     typesetMath(app);
     app.querySelectorAll('[data-exam-answer]').forEach(function (r) {
       r.addEventListener('change', function () {
@@ -2477,6 +2555,41 @@
         updateExamProgress();
       });
     });
+    examCardCurrent = (s.questionIds && s.questionIds[0]) || null;
+    const cardToggle = document.getElementById('exam-card-toggle');
+    const cardFab = document.getElementById('exam-card-fab');
+    const cardPanel = document.getElementById('exam-card-panel');
+    if (cardToggle) cardToggle.addEventListener('click', function () { setExamCardOpen(!examCardOpen); });
+    if (cardFab) cardFab.addEventListener('click', function () { setExamCardOpen(!examCardOpen); });
+    if (cardPanel) cardPanel.addEventListener('click', function (e) {
+      if (e.target.closest('#exam-card-close')) { setExamCardOpen(false); return; }
+      const go = e.target.closest('[data-exam-card-go]');
+      if (!go) return;
+      const qid = go.getAttribute('data-exam-card-go');
+      const els = app.querySelectorAll('.exam-question');
+      for (let i = 0; i < els.length; i++) {
+        if (els[i].getAttribute('data-exam-qid') === qid) {
+          els[i].scrollIntoView({ behavior: 'smooth', block: 'start' });
+          break;
+        }
+      }
+      examCardCurrent = qid;
+      renderExamCard();
+      if (window.innerWidth <= 860) setExamCardOpen(false);
+    });
+    if ('IntersectionObserver' in window) {
+      examCardObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          const qid = en.target.getAttribute('data-exam-qid');
+          if (qid && qid !== examCardCurrent) { examCardCurrent = qid; renderExamCard(); }
+        });
+      }, { rootMargin: '-35% 0px -55% 0px' });
+      app.querySelectorAll('.exam-question').forEach(function (el) { examCardObserver.observe(el); });
+      examCardCleanup = function () {
+        if (examCardObserver) { examCardObserver.disconnect(); examCardObserver = null; }
+      };
+    }
     updateExamProgress();
     const pauseBtn = document.getElementById('exam-pause-btn');
     if (pauseBtn) pauseBtn.addEventListener('click', function () {
@@ -2876,11 +2989,199 @@
     else renderExamSetup();
   }
 
+  // ---------- 配图放大 / 手势缩放 ----------
+  let zoomState = null;
+  function closeZoom() {
+    if (!zoomState) return;
+    try { zoomState.cleanup(); } catch (e) {}
+    zoomState = null;
+    document.body.classList.remove('zoom-open');
+  }
+  function openZoomElement(element, title) {
+    closeZoom();
+    const overlay = document.createElement('div');
+    overlay.className = 'zoom-overlay';
+    overlay.id = 'zoom-overlay';
+    overlay.innerHTML = '<div class="zoom-toolbar"><strong>' + escapeHtml(title || '查看大图') + '</strong>' +
+      '<span class="zoom-tools"><button type="button" class="btn" id="zoom-reset">重置</button>' +
+      '<button type="button" class="btn" id="zoom-close" aria-label="关闭放大查看">✕ 关闭</button></span></div>' +
+      '<div class="zoom-stage"><div class="zoom-inner"></div></div>' +
+      '<p class="zoom-hint">双指缩放 / 滚轮缩放 · 拖动平移 · 点击空白处或按 Esc 关闭</p>';
+    const inner = overlay.querySelector('.zoom-inner');
+    inner.appendChild(element);
+    document.body.appendChild(overlay);
+    document.body.classList.add('zoom-open');
+    const stage = overlay.querySelector('.zoom-stage');
+    let scale = 1, tx = 0, ty = 0;
+    const pointers = new Map();
+    let drag = null, pinch = null;
+    function applyTransform() {
+      inner.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+    }
+    function onWheel(e) {
+      e.preventDefault();
+      scale = Math.max(0.45, Math.min(6, scale * (e.deltaY < 0 ? 1.15 : 0.87)));
+      applyTransform();
+    }
+    function onPointerDown(e) {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+      if (pointers.size === 2) {
+        const pts = Array.from(pointers.values());
+        pinch = { dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1, scale: scale };
+        drag = null;
+      } else if (pointers.size === 1 && !e.target.closest('button')) {
+        drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty, moved: false };
+      }
+    }
+    function onPointerMove(e) {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2 && pinch) {
+        const pts = Array.from(pointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        scale = Math.max(0.45, Math.min(6, pinch.scale * dist / pinch.dist));
+        applyTransform();
+        e.preventDefault();
+        return;
+      }
+      if (!drag) return;
+      if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 5) drag.moved = true;
+      tx = drag.tx + (e.clientX - drag.x);
+      ty = drag.ty + (e.clientY - drag.y);
+      applyTransform();
+      if (drag.moved) e.preventDefault();
+    }
+    function onPointerUp(e) {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinch = null;
+      if (drag && !drag.moved && e.target === stage) closeZoom();
+      if (pointers.size === 0) drag = null;
+    }
+    stage.addEventListener('wheel', onWheel, { passive: false });
+    stage.addEventListener('pointerdown', onPointerDown);
+    stage.addEventListener('pointermove', onPointerMove);
+    stage.addEventListener('pointerup', onPointerUp);
+    stage.addEventListener('pointercancel', onPointerUp);
+    overlay.querySelector('#zoom-close').addEventListener('click', closeZoom);
+    overlay.querySelector('#zoom-reset').addEventListener('click', function () {
+      scale = 1; tx = 0; ty = 0; applyTransform();
+    });
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) closeZoom();
+    });
+    zoomState = {
+      cleanup: function () {
+        stage.removeEventListener('wheel', onWheel);
+        stage.removeEventListener('pointerdown', onPointerDown);
+        stage.removeEventListener('pointermove', onPointerMove);
+        stage.removeEventListener('pointerup', onPointerUp);
+        stage.removeEventListener('pointercancel', onPointerUp);
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      }
+    };
+    applyTransform();
+  }
+  function openZoomSvg(svgEl, title) {
+    const clone = svgEl.cloneNode(true);
+    clone.removeAttribute('style');
+    clone.removeAttribute('id');
+    clone.classList.add('zoom-content-svg');
+    openZoomElement(clone, title || '交互函数图');
+  }
+  function openZoomImg(imgEl) {
+    const clone = imgEl.cloneNode(true);
+    clone.removeAttribute('id');
+    clone.removeAttribute('style');
+    clone.classList.add('zoom-content-img');
+    openZoomElement(clone, imgEl.getAttribute('alt') || '图片预览');
+  }
+
+  // ---------- 键盘快捷键 ----------
+  function isTypingTarget(t) {
+    if (!t) return false;
+    const tag = (t.tagName || '').toLowerCase();
+    return tag === 'input' || tag === 'textarea' || tag === 'select' || !!t.isContentEditable;
+  }
+  function focusSearchShortcut() {
+    if (noteState.open) {
+      const ns = document.getElementById('note-search');
+      if (ns) { ns.focus(); if (ns.select) ns.select(); return; }
+    }
+    const ids = ['q-search', 'n-search', 'wrong-search', 'fav-search'];
+    for (let i = 0; i < ids.length; i++) {
+      const el = document.getElementById(ids[i]);
+      if (el && el.offsetParent !== null) { el.focus(); if (el.select) el.select(); return; }
+    }
+    const ns = document.getElementById('note-search');
+    if (ns) { ns.focus(); if (ns.select) ns.select(); }
+  }
+  function initKeyboardShortcuts() {
+    window.addEventListener('keydown', function (e) {
+      if (e.defaultPrevented) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if ((mod && (e.key === 'k' || e.key === 'K')) || (e.key === '/' && !mod && !e.altKey && !isTypingTarget(e.target))) {
+        e.preventDefault();
+        focusSearchShortcut();
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (document.getElementById('zoom-overlay')) { e.preventDefault(); closeZoom(); return; }
+        if (examCardOpen) { e.preventDefault(); setExamCardOpen(false); return; }
+        if (noteState.open) { e.preventDefault(); setNoteDrawer(false); return; }
+        if (document.body.classList.contains('nav-open')) { e.preventDefault(); closeMobileNav(); return; }
+        return;
+      }
+      if (!mod && !e.altKey && !isTypingTarget(e.target) && (e.key === 'a' || e.key === 'A')) {
+        const btn = document.getElementById('q-expand');
+        if (btn) { e.preventDefault(); btn.click(); }
+        return;
+      }
+      if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && e.target.classList.contains('q-card')) {
+        const d = e.target.querySelector('details.answer');
+        if (d) {
+          e.preventDefault();
+          d.open = !d.open;
+          if (d.open) ensureAnswer(d);
+        }
+      }
+    });
+    // 触屏左右滑动：左边缘右滑打开侧栏，侧栏打开时左滑关闭
+    let touchStart = null;
+    document.addEventListener('touchstart', function (e) {
+      if (!isMobileNav() || e.touches.length !== 1) { touchStart = null; return; }
+      touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true });
+    document.addEventListener('touchend', function (e) {
+      if (!touchStart) return;
+      const t = e.changedTouches && e.changedTouches[0];
+      if (!t) { touchStart = null; return; }
+      const dx = t.clientX - touchStart.x;
+      const dy = t.clientY - touchStart.y;
+      const startX = touchStart.x;
+      touchStart = null;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      if (dx > 0 && startX < 45 && !document.body.classList.contains('note-open') && !document.getElementById('zoom-overlay') && !examCardOpen && !document.body.classList.contains('nav-open')) {
+        document.body.classList.add('nav-open');
+        updateNavToggle();
+      } else if (dx < 0 && document.body.classList.contains('nav-open')) {
+        closeMobileNav();
+      }
+    }, { passive: true });
+  }
+
   function render() {
     if (examTimerId) {
       clearInterval(examTimerId);
       examTimerId = null;
     }
+    if (examCardCleanup) {
+      try { examCardCleanup(); } catch (e) {}
+      examCardCleanup = null;
+    }
+    examCardOpen = false;
+    examCardCurrent = null;
+    closeZoom();
     if (graphCleanup) {
       graphCleanup();
       graphCleanup = null;
@@ -2965,7 +3266,14 @@
     loadExamHistory();
     loadActiveExam();
     initNotesDrawer();
+    initKeyboardShortcuts();
     app.addEventListener('click', function (e) {
+      const img = e.target.closest('img');
+      if (img && img.closest('.detail-body, .note-summary, .exam-review-item')) {
+        e.preventDefault();
+        openZoomImg(img);
+        return;
+      }
       const wt = e.target.closest('[data-wrong-toggle]');
       if (wt) {
         e.preventDefault();
