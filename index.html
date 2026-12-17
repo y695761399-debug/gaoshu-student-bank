@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="《高等数学》学生题库：175 道题，含答案、详细解析、做题思路与同类题型规律，配套 163 篇知识点讲解笔记。">
+  <title>《高等数学》学生题库</title>
+  <script>
+    (function () {
+      var host = location.hostname;
+      window.__GAOSHU_BASE__ = (location.protocol === 'https:' && host === 'y695761399-debug.github.io')
+        ? 'https://cdn.jsdelivr.net/gh/y695761399-debug/gaoshu-student-bank@e583540168d34bf79c3742866c0be2a215978136/'
+        : '';
+      window.__GAOSHU_VER__ = '20261219g';
+      window.__addCss = function (href) {
+        var l = document.createElement('link');
+        l.rel = 'stylesheet';
+        l.href = window.__GAOSHU_BASE__ + href;
+        document.head.appendChild(l);
+      };
+      window.__addCss('vendor/katex/katex.min.css?v=20261217e');
+      window.__addCss('style.css?v=' + window.__GAOSHU_VER__);
+    })();
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="header-left">
+        <button class="nav-toggle" id="nav-toggle" type="button" aria-label="展开或收起站内目录" aria-expanded="true">☰ 目录</button>
+        <a class="brand" href="#/questions" aria-label="高等数学学生题库首页">
+          高等数学 <span>学生题库</span>
+        </a>
+      </div>
+      <nav class="main-nav" id="main-nav" aria-label="主导航">
+        <a href="#/questions" data-nav="questions">题库</a>
+        <a href="#/notes" data-nav="notes">知识点笔记</a>
+        <a href="#/rules" data-nav="rules">同类题型规律</a>
+        <a href="#/graph" data-nav="graph">知识图谱</a>
+        <a href="#/exam" data-nav="exam">模拟考试</a>
+        <a href="#/wrong" data-nav="wrong">错题集</a>
+        <a href="#/about" data-nav="about">学习说明</a>
+        <button type="button" class="note-toggle" id="note-drawer-toggle" aria-label="打开我的笔记" aria-expanded="false">✎ 我的笔记<span class="note-count" id="note-count">0</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="site-body">
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+    <aside class="sidebar" id="sidebar" aria-label="站内目录"></aside>
+    <main id="app" class="container" tabindex="-1">
+      <div class="empty-state"><strong>正在加载题库…</strong>首次打开需要下载题目数据，请稍候片刻。</div>
+    </main>
+  </div>
+
+  <div class="note-overlay" id="note-overlay"></div>
+  <aside class="note-drawer" id="note-drawer" aria-label="我的笔记" aria-hidden="true">
+    <div class="note-drawer-head">
+      <div class="note-drawer-title">
+        <strong>我的笔记</strong>
+        <span class="note-drawer-sub" id="note-ctx-label">通用笔记</span>
+      </div>
+      <button type="button" class="note-close" id="note-close" aria-label="关闭笔记栏">×</button>
+    </div>
+    <div class="note-editor-wrap">
+      <label class="note-field-label" for="note-text">本页笔记 <span class="note-hint">自动保存到本机浏览器</span></label>
+      <textarea id="note-text" class="note-textarea" placeholder="记录这道题的易错点、自己的思路，或老师强调的地方……"></textarea>
+      <div class="note-editor-foot">
+        <span id="note-status" class="note-status"></span>
+        <button type="button" class="btn note-clear" id="note-clear">清空本页</button>
+      </div>
+    </div>
+    <div class="note-list-head">
+      <strong>全部笔记</strong>
+      <span class="note-total" id="note-total-label"></span>
+    </div>
+    <input id="note-search" class="note-search" type="search" placeholder="搜索我的笔记……" aria-label="搜索我的笔记">
+    <div id="note-list" class="note-list"></div>
+    <div class="note-drawer-foot">
+      <button type="button" class="btn" id="note-export">导出备份</button>
+      <button type="button" class="btn" id="note-import-btn">导入备份</button>
+      <input type="file" id="note-import" accept="application/json,.json" hidden>
+    </div>
+  </aside>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>《高等数学》学生题库 · 高职高专 / 专升本</p>
+      <p>题目、答案、解析与题型规律来自本地知识库；知识点笔记源自《高等数学总结》与上学期内容补充。</p>
+    </div>
+  </footer>
+
+  <noscript>
+    <div class="container">
+      <div class="empty-state">
+        <strong>需要启用 JavaScript</strong>
+        本页面为静态网页，搜索、筛选与答案展开功能需要浏览器启用 JavaScript 后使用。
+      </div>
+    </div>
+  </noscript>
+
+  <script>
+    (function () {
+      var base = window.__GAOSHU_BASE__ || '';
+      var ver = window.__GAOSHU_VER__ || '20261219g';
+      function load(src) {
+        return new Promise(function (resolve) {
+          var s = document.createElement('script');
+          s.src = base + src;
+          s.onload = resolve;
+          s.onerror = resolve;
+          document.body.appendChild(s);
+        });
+      }
+      Promise.all([
+        load('vendor/katex/katex.min.js?v=20261217e'),
+        load('data.js?v=' + ver)
+      ])
+        .then(function () { return load('vendor/katex/contrib/auto-render.min.js?v=20261217e'); })
+        .then(function () { return load('app.js?v=' + ver); });
+    })();
+  </script>
+</body>
+</html>
