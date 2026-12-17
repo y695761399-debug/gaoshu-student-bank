@@ -1809,11 +1809,13 @@
           else if (m === 'unknown') { stCls = 'st-unknown'; stChar = '✗'; stText = '不会'; }
           else if (typeof isWrong === 'function' && isWrong(q.id)) { stCls = 'st-wrong'; stChar = '!'; stText = '待复习'; }
           const lv = Math.max(1, Math.min(10, Number(q.difficulty_level) || 5));
-          return '<a class="tree-link tree-qlink' + (a ? ' active' : '') + '" href="#/q/' + encodeURIComponent(q.id) + '" title="' + escapeHtml(q.title) + ' · ' + stText + ' · Lv.' + lv + '">' +
-            '<span class="q-status ' + stCls + '" aria-label="' + stText + '">' + stChar + '</span>' +
-            '<span class="tree-text">' + escapeHtml(q.title) + '</span>' +
-            '<span class="q-lv levdot-' + lv + '" title="Lv.' + lv + '"></span>' +
-          '</a>';
+          return '<div class="tree-row tree-qrow">' +
+            '<button type="button" class="q-status side-mastery-btn ' + stCls + '" data-side-mastery="' + escapeHtml(q.id) + '" title="点击设置掌握度：' + stText + '" aria-label="设置题目掌握度，当前：' + stText + '">' + stChar + '</button>' +
+            '<a class="tree-link tree-qlink' + (a ? ' active' : '') + '" href="#/q/' + encodeURIComponent(q.id) + '" title="' + escapeHtml(q.title) + ' · ' + stText + ' · Lv.' + lv + '">' +
+              '<span class="tree-text">' + escapeHtml(q.title) + '</span>' +
+              '<span class="q-lv levdot-' + lv + '" title="Lv.' + lv + '"></span>' +
+            '</a>' +
+          '</div>';
         }).join('');
         return '<div class="tree-branch qrule-branch' + (ropen ? ' open' : '') + '">' +
           '<div class="tree-row">' +
@@ -1891,6 +1893,76 @@
         '<a class="tree-doc-link' + (route.name === 'favs' ? ' active' : '') + '" href="#/favs"><span class="tree-dot"></span><span class="tree-text">我的收藏</span><span class="tree-count">' + favSet.length + '</span></a>' +
         '<a class="tree-doc-link' + (route.name === 'about' ? ' active' : '') + '" href="#/about"><span class="tree-dot"></span><span class="tree-text">学习说明</span></a>' +
       '</div>';
+  }
+
+  // 侧栏题目状态直接设置掌握度
+  let sideMasteryPop = null;
+  function closeSideMasteryMenu() {
+    if (sideMasteryPop && sideMasteryPop.parentNode) sideMasteryPop.parentNode.removeChild(sideMasteryPop);
+    sideMasteryPop = null;
+  }
+  function syncMasteryUI(qid) {
+    const m = masteryOf(qid);
+    document.querySelectorAll('.q-card').forEach(function (card) {
+      if (card.id !== 'q-' + qid) return;
+      const lbl = card.querySelector('.progress-label');
+      if (lbl) {
+        lbl.className = 'progress-label ' + progressStateOf(qid);
+        lbl.textContent = masteryLabel(qid);
+      }
+      card.querySelectorAll('.progress-btn').forEach(function (b) {
+        b.classList.toggle('active', b.getAttribute('data-progress') === m);
+      });
+    });
+    const dash = document.querySelector('.progress-dash');
+    if (dash) {
+      const tmp = document.createElement('div');
+      tmp.innerHTML = progressDashboardHtml();
+      if (tmp.firstElementChild) dash.replaceWith(tmp.firstElementChild);
+    }
+    renderSidebar(parseRoute());
+    if (parseRoute().name === 'wrong') {
+      try { updateWrongList(); } catch (e) {}
+    }
+  }
+  function openSideMasteryMenu(anchor, qid) {
+    const q = qById[qid];
+    if (!q) return;
+    closeSideMasteryMenu();
+    const cur = masteryOf(qid) || '';
+    const pop = document.createElement('div');
+    pop.className = 'side-mastery-pop';
+    pop.setAttribute('role', 'menu');
+    const opts = [
+      ['mastered', '✓ 会了'],
+      ['fuzzy', '◐ 不太熟'],
+      ['unknown', '✗ 不会'],
+      ['clear', '○ 清除标记']
+    ];
+    pop.innerHTML = '<div class="side-mastery-title">' + escapeHtml(q.title) + '</div>' +
+      opts.map(function (o) {
+        return '<button type="button" role="menuitem" class="' + (cur === o[0] ? 'active' : '') + '" data-side-mastery-set="' + o[0] + '">' + o[1] + '</button>';
+      }).join('');
+    pop.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      const opt = ev.target.closest('[data-side-mastery-set]');
+      if (!opt) return;
+      const val = opt.getAttribute('data-side-mastery-set');
+      if (val === 'clear') clearQuestionProgress(qid);
+      else recordMastery(qid, val);
+      closeSideMasteryMenu();
+      syncMasteryUI(qid);
+    });
+    document.body.appendChild(pop);
+    const rect = anchor.getBoundingClientRect();
+    const popW = 172;
+    const popH = pop.offsetHeight || 190;
+    let left = Math.min(window.innerWidth - popW - 8, Math.max(8, rect.left - 4));
+    let top = rect.bottom + 6;
+    if (top + popH > window.innerHeight - 8) top = Math.max(8, rect.top - popH - 6);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+    sideMasteryPop = pop;
   }
 
   // ---------- 学习说明 ----------
@@ -3577,6 +3649,13 @@
       });
     }
     if (overlay) overlay.addEventListener('click', closeMobileNav);
+    document.addEventListener('click', function (e) {
+      if (sideMasteryPop && !e.target.closest('.side-mastery-pop') && !e.target.closest('[data-side-mastery]')) {
+        closeSideMasteryMenu();
+      }
+    }, true);
+    window.addEventListener('resize', closeSideMasteryMenu);
+    document.addEventListener('scroll', function () { closeSideMasteryMenu(); }, true);
     loadWrongSet();
     loadProgress();
     loadFavSet();
@@ -3621,6 +3700,13 @@
     if (sidebarEl) {
       sidebarEl.addEventListener('click', function (e) {
         if (e.target.closest('#side-close')) { closeMobileNav(); return; }
+        const sm = e.target.closest('[data-side-mastery]');
+        if (sm) {
+          e.preventDefault();
+          e.stopPropagation();
+          openSideMasteryMenu(sm, sm.getAttribute('data-side-mastery'));
+          return;
+        }
         const qf = e.target.closest('[data-side-qfilter]');
         if (qf) {
           sideState.qFilter = qf.getAttribute('data-side-qfilter') || 'all';
