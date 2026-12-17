@@ -20,9 +20,47 @@
   rules.forEach(function (r) { ruleById[r.id] = r; });
 
   const state = {
-    q: { search: '', chapter: '', type: '', expanded: false, limit: 24 },
+    q: { search: '', chapter: '', type: '', level: '', sort: '', expanded: false, limit: 24 },
     n: { search: '', category: '', part: '', limit: 24 }
   };
+  const qIndex = {};
+  questions.forEach(function (q, i) { qIndex[q.id] = i; });
+
+  function readHashQuery() {
+    const raw = location.hash.replace(/^#\/?/, '');
+    const qi = raw.indexOf('?');
+    const out = {};
+    if (qi >= 0) {
+      new URLSearchParams(raw.slice(qi + 1)).forEach(function (v, k) { out[k] = v; });
+    }
+    return out;
+  }
+  function applyQuestionQueryFromHash() {
+    const query = readHashQuery();
+    state.q.search = query.q || '';
+    state.q.chapter = query.ch || '';
+    state.q.type = query.type || '';
+    state.q.level = query.level || '';
+    state.q.sort = query.sort || '';
+    state.q.limit = 24;
+  }
+  function questionHashFromState() {
+    const params = new URLSearchParams();
+    if (state.q.search.trim()) params.set('q', state.q.search.trim());
+    if (state.q.chapter) params.set('ch', state.q.chapter);
+    if (state.q.type) params.set('type', state.q.type);
+    if (state.q.level) params.set('level', state.q.level);
+    if (state.q.sort) params.set('sort', state.q.sort);
+    const qs = params.toString();
+    return '#/questions' + (qs ? '?' + qs : '');
+  }
+  function syncQuestionUrl() {
+    const raw = location.hash.replace(/^#\/?/, '');
+    const path = raw.split('?')[0];
+    if (!path || path === 'questions' || path === 'questions/') {
+      try { history.replaceState(null, '', questionHashFromState()); } catch (e) {}
+    }
+  }
 
   function debounce(fn, wait) {
     var timer = null;
@@ -131,6 +169,102 @@
       });
     }
     return notesBodyPromise;
+  }
+
+  // 轻量全文搜索索引（按需加载，包含答案、解析、做题思路和知识点正文）
+  let searchIndexPromise = null;
+  function ensureSearchIndexLoaded() {
+    if (window.GAOSHU_SEARCH) return Promise.resolve(true);
+    if (!searchIndexPromise) {
+      searchIndexPromise = loadScript('data_search.js?v=' + assetVersion()).then(function (ok) {
+        if (!ok) searchIndexPromise = null;
+        else refreshSearchResults();
+        return ok;
+      });
+    }
+    return searchIndexPromise;
+  }
+  function searchExtra(kind, id) {
+    const s = window.GAOSHU_SEARCH;
+    return s && s[kind] && s[kind][id] ? String(s[kind][id]) : '';
+  }
+  function refreshSearchResults() {
+    const active = document.activeElement;
+    const qVal = document.getElementById('q-search') ? document.getElementById('q-search').value : '';
+    const nVal = document.getElementById('n-search') ? document.getElementById('n-search').value : '';
+    if (document.getElementById('q-list') && (qVal || state.q.search)) updateQuestionList();
+    if (document.getElementById('n-list') && (nVal || state.n.search)) updateNoteList();
+    if (document.getElementById('wrong-list')) updateWrongList();
+    if (document.getElementById('fav-list')) updateFavList();
+    if (active && active.focus) { try { active.focus(); } catch (e) {} }
+  }
+
+  // 做题记录 / 掌握进度（本地浏览器保存）
+  const PROGRESS_KEY = 'gaoshu_progress_v1';
+  let progressMap = {};
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(PROGRESS_KEY);
+      const obj = raw ? JSON.parse(raw) : {};
+      progressMap = (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
+    } catch (e) { progressMap = {}; }
+  }
+  function saveProgress() {
+    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progressMap)); } catch (e) {}
+  }
+  function getProgress(id) { return progressMap[id] || null; }
+  function recordQuestionResult(id, ok) {
+    if (!qById[id]) return;
+    const now = Date.now();
+    const old = progressMap[id] || { attempts: 0, correctCount: 0 };
+    old.attempts = (old.attempts || 0) + 1;
+    if (ok) old.correctCount = (old.correctCount || 0) + 1;
+    old.lastResult = ok ? 'correct' : 'wrong';
+    old.lastReviewAt = now;
+    progressMap[id] = old;
+    saveProgress();
+  }
+  function progressStateOf(id) {
+    const p = progressMap[id];
+    if (p && p.lastResult === 'correct') return 'mastered';
+    if ((p && p.lastResult === 'wrong') || (typeof isWrong === 'function' && isWrong(id))) return 'review';
+    return 'new';
+  }
+  function clearQuestionProgress(id) {
+    if (progressMap[id]) { delete progressMap[id]; saveProgress(); }
+  }
+
+  // 收藏 / 稍后再做
+  const FAV_KEY = 'gaoshu_fav_v1';
+  let favSet = [];
+  function loadFavSet() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
+      favSet = Array.isArray(arr) ? arr.filter(function (id) { return !!qById[id]; }) : [];
+    } catch (e) { favSet = []; }
+  }
+  function saveFavSet() {
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(favSet)); } catch (e) {}
+  }
+  function isFav(id) { return favSet.indexOf(id) >= 0; }
+  function toggleFav(id) {
+    if (!qById[id]) return;
+    const i = favSet.indexOf(id);
+    if (i >= 0) favSet.splice(i, 1); else favSet.push(id);
+    saveFavSet();
+    const r = parseRoute();
+    if (r.name === 'favs') { render(); return; }
+    updateFavButtons();
+    renderSidebar(r);
+  }
+  function updateFavButtons() {
+    document.querySelectorAll('[data-fav-toggle]').forEach(function (btn) {
+      const id = btn.getAttribute('data-fav-toggle');
+      const on = isFav(id);
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.textContent = on ? '★ 已收藏' : '☆ 收藏';
+    });
   }
 
   function escapeHtml(s) {
@@ -265,7 +399,9 @@
   }
 
   function parseRoute() {
-    const raw = location.hash.replace(/^#\/?/, '');
+    const rawFull = location.hash.replace(/^#\/?/, '');
+    const qi = rawFull.indexOf('?');
+    const raw = qi >= 0 ? rawFull.slice(0, qi) : rawFull;
     if (!raw || raw === 'questions' || raw === 'questions/') return { name: 'questions' };
     if (raw === 'notes' || raw === 'notes/') return { name: 'notes' };
     if (raw === 'rules' || raw === 'rules/') return { name: 'rules' };
@@ -277,6 +413,8 @@
       return { name: 'examResult', id: id };
     }
     if (raw === 'wrong' || raw === 'wrong/') return { name: 'wrong' };
+    if (raw === 'wrong/practice' || raw === 'wrong/practice/') return { name: 'wrongPractice' };
+    if (raw === 'favs' || raw === 'favs/') return { name: 'favs' };
     if (raw === 'about' || raw === 'about/') return { name: 'about' };
     if (raw.indexOf('q/') === 0) {
       let id = raw.slice(2);
@@ -297,7 +435,7 @@
   }
 
   function setActiveNav(name) {
-    const active = name === 'question' ? 'questions' : (name === 'note' ? 'notes' : (name === 'rule' ? 'rules' : (name === 'examResult' ? 'exam' : name)));
+    const active = name === 'question' ? 'questions' : (name === 'note' ? 'notes' : (name === 'rule' ? 'rules' : (name === 'examResult' ? 'exam' : (name === 'wrongPractice' ? 'wrong' : name))));
     document.querySelectorAll('#main-nav a').forEach(function (a) {
       if (a.getAttribute('data-nav') === active) a.classList.add('active');
       else a.classList.remove('active');
@@ -355,7 +493,13 @@
       '<div class="q-footer">' +
         '<div class="kp-links"><span class="label">相关知识点</span>' + kpHtml + '</div>' +
         '<div class="q-footer-right">' +
+          '<span class="progress-label ' + progressStateOf(q.id) + '">' +
+            (progressStateOf(q.id) === 'mastered' ? '✓ 已掌握' : (progressStateOf(q.id) === 'review' ? '✗ 待复习' : '')) +
+          '</span>' +
+          '<button type="button" class="progress-btn' + (progressMap[q.id] && progressMap[q.id].lastResult === 'correct' ? ' active' : '') + '" data-progress="correct" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为做对/已掌握">✓ 做对了</button>' +
+          '<button type="button" class="progress-btn' + (progressMap[q.id] && progressMap[q.id].lastResult === 'wrong' ? ' active' : '') + '" data-progress="wrong" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为做错/待复习">✗ 做错了</button>' +
           '<button type="button" class="wrong-toggle' + (isWrong(q.id) ? ' active' : '') + '" data-wrong-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isWrong(q.id) ? 'true' : 'false') + '">' + (isWrong(q.id) ? '★ 已在错题集' : '☆ 加入错题集') + '</button>' +
+          '<button type="button" class="wrong-toggle fav-toggle' + (isFav(q.id) ? ' active' : '') + '" data-fav-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isFav(q.id) ? 'true' : 'false') + '">' + (isFav(q.id) ? '★ 已收藏' : '☆ 收藏') + '</button>' +
           '<span class="q-id">编号：' + escapeHtml(q.id) + '</span>' +
         '</div>' +
       '</div>' +
@@ -376,6 +520,59 @@
     '</article>';
   }
 
+  let qMoreObserver = null;
+  let nMoreObserver = null;
+
+  function matchLevel(q, value) {
+    if (!value) return true;
+    const lv = Math.max(1, Math.min(10, Number(q.difficulty_level) || 5));
+    if (value === '1-3') return lv <= 3;
+    if (value === '4-6') return lv >= 4 && lv <= 6;
+    if (value === '7-10') return lv >= 7;
+    return lv === Number(value);
+  }
+  function levelLabel(value) {
+    if (value === '1-3') return '基础（Lv.1-3）';
+    if (value === '4-6') return '中等（Lv.4-6）';
+    if (value === '7-10') return '较难（Lv.7-10）';
+    return 'Lv.' + value;
+  }
+  function progressDashboardHtml() {
+    const total = questions.length;
+    let mastered = 0, review = 0;
+    const weak = {};
+    questions.forEach(function (q) {
+      const st = progressStateOf(q.id);
+      if (st === 'mastered') mastered += 1;
+      else if (st === 'review') review += 1;
+      const p = progressMap[q.id];
+      const wrongish = (p && p.lastResult === 'wrong') || ((typeof isWrong === 'function') && isWrong(q.id));
+      if (wrongish) {
+        if (!weak[q.chapter]) weak[q.chapter] = 0;
+        weak[q.chapter] += 1;
+      }
+    });
+    const weakList = Object.keys(weak).map(function (ch) { return { name: ch, count: weak[ch] }; })
+      .sort(function (a, b) { return b.count - a.count; }).slice(0, 3);
+    const untouched = Math.max(0, total - mastered - review);
+    const weakHtml = weakList.length
+      ? weakList.map(function (w) {
+          return '<a class="weak-chip" href="#/questions?ch=' + encodeURIComponent(w.name) + '">' +
+            escapeHtml(w.name) + ' <span>' + w.count + ' 道待复习</span></a>';
+        }).join('')
+      : '<span class="weak-none">暂无错题记录，继续做题后会显示薄弱章节</span>';
+    return '<section class="progress-dash" aria-label="学习进度">' +
+      '<div class="progress-head"><h2>学习进度</h2><a class="progress-more" href="#/wrong">查看错题集 →</a></div>' +
+      '<div class="progress-stats">' +
+        '<div class="progress-stat mastered"><strong>' + mastered + '</strong><span>已掌握</span></div>' +
+        '<div class="progress-stat review"><strong>' + review + '</strong><span>待复习</span></div>' +
+        '<div class="progress-stat untouched"><strong>' + untouched + '</strong><span>未做</span></div>' +
+        '<div class="progress-stat total"><strong>' + total + '</strong><span>题库总数</span></div>' +
+      '</div>' +
+      '<div class="progress-weak"><span class="progress-weak-title">薄弱章节</span>' + weakHtml + '</div>' +
+    '</section>';
+  }
+
   // ---------- 题库页 ----------
   function renderQuestionsView() {
     const chapters = DATA.stats.chapters;
@@ -390,10 +587,23 @@
         return '<button type="button" class="chip" data-type="' + escapeHtml(t.name) + '">' + escapeHtml(t.name) +
           '<span class="count">' + t.count + '</span></button>';
       }).join('');
+    const levelOptions = '<option value="">全部难度</option>' +
+      '<option value="1-3"' + (state.q.level === '1-3' ? ' selected' : '') + '>基础 Lv.1–3</option>' +
+      '<option value="4-6"' + (state.q.level === '4-6' ? ' selected' : '') + '>中等 Lv.4–6</option>' +
+      '<option value="7-10"' + (state.q.level === '7-10' ? ' selected' : '') + '>较难 Lv.7–10</option>' +
+      [1,2,3,4,5,6,7,8,9,10].map(function (lv) {
+        return '<option value="' + lv + '"' + (state.q.level === String(lv) ? ' selected' : '') + '>Lv.' + lv + '</option>';
+      }).join('');
+    const sortOptions = '<option value=""' + (!state.q.sort ? ' selected' : '') + '>默认排序（教材顺序）</option>' +
+      '<option value="asc"' + (state.q.sort === 'asc' ? ' selected' : '') + '>由易到难</option>' +
+      '<option value="desc"' + (state.q.sort === 'desc' ? ' selected' : '') + '>由难到易</option>';
     app.innerHTML = hero('高职高专 / 专升本 · 高等数学', '《高等数学》学生题库', DATA.questions.length + ' 道题，答案与详细解析点击展开；配套 ' + DATA.notes.length + ' 篇知识点讲解笔记。') +
+      progressDashboardHtml() +
       '<section class="toolbar" aria-label="题目筛选">' +
         '<div class="toolbar-row">' +
           '<div class="search-box"><input id="q-search" type="search" placeholder="搜索题目、答案、知识点、章节…" value="' + escapeHtml(state.q.search) + '" aria-label="搜索题目"></div>' +
+          '<select id="q-level" aria-label="按难度等级筛选">' + levelOptions + '</select>' +
+          '<select id="q-sort" aria-label="题目排序">' + sortOptions + '</select>' +
           '<button type="button" class="btn" id="q-expand">' + (state.q.expanded ? '收起全部答案' : '展开全部答案') + '</button>' +
           '<button type="button" class="btn" id="q-reset">重置筛选</button>' +
         '</div>' +
@@ -407,9 +617,25 @@
     const onSearch = debounce(function (e) {
       state.q.search = e.target.value;
       state.q.limit = 24;
+      if (state.q.search.trim()) ensureSearchIndexLoaded();
+      syncQuestionUrl();
       updateQuestionList();
     }, 200);
     search.addEventListener('input', onSearch);
+    search.addEventListener('focus', function () { ensureSearchIndexLoaded(); });
+    document.getElementById('q-level').addEventListener('change', function (e) {
+      state.q.level = e.target.value || '';
+      state.q.limit = 24;
+      syncQuestionUrl();
+      updateQuestionList();
+      renderSidebar(parseRoute());
+    });
+    document.getElementById('q-sort').addEventListener('change', function (e) {
+      state.q.sort = e.target.value || '';
+      state.q.limit = 24;
+      syncQuestionUrl();
+      updateQuestionList();
+    });
     document.getElementById('q-expand').addEventListener('click', function () {
       const btn = this;
       state.q.expanded = !state.q.expanded;
@@ -423,10 +649,15 @@
       state.q.search = '';
       state.q.chapter = '';
       state.q.type = '';
+      state.q.level = '';
+      state.q.sort = '';
       state.q.limit = 24;
       search.value = '';
+      const lvSel = document.getElementById('q-level'); if (lvSel) lvSel.value = '';
+      const sortSel = document.getElementById('q-sort'); if (sortSel) sortSel.value = '';
       syncChips('q-chapters', 'chapter', '');
       syncChips('q-types', 'type', '');
+      syncQuestionUrl();
       updateQuestionList();
       renderSidebar(parseRoute());
     });
@@ -436,6 +667,7 @@
       state.q.chapter = chip.getAttribute('data-chapter') || '';
       state.q.limit = 24;
       syncChips('q-chapters', 'chapter', state.q.chapter);
+      syncQuestionUrl();
       updateQuestionList();
       renderSidebar(parseRoute());
     });
@@ -445,6 +677,7 @@
       state.q.type = chip.getAttribute('data-type') || '';
       state.q.limit = 24;
       syncChips('q-types', 'type', state.q.type);
+      syncQuestionUrl();
       updateQuestionList();
     });
     syncChips('q-chapters', 'chapter', state.q.chapter);
@@ -465,26 +698,39 @@
 
   function filteredQuestions() {
     const s = state.q.search.trim().toLowerCase();
-    return questions.filter(function (q) {
+    const items = questions.filter(function (q) {
       if (state.q.chapter && q.chapter !== state.q.chapter) return false;
       if (state.q.type && q.type !== state.q.type) return false;
+      if (!matchLevel(q, state.q.level)) return false;
       if (!s) return true;
       const kpNames = (q.kps || []).map(noteTitle).join(' ');
-      const hay = [q.title, q.chapter, q.type, q.difficulty, String(q.difficulty_level || ''), String(q.score), (q.tags || []).join(' '), kpNames, stripTags(q.question_html)].join(' ').toLowerCase();
+      const hay = [q.title, q.chapter, q.type, q.difficulty, String(q.difficulty_level || ''), String(q.score), (q.tags || []).join(' '), kpNames, stripTags(q.question_html), searchExtra('questions', q.id)].join(' ').toLowerCase();
       return hay.indexOf(s) !== -1;
     });
+    if (state.q.sort === 'asc' || state.q.sort === 'desc') {
+      const sign = state.q.sort === 'asc' ? 1 : -1;
+      items.sort(function (a, b) {
+        const d = ((Number(a.difficulty_level) || 5) - (Number(b.difficulty_level) || 5)) * sign;
+        return d !== 0 ? d : (qIndex[a.id] - qIndex[b.id]);
+      });
+    }
+    return items;
   }
 
   function updateQuestionList() {
     const list = document.getElementById('q-list');
     const bar = document.getElementById('q-result');
     if (!list) return;
+    if (qMoreObserver) { qMoreObserver.disconnect(); qMoreObserver = null; }
     const items = filteredQuestions();
     const limit = state.q.limit || 24;
     const shown = items.slice(0, limit);
     const filters = [];
     if (state.q.chapter) filters.push('章节：' + state.q.chapter);
     if (state.q.type) filters.push('题型：' + state.q.type);
+    if (state.q.level) filters.push('难度：' + levelLabel(state.q.level));
+    if (state.q.sort === 'asc') filters.push('排序：由易到难');
+    if (state.q.sort === 'desc') filters.push('排序：由难到易');
     if (state.q.search.trim()) filters.push('关键词：「' + state.q.search.trim() + '」');
     bar.innerHTML = '共 <strong>' + questions.length + '</strong> 道题，当前显示 <strong>' + shown.length + '</strong> / ' + items.length + ' 道' +
       (filters.length ? ' · ' + escapeHtml(filters.join(' / ')) : '');
@@ -493,8 +739,8 @@
       return;
     }
     const more = items.length > limit
-      ? '<div class="more-wrap"><button type="button" class="btn" id="q-load-more">加载更多（还有 ' + (items.length - limit) + ' 道）</button></div>'
-      : '';
+      ? '<div class="more-wrap load-sentinel" id="q-sentinel"><span class="load-hint">继续向下滚动，自动加载更多…（剩余 ' + (items.length - limit) + ' 道）</span><button type="button" class="btn" id="q-load-more">加载更多</button></div>'
+      : '<div class="list-end">已显示全部 ' + items.length + ' 道题</div>';
     list.innerHTML = shown.map(function (q) { return questionCard(q); }).join('') + more;
     bindAnswerDetails(list);
     typesetMath(list, true);
@@ -505,11 +751,21 @@
       });
     }
     const moreBtn = document.getElementById('q-load-more');
-    if (moreBtn) {
-      moreBtn.addEventListener('click', function () {
-        state.q.limit = limit + 24;
-        updateQuestionList();
-      });
+    const loadMore = function () {
+      if ((state.q.limit || 24) >= items.length) return;
+      state.q.limit = (state.q.limit || 24) + 24;
+      updateQuestionList();
+    };
+    if (moreBtn) moreBtn.addEventListener('click', loadMore);
+    const sentinel = document.getElementById('q-sentinel');
+    if (sentinel && 'IntersectionObserver' in window) {
+      qMoreObserver = new IntersectionObserver(function (entries) {
+        if (entries.some(function (en) { return en.isIntersecting; })) {
+          if (qMoreObserver) { qMoreObserver.disconnect(); qMoreObserver = null; }
+          loadMore();
+        }
+      }, { rootMargin: '500px 0px' });
+      qMoreObserver.observe(sentinel);
     }
   }
 
@@ -558,9 +814,11 @@
     const onSearch = debounce(function (e) {
       state.n.search = e.target.value;
       state.n.limit = 24;
+      if (state.n.search.trim()) ensureSearchIndexLoaded();
       updateNoteList();
     }, 200);
     search.addEventListener('input', onSearch);
+    search.addEventListener('focus', function () { ensureSearchIndexLoaded(); });
     document.getElementById('n-part').addEventListener('change', function (e) {
       state.n.part = e.target.value || '';
       state.n.limit = 24;
@@ -600,7 +858,7 @@
       if (state.n.category && n.category !== state.n.category) return false;
       if (state.n.part && n.part !== state.n.part) return false;
       if (!s) return true;
-      const hay = [n.title, n.category, n.part || '', (n.tags || []).join(' '), stripTags(n.summary_html)].join(' ').toLowerCase();
+      const hay = [n.title, n.category, n.part || '', (n.tags || []).join(' '), stripTags(n.summary_html), searchExtra('notes', n.id)].join(' ').toLowerCase();
       return hay.indexOf(s) !== -1;
     });
   }
@@ -609,6 +867,7 @@
     const list = document.getElementById('n-list');
     const bar = document.getElementById('n-result');
     if (!list) return;
+    if (nMoreObserver) { nMoreObserver.disconnect(); nMoreObserver = null; }
     const items = filteredNotes();
     const limit = state.n.limit || 24;
     const shown = items.slice(0, limit);
@@ -638,8 +897,8 @@
       return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
     });
     const more = items.length > limit
-      ? '<div class="more-wrap"><button type="button" class="btn" id="n-load-more">加载更多（还有 ' + (items.length - limit) + ' 篇）</button></div>'
-      : '';
+      ? '<div class="more-wrap load-sentinel" id="n-sentinel"><span class="load-hint">继续向下滚动，自动加载更多…（剩余 ' + (items.length - limit) + ' 篇）</span><button type="button" class="btn" id="n-load-more">加载更多</button></div>'
+      : '<div class="list-end">已显示全部 ' + items.length + ' 篇笔记</div>';
     list.innerHTML = groups.map(function (g) {
       return '<section class="notes-part-section">' +
         '<h2 class="notes-part-title"><span>' + escapeHtml(g.part) + '</span><span class="notes-part-count">' + g.items.length + ' 篇</span></h2>' +
@@ -648,11 +907,21 @@
     }).join('') + more;
     typesetMath(list);
     const moreBtn = document.getElementById('n-load-more');
-    if (moreBtn) {
-      moreBtn.addEventListener('click', function () {
-        state.n.limit = limit + 24;
-        updateNoteList();
-      });
+    const loadMore = function () {
+      if ((state.n.limit || 24) >= items.length) return;
+      state.n.limit = (state.n.limit || 24) + 24;
+      updateNoteList();
+    };
+    if (moreBtn) moreBtn.addEventListener('click', loadMore);
+    const sentinel = document.getElementById('n-sentinel');
+    if (sentinel && 'IntersectionObserver' in window) {
+      nMoreObserver = new IntersectionObserver(function (entries) {
+        if (entries.some(function (en) { return en.isIntersecting; })) {
+          if (nMoreObserver) { nMoreObserver.disconnect(); nMoreObserver = null; }
+          loadMore();
+        }
+      }, { rootMargin: '500px 0px' });
+      nMoreObserver.observe(sentinel);
     }
   }
 
@@ -1430,7 +1699,7 @@
       qTree += '<div class="tree-branch' + (open ? ' open' : '') + '">' +
         '<div class="tree-row">' +
           '<button type="button" class="tree-chevron" data-toggle="' + escapeHtml(key) + '" aria-expanded="' + open + '" aria-label="展开或收起' + escapeHtml(label) + '">' + (open ? '▾' : '▸') + '</button>' +
-          '<a class="tree-link' + (chActive ? ' active' : '') + '" href="#/questions" data-side-chapter="' + escapeHtml(ch) + '" title="' + escapeHtml(label) + '"><span class="tree-text">' + escapeHtml(label) + '</span><span class="tree-count">' + qs.length + '</span></a>' +
+          '<a class="tree-link' + (chActive ? ' active' : '') + '" href="#/questions?ch=' + encodeURIComponent(ch) + '" data-side-chapter="' + escapeHtml(ch) + '" title="' + escapeHtml(label) + '"><span class="tree-text">' + escapeHtml(label) + '</span><span class="tree-count">' + qs.length + '</span></a>' +
         '</div>' +
         '<div class="tree-children">' +
           qs.map(function (q) {
@@ -1488,7 +1757,8 @@
         '<p class="tree-section-title">其他</p>' +
         '<a class="tree-doc-link' + (route.name === 'graph' ? ' active' : '') + '" href="#/graph"><span class="tree-dot"></span><span class="tree-text">知识图谱</span></a>' +
         '<a class="tree-doc-link' + ((route.name === 'exam' || route.name === 'examResult') ? ' active' : '') + '" href="#/exam"><span class="tree-dot"></span><span class="tree-text">模拟考试</span></a>' +
-        '<a class="tree-doc-link' + (route.name === 'wrong' ? ' active' : '') + '" href="#/wrong"><span class="tree-dot"></span><span class="tree-text">错题集</span><span class="tree-count">' + wrongSet.length + '</span></a>' +
+        '<a class="tree-doc-link' + ((route.name === 'wrong' || route.name === 'wrongPractice') ? ' active' : '') + '" href="#/wrong"><span class="tree-dot"></span><span class="tree-text">错题集</span><span class="tree-count">' + wrongSet.length + '</span></a>' +
+        '<a class="tree-doc-link' + (route.name === 'favs' ? ' active' : '') + '" href="#/favs"><span class="tree-dot"></span><span class="tree-text">我的收藏</span><span class="tree-count">' + favSet.length + '</span></a>' +
         '<a class="tree-doc-link' + (route.name === 'about' ? ' active' : '') + '" href="#/about"><span class="tree-dot"></span><span class="tree-text">学习说明</span></a>' +
       '</div>';
   }
@@ -1503,9 +1773,9 @@
         '<h2>题库怎么用</h2>' +
         '<ul class="about-list">' +
           '<li>左侧“站内目录”可以像文件树一样展开各章节题目和知识点笔记，快速跳转；顶部“☰ 目录”可收起或展开，手机端会自动变成抽屉式目录。</li>' +
-          '<li>按章节或题型筛选：函数极限、导数微分、导数的应用、不定积分、书上没有的知识点；选择题、计算题、证明题。</li>' +
+          '<li>可按章节、题型、难度等级（Lv.1–10）筛选，并支持「由易到难 / 由难到易」排序；筛选条件会写入网址，刷新或分享链接可直接打开同样结果。</li>' +
           '<li>每道题都配有答案、详细解析和“做题思路”，点击题目下方的“查看答案与解析”即可展开，建议先自己动笔做完再看。</li>' +
-          '<li>工具栏可以一键展开全部答案，也可以搜索题目、知识点、关键词和解析。</li>' +
+          '<li>工具栏可以一键展开全部答案；搜索会同时命中题干、答案、解析、做题思路、知识点与规律，结果按分页显示，滚动到页面底部自动加载更多。</li>' +
           '<li>题卡底部列出相关知识点笔记；知识点笔记底部也会列出相关题目，可以双向跳转复习。</li>' +
           '<li>每道题都有一个 10 级难度标识 Lv.1–Lv.10：等级越高颜色越深，Lv.1 最浅，Lv.10 为红色；等级综合题型、知识点与解题步骤判断。下方是颜色对照：</li>' +
         '</ul>' +
@@ -1545,6 +1815,16 @@
         '<ul class="about-list">' +
           '<li>模拟考试交卷后，答错的选择题与未得满分的主观题会自动加入错题集；也可以在任意题目卡片底部手动点击“☆ 加入错题集”。</li>' +
           '<li>顶部“错题集”可按章节、题型筛选和搜索，并跳转到原题复习；移出错题集可在题目卡片底部点击“★ 已在错题集”。</li>' +
+          '<li>点击“重新做一遍错题”进入错题重练模式：随机抽错题重新作答，提交后立即显示对错与答案解析，答对后可以选择移出错题集。</li>' +
+        '</ul>' +
+        '<h2>学习进度与收藏怎么用</h2>' +
+        '<ul class="about-list">' +
+          '<li>题目底部有“做对了 / 做错了”按钮，记录每道题的练习次数、最近结果与最近复习时间；题库顶部显示已掌握、待复习、薄弱章节统计。</li>' +
+          '<li>点击题目底部“☆ 收藏”可加入收藏 / 稍后再做，顶部“收藏”页面集中查看和练习；所有进度、收藏与错题保存在当前浏览器本地。</li>' +
+        '</ul>' +
+        '<h2>模拟考试弱项分析</h2>' +
+        '<ul class="about-list">' +
+          '<li>模拟考试交卷后，成绩页会按章节统计失分，并列出失分题对应的题目、知识点笔记与同类题型规律链接，方便针对复习。</li>' +
         '</ul>' +
         '<h2>知识库规模</h2>' +
         '<div class="about-grid">' +
@@ -1804,6 +2084,7 @@
   let examTimerId = null;
   let wrongSet = [];
   const wrongState = { search: '', chapter: '', type: '' };
+  const favState = { search: '' };
 
   function loadWrongSet() {
     try {
@@ -1831,7 +2112,7 @@
     if (i >= 0) wrongSet.splice(i, 1); else wrongSet.push(id);
     saveWrongSet();
     const r = parseRoute();
-    if (r.name === 'wrong') { render(); return; }
+    if (r.name === 'wrong' || r.name === 'wrongPractice') { render(); return; }
     updateWrongButtons();
     renderSidebar(r);
   }
@@ -2237,6 +2518,49 @@
     rec.objectiveScore = sc.auto;
     rec.subjectiveScore = sc.subj;
     rec.earned = sc.total;
+    const weakHtml = (function () {
+      const chLoss = {}, kpLoss = {}, ruleLoss = {};
+      (rec.questionIds || []).forEach(function (qid) {
+        const q = qById[qid];
+        if (!q) return;
+        const max = Number(rec.scores && rec.scores[qid]) || 0;
+        let got = 0;
+        if (q.type === '选择题') {
+          got = (rec.answers && rec.answers[qid]) === choiceCorrect(q) ? max : 0;
+        } else {
+          got = Math.max(0, Math.min(max, Number(rec.selfScores && rec.selfScores[qid]) || 0));
+        }
+        const lost = max - got;
+        if (lost <= 0) return;
+        chLoss[q.chapter] = (chLoss[q.chapter] || 0) + lost;
+        (q.kps || []).forEach(function (kp) { kpLoss[kp] = (kpLoss[kp] || 0) + lost; });
+        if (q.rule) ruleLoss[q.rule] = (ruleLoss[q.rule] || 0) + lost;
+      });
+      const chItems = Object.keys(chLoss).map(function (name) { return { name: name, lost: chLoss[name] }; })
+        .sort(function (a, b) { return b.lost - a.lost; });
+      const kpItems = Object.keys(kpLoss).map(function (id) { return { id: id, lost: kpLoss[id] }; })
+        .sort(function (a, b) { return b.lost - a.lost; }).slice(0, 10);
+      const ruleItems = Object.keys(ruleLoss).map(function (id) { return { id: id, lost: ruleLoss[id] }; })
+        .sort(function (a, b) { return b.lost - a.lost; });
+      if (!chItems.length) return '<section class="weak-panel"><h2>弱项分析</h2><p class="weak-none">本次考试没有失分，继续保持！</p></section>';
+      return '<section class="weak-panel"><h2>弱项分析</h2>' +
+        '<div class="weak-block"><h3>按章节失分</h3><div class="weak-list">' + chItems.map(function (w) {
+          return '<a class="weak-chip" href="#/questions?ch=' + encodeURIComponent(w.name) + '">' + escapeHtml(w.name) + ' <strong>' + w.lost + ' 分</strong></a>';
+        }).join('') + '</div></div>' +
+        (kpItems.length ? '<div class="weak-block"><h3>失分知识点 · 点开复习</h3><div class="weak-list">' + kpItems.map(function (w) {
+          const exists = !!noteById[w.id];
+          return exists
+            ? '<a class="weak-chip kp" href="#/note/' + encodeURIComponent(w.id) + '">' + escapeHtml(noteTitle(w.id)) + ' <strong>' + w.lost + ' 分</strong></a>'
+            : '<span class="weak-chip kp">' + escapeHtml(noteTitle(w.id)) + ' <strong>' + w.lost + ' 分</strong></span>';
+        }).join('') + '</div></div>' : '') +
+        (ruleItems.length ? '<div class="weak-block"><h3>对应同类题型规律</h3><div class="weak-list">' + ruleItems.map(function (w) {
+          const rule = ruleById[w.id];
+          return rule
+            ? '<a class="weak-chip rule" href="#/rule/' + encodeURIComponent(w.id) + '">' + escapeHtml(rule.title || w.id) + ' <strong>' + w.lost + ' 分</strong></a>'
+            : '<span class="weak-chip rule">' + escapeHtml(w.id) + ' <strong>' + w.lost + ' 分</strong></span>';
+        }).join('') + '</div></div>' : '') +
+      '</section>';
+    })();
     const numerals = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
     let qNo = 0;
     let reviewHtml = '';
@@ -2277,6 +2601,7 @@
         '</div>' +
         '<div class="exam-result-stats"><span>客观题得分：<strong>' + sc.auto + '</strong></span><span>主观题自评：<strong id="exam-result-subj">' + sc.subj + '</strong></span><span>满分题数：<strong>' + sc.full + '</strong> / ' + rec.questionIds.length + '</span></div>' +
       '</div>' +
+      weakHtml +
       '<div class="exam-review-list">' + reviewHtml + '</div>' +
     '</div>';
     bindAnswerDetails(app);
@@ -2312,6 +2637,7 @@
     app.innerHTML = hero('错题复习', '我的错题集', all.length
       ? '已收集 ' + all.length + ' 道错题；做题时答错的题目会自动加入，也可以随时手动加入或移除。'
       : '还没有错题。做题时答错的题目会自动加入，也可以在题目卡片底部手动加入。') +
+      (all.length ? '<div class="practice-entry"><a class="btn primary" href="#/wrong/practice" id="start-wrong-practice">重新做一遍错题（' + all.length + ' 题）→</a><span class="practice-entry-tip">按错题集随机出题，答对后可选择移出错题集</span></div>' : '') +
       '<section class="toolbar" aria-label="错题筛选">' +
         '<div class="toolbar-row">' +
           '<div class="search-box"><input id="wrong-search" type="search" placeholder="搜索我的错题…" value="' + escapeHtml(wrongState.search) + '" aria-label="搜索错题"></div>' +
@@ -2326,7 +2652,10 @@
     const chSel = document.getElementById('wrong-chapter');
     const tySel = document.getElementById('wrong-type');
     const reset = document.getElementById('wrong-reset');
-    if (search) search.addEventListener('input', function () { wrongState.search = search.value || ''; updateWrongList(); });
+    if (search) {
+      search.addEventListener('input', function () { wrongState.search = search.value || ''; if (wrongState.search.trim()) ensureSearchIndexLoaded(); updateWrongList(); });
+      search.addEventListener('focus', function () { ensureSearchIndexLoaded(); });
+    }
     if (chSel) chSel.addEventListener('change', function () { wrongState.chapter = chSel.value || ''; updateWrongList(); });
     if (tySel) tySel.addEventListener('change', function () { wrongState.type = tySel.value || ''; updateWrongList(); });
     if (reset) reset.addEventListener('click', function () { wrongState.search = ''; wrongState.chapter = ''; wrongState.type = ''; render(); });
@@ -2343,7 +2672,7 @@
       if (wrongState.chapter && item.chapter !== wrongState.chapter) return false;
       if (wrongState.type && item.type !== wrongState.type) return false;
       if (!q) return true;
-      const hay = [item.title, item.chapter, item.type, (item.tags || []).join(' '), stripTags(item.question_html)].join(' ').toLowerCase();
+      const hay = [item.title, item.chapter, item.type, (item.tags || []).join(' '), stripTags(item.question_html), searchExtra('questions', item.id)].join(' ').toLowerCase();
       return hay.indexOf(q) >= 0;
     });
     if (bar) bar.innerHTML = '共 <strong>' + all.length + '</strong> 道错题，当前显示 <strong>' + items.length + '</strong> 道';
@@ -2354,6 +2683,192 @@
     list.innerHTML = items.map(function (item) { return questionCard(item, { open: false }); }).join('');
     bindAnswerDetails(list);
     typesetMath(list, true);
+  }
+
+  // ---------- 收藏 / 稍后再做 ----------
+  function renderFavsView() {
+    const all = favSet.map(function (id) { return qById[id]; }).filter(Boolean).reverse();
+    app.innerHTML = hero('收藏 / 稍后再做', '我的收藏', all.length
+      ? '已收藏 ' + all.length + ' 道题，随时可以回来集中练习；在题目卡片底部点击“☆ 收藏”即可添加。'
+      : '还没有收藏题目。在任意题目卡片底部点击“☆ 收藏”，把想稍后再做的题目集中到这里。') +
+      '<section class="toolbar" aria-label="收藏筛选">' +
+        '<div class="toolbar-row">' +
+          '<div class="search-box"><input id="fav-search" type="search" placeholder="搜索收藏的题目…" value="' + escapeHtml(favState.search) + '" aria-label="搜索收藏"></div>' +
+          '<button type="button" class="btn" id="fav-reset">重置搜索</button>' +
+        '</div>' +
+      '</section>' +
+      '<p class="result-bar" id="fav-result"></p>' +
+      '<div class="q-list" id="fav-list"></div>';
+    const search = document.getElementById('fav-search');
+    if (search) {
+      search.addEventListener('input', function () {
+        favState.search = search.value || '';
+        if (favState.search.trim()) ensureSearchIndexLoaded();
+        updateFavList();
+      });
+      search.addEventListener('focus', function () { ensureSearchIndexLoaded(); });
+    }
+    const reset = document.getElementById('fav-reset');
+    if (reset) reset.addEventListener('click', function () {
+      favState.search = '';
+      if (search) search.value = '';
+      updateFavList();
+    });
+    updateFavList();
+  }
+
+  function updateFavList() {
+    const list = document.getElementById('fav-list');
+    const bar = document.getElementById('fav-result');
+    if (!list) return;
+    const all = favSet.map(function (id) { return qById[id]; }).filter(Boolean).reverse();
+    const s = favState.search.trim().toLowerCase();
+    const items = all.filter(function (q) {
+      if (!s) return true;
+      const kpNames = (q.kps || []).map(noteTitle).join(' ');
+      const hay = [q.title, q.chapter, q.type, q.difficulty, (q.tags || []).join(' '), kpNames, stripTags(q.question_html), searchExtra('questions', q.id)].join(' ').toLowerCase();
+      return hay.indexOf(s) >= 0;
+    });
+    if (bar) bar.innerHTML = '共收藏 <strong>' + all.length + '</strong> 道题，当前显示 <strong>' + items.length + '</strong> 道';
+    if (!items.length) {
+      list.innerHTML = '<div class="empty-state"><strong>' + (all.length ? '没有匹配的收藏题目' : '还没有收藏题目') + '</strong>' +
+        (all.length ? '换一个关键词试试。' : '去题库里看到想稍后再做的题，点一下“☆ 收藏”就会出现在这里。') + '</div>';
+      return;
+    }
+    list.innerHTML = items.map(function (q) { return questionCard(q, { open: false }); }).join('');
+    bindAnswerDetails(list);
+    typesetMath(list, true);
+  }
+
+  // ---------- 错题重练 ----------
+  let wrongPractice = null;
+  function shuffleList(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function startWrongPractice() {
+    wrongPractice = { ids: shuffleList(wrongSet), index: 0, result: null, revealed: false, removed: false, correctCount: 0, wrongCount: 0, log: [] };
+  }
+  function renderWrongPractice() {
+    if (!wrongPractice) startWrongPractice();
+    const st = wrongPractice;
+    const total = st.ids.length;
+    if (!total) {
+      app.innerHTML = '<div class="detail"><a class="back-link" href="#/wrong">← 返回错题集</a>' +
+        '<div class="empty-state"><strong>错题集还是空的</strong>做题或模拟考试中答错的题目会自动加入错题集，再来重新练吧。</div></div>';
+      return;
+    }
+    if (st.index >= total) {
+      app.innerHTML = hero('错题重练', '本次错题重练完成', '共练 ' + total + ' 题，答对 ' + st.correctCount + ' 题，答错 ' + st.wrongCount + ' 题；错题集剩余 ' + wrongSet.length + ' 道。') +
+        '<div class="practice-entry"><button type="button" class="btn primary" id="practice-restart">再练一遍</button><a class="btn" href="#/wrong">返回错题集</a><a class="btn" href="#/questions">返回题库</a></div>';
+      const restart = document.getElementById('practice-restart');
+      if (restart) restart.addEventListener('click', function () { wrongPractice = null; render(); });
+      return;
+    }
+    const q = qById[st.ids[st.index]];
+    if (!q) { st.index += 1; renderWrongPractice(); return; }
+    const choice = q.type === '选择题';
+    if ((st.result || st.revealed) && q.answer_html == null) {
+      ensureAnswersLoaded().then(function () { if (parseRoute().name === 'wrongPractice') render(); });
+    }
+    const correct = st.result === 'correct';
+    const answered = !!st.result;
+    let html = hero('错题重练', '把错题重新做一遍', '第 ' + (st.index + 1) + ' / ' + total + ' 题；做完后会自动记录进度，答对后可以将该题移出错题集。') +
+      '<div class="detail practice-card">' +
+        '<a class="back-link" href="#/wrong">← 返回错题集</a>' +
+        '<div class="practice-progress">第 ' + (st.index + 1) + ' / ' + total + ' 题</div>' +
+        '<h1 class="detail-title">' + escapeHtml(q.title) + '</h1>' +
+        '<div class="detail-meta">' +
+          '<span class="badge chapter">' + escapeHtml(q.chapter) + '</span>' +
+          '<span class="badge type">' + escapeHtml(q.type) + '</span>' +
+          difficultyBadge(q) +
+          '<span class="badge score">' + (Number(q.score) || 0) + ' 分</span>' +
+        '</div>' +
+        '<div class="practice-question q-body">' + (q.question_html || '') + '</div>';
+    if (choice && !st.result) {
+      html += '<div class="practice-options">' + ['A','B','C','D'].map(function (opt) {
+        return '<button type="button" class="practice-option" data-practice-choice="' + opt + '">' + opt + '</button>';
+      }).join('') + '</div>';
+    }
+    if (choice && st.result) {
+      html += '<div class="practice-feedback ' + (correct ? 'ok' : 'bad') + '">你的答案：' + escapeHtml(st.selected || '未作答') + '，正确答案：' + escapeHtml(choiceCorrect(q)) + ' · ' + (correct ? '✓ 答对了' : '✗ 答错了') + '</div>';
+    }
+    if (!choice && !st.revealed) {
+      html += '<div class="practice-entry"><button type="button" class="btn primary" id="practice-reveal">查看参考答案</button><span class="practice-entry-tip">先自己完整做一遍，再对照答案与解析自评</span></div>';
+    }
+    if (st.revealed || st.result) {
+      if (q.answer_html == null) {
+        html += '<div class="answer-loading">正在加载答案与解析…</div>';
+      } else {
+        html += '<div class="practice-answer" id="practice-answer">' + answerBlocksHtml(q) + '</div>';
+      }
+    }
+    if (!choice && st.revealed && !st.result) {
+      html += '<div class="practice-self"><span>对照参考答案自评：</span><button type="button" class="btn primary" data-practice-self="correct">✓ 我做对了</button><button type="button" class="btn" data-practice-self="wrong">✗ 我做错了</button></div>';
+    }
+    if (answered) {
+      html += '<div class="practice-actions">' +
+        (correct && isWrong(q.id) ? '<button type="button" class="btn primary" id="practice-remove-wrong">✓ 答对了，移出错题集</button>' : '') +
+        '<button type="button" class="btn primary" id="practice-next">' + (st.index + 1 >= total ? '完成重练' : '下一题 →') + '</button>' +
+      '</div>';
+    }
+    html += '</div>';
+    app.innerHTML = html;
+    typesetMath(app);
+
+    app.querySelectorAll('[data-practice-choice]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (st.result) return;
+        const val = btn.getAttribute('data-practice-choice');
+        st.selected = val;
+        const ok = val === choiceCorrect(q);
+        st.result = ok ? 'correct' : 'wrong';
+        st.revealed = true;
+        if (ok) st.correctCount += 1; else {
+          st.wrongCount += 1;
+          if (!isWrong(q.id)) { wrongSet.push(q.id); saveWrongSet(); }
+        }
+        st.log.push({ id: q.id, ok: ok });
+        recordQuestionResult(q.id, ok);
+        render();
+      });
+    });
+    const reveal = document.getElementById('practice-reveal');
+    if (reveal) reveal.addEventListener('click', function () {
+      st.revealed = true;
+      render();
+    });
+    app.querySelectorAll('[data-practice-self]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (st.result) return;
+        const ok = btn.getAttribute('data-practice-self') === 'correct';
+        st.result = ok ? 'correct' : 'wrong';
+        if (ok) st.correctCount += 1; else {
+          st.wrongCount += 1;
+          if (!isWrong(q.id)) { wrongSet.push(q.id); saveWrongSet(); }
+        }
+        st.log.push({ id: q.id, ok: ok });
+        recordQuestionResult(q.id, ok);
+        render();
+      });
+    });
+    const removeWrong = document.getElementById('practice-remove-wrong');
+    if (removeWrong) removeWrong.addEventListener('click', function () {
+      if (isWrong(q.id)) toggleWrong(q.id);
+    });
+    const next = document.getElementById('practice-next');
+    if (next) next.addEventListener('click', function () {
+      st.index += 1;
+      st.result = null;
+      st.revealed = false;
+      st.selected = '';
+      st.removed = false;
+      render();
+    });
   }
 
   function renderExamView() {
@@ -2411,11 +2926,18 @@
     } else if (r.name === 'wrong') {
       document.title = '错题集 · 《高等数学》学生题库';
       renderWrongView();
+    } else if (r.name === 'wrongPractice') {
+      document.title = '错题重练 · 《高等数学》学生题库';
+      renderWrongPractice();
+    } else if (r.name === 'favs') {
+      document.title = '我的收藏 · 《高等数学》学生题库';
+      renderFavsView();
     } else if (r.name === 'about') {
       document.title = '学习说明 · 《高等数学》学生题库';
       renderAbout();
     } else {
       document.title = '《高等数学》学生题库';
+      applyQuestionQueryFromHash();
       renderQuestionsView();
     }
     refreshNoteDrawer(false);
@@ -2438,6 +2960,8 @@
     }
     if (overlay) overlay.addEventListener('click', closeMobileNav);
     loadWrongSet();
+    loadProgress();
+    loadFavSet();
     loadExamHistory();
     loadActiveExam();
     initNotesDrawer();
@@ -2446,6 +2970,26 @@
       if (wt) {
         e.preventDefault();
         toggleWrong(wt.getAttribute('data-wrong-toggle'));
+        return;
+      }
+      const fav = e.target.closest('[data-fav-toggle]');
+      if (fav) {
+        e.preventDefault();
+        toggleFav(fav.getAttribute('data-fav-toggle'));
+        return;
+      }
+      const prog = e.target.closest('[data-progress]');
+      if (prog) {
+        e.preventDefault();
+        const id = prog.getAttribute('data-progress-qid');
+        const val = prog.getAttribute('data-progress');
+        if (val === 'clear') {
+          clearQuestionProgress(id);
+          render();
+        } else {
+          recordQuestionResult(id, val === 'correct');
+          render();
+        }
       }
     });
     if (sidebarEl) {
@@ -2464,8 +3008,10 @@
           state.q.search = '';
           state.q.chapter = '';
           state.q.type = '';
-          if (location.hash === '#/questions' || location.hash === '#/' || !location.hash) render();
-          else location.hash = '#/questions';
+          state.q.level = '';
+          const qh = questionHashFromState();
+          if (location.hash === qh) render();
+          else location.hash = qh;
           closeMobileNav();
           return;
         }
@@ -2486,9 +3032,11 @@
           state.q.search = '';
           state.q.chapter = chLink.getAttribute('data-side-chapter') || '';
           state.q.type = '';
+          state.q.level = '';
           sideState.expanded['ch:' + state.q.chapter] = true;
-          if (location.hash === '#/questions' || location.hash === '#/' || !location.hash) render();
-          else location.hash = '#/questions';
+          const qh = questionHashFromState();
+          if (location.hash === qh) render();
+          else location.hash = qh;
           closeMobileNav();
           return;
         }

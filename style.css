@@ -1208,3 +1208,98 @@ a.note-item-title:hover { color: var(--accent); }
 .badge.diff.lev-9  { color: #c53030; background: #fbe5e5; border-color: #eebfbf; }
 .badge.diff.lev-10 { color: #b71c1c; background: #fde4e4; border-color: #f0b5b5; font-weight: 700; }
 .diff-legend { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0 1.1rem; }
+
+/* ---------- 学习进度 / 难度筛选 / 收藏 / 错题重练 / 弱项分析 ---------- */
+.progress-dash {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem 1.15rem;
+  box-shadow: var(--shadow);
+  margin-bottom: 1rem;
+}
+.progress-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-bottom: 0.65rem; }
+.progress-head h2 { margin: 0; font-family: var(--serif); font-size: 1.1rem; }
+.progress-more { font-size: 0.84rem; color: var(--accent); text-decoration: none; white-space: nowrap; }
+.progress-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; }
+.progress-stat { background: #f7f3ea; border: 1px solid var(--line); border-radius: 10px; padding: 0.55rem 0.65rem; text-align: center; }
+.progress-stat strong { display: block; font-size: 1.35rem; line-height: 1.2; color: var(--ink); }
+.progress-stat span { display: block; font-size: 0.78rem; color: var(--muted); margin-top: 0.15rem; }
+.progress-stat.mastered { background: #e8f3ec; border-color: #c9e2d3; }
+.progress-stat.mastered strong { color: #2f7d55; }
+.progress-stat.review { background: #fbebe6; border-color: #efcdc2; }
+.progress-stat.review strong { color: var(--accent-2); }
+.progress-weak { margin-top: 0.75rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; font-size: 0.85rem; }
+.progress-weak-title { color: var(--muted); font-weight: 600; margin-right: 0.15rem; }
+.weak-chip {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  background: var(--accent-soft); color: var(--accent);
+  border: 1px solid rgba(30, 92, 88, 0.18); border-radius: 999px;
+  padding: 0.2rem 0.65rem; font-size: 0.82rem; text-decoration: none; line-height: 1.55;
+}
+a.weak-chip:hover { background: var(--accent); color: #fff; text-decoration: none; }
+.weak-chip strong { font-weight: 600; }
+.weak-chip.kp { background: #eaf1fb; color: #2b5f8c; border-color: rgba(43, 95, 140, 0.18); }
+.weak-chip.rule { background: #f5edf9; color: #6d4392; border-color: rgba(109, 67, 146, 0.18); }
+.weak-none { color: var(--muted); font-size: 0.85rem; }
+
+.q-footer-right { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; justify-content: flex-end; }
+.progress-label { font-size: 0.78rem; font-weight: 600; }
+.progress-label.mastered { color: #2f7d55; }
+.progress-label.review { color: var(--accent-2); }
+.progress-btn {
+  appearance: none; border: 1px solid var(--line); background: #fff;
+  color: var(--ink-soft); border-radius: 999px; padding: 0.22rem 0.6rem;
+  font-family: inherit; font-size: 0.78rem; cursor: pointer; transition: 0.15s ease;
+}
+.progress-btn:hover { border-color: var(--accent); color: var(--accent); }
+.progress-btn.active[data-progress="correct"] { background: #e8f3ec; border-color: #96c7ad; color: #24724c; font-weight: 600; }
+.progress-btn.active[data-progress="wrong"] { background: #fbebe6; border-color: #dba798; color: #9a3f2d; font-weight: 600; }
+.fav-toggle.active { background: #fff4dc; border-color: #e2c27a; color: #8a6117; }
+
+.load-sentinel { display: flex; flex-direction: column; align-items: center; gap: 0.45rem; padding: 1.2rem 0 0.6rem; }
+.load-hint { color: var(--muted); font-size: 0.84rem; }
+.list-end { text-align: center; color: var(--muted); font-size: 0.84rem; padding: 1rem 0 0.4rem; }
+
+/* 收藏页 */
+.fav-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
+
+/* 弱项分析 */
+.weak-panel {
+  background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 1rem 1.15rem; box-shadow: var(--shadow); margin: 1rem 0;
+}
+.weak-panel h2 { margin: 0 0 0.55rem; font-family: var(--serif); font-size: 1.15rem; }
+.weak-block { margin-top: 0.65rem; }
+.weak-block h3 { margin: 0 0 0.4rem; font-size: 0.92rem; color: var(--ink-soft); }
+.weak-list { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+
+/* 错题重练 */
+.practice-card { max-width: 860px; margin: 0 auto; }
+.practice-progress { font-size: 0.82rem; color: var(--muted); margin-bottom: 0.35rem; }
+.practice-question { margin: 0.8rem 0 1rem; font-size: 1.02rem; }
+.practice-options { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.75rem 0 1rem; }
+.practice-option {
+  appearance: none; min-width: 68px; padding: 0.5rem 0.9rem; border-radius: 10px;
+  border: 1px solid var(--line-strong); background: #fff; color: var(--ink);
+  font-family: var(--serif); font-size: 1.05rem; cursor: pointer; transition: 0.15s ease;
+}
+.practice-option:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.practice-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.8rem 0; }
+.practice-entry-tip { font-size: 0.8rem; color: var(--muted); }
+.practice-answer { border: 1px solid var(--line); border-radius: 10px; background: #fbf8f0; padding: 0.85rem 1rem; margin: 0.9rem 0; }
+.practice-feedback { border-radius: 10px; padding: 0.65rem 0.85rem; margin: 0.75rem 0; font-size: 0.92rem; font-weight: 600; }
+.practice-feedback.ok { background: #e8f3ec; color: #24724c; border: 1px solid #b8dcc8; }
+.practice-feedback.bad { background: #fbebe6; color: #9a3f2d; border: 1px solid #e5b7aa; }
+.practice-self { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.8rem 0; font-size: 0.9rem; color: var(--ink-soft); }
+.practice-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+.practice-entry .btn, .practice-actions .btn { text-decoration: none; display: inline-flex; align-items: center; }
+.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn.primary:hover { background: #174b48; color: #fff; }
+.answer-loading { color: var(--muted); font-size: 0.88rem; padding: 0.6rem 0; }
+
+@media (max-width: 700px) {
+  .progress-stats { grid-template-columns: repeat(2, 1fr); }
+  .q-footer-right { justify-content: flex-start; }
+  .progress-dash { padding: 0.85rem 0.85rem; }
+}
