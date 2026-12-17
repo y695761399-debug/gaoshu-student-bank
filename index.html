@@ -9,9 +9,9 @@
     (function () {
       var host = location.hostname;
       var online = location.protocol === 'https:' && host === 'y695761399-debug.github.io';
-      var commit = '0496ca9d871af42196217456c7d102b59bd7a0ed';
-      var ver = '20261217opt1';
-      window.20261217opt1 = ver;
+      var commit = '@@GAOSHU_COMMIT@@';
+      var ver = '20261217opt2';
+      window.__GAOSHU_VER__ = ver;
       window.__GAOSHU_BASE__ = online
         ? 'https://cdn.jsdelivr.net/gh/y695761399-debug/gaoshu-student-bank@' + commit + '/'
         : '';
@@ -121,7 +121,7 @@
 
   <script>
     (function () {
-      var ver = window.20261217opt1 || 'dev';
+      var ver = window.__GAOSHU_VER__ || 'dev';
       function load(src) {
         return new Promise(function (resolve) {
           var cdn = window.__GAOSHU_BASE__ || '';
