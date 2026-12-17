@@ -1,4 +1,4 @@
-const SW_VERSION = '202612172332';
+const SW_VERSION = '202612172337';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 
@@ -34,14 +34,9 @@ self.addEventListener('fetch', function (event) {
     event.respondWith((async function () {
       const cache = await caches.open(CACHE);
       try {
-        const net = fetch(req).then(function (res) {
-          if (res && res.ok) cache.put(req, res.clone()).catch(function () {});
-          return res;
-        });
-        const timeout = new Promise(function (_, reject) {
-          setTimeout(function () { reject(new Error('nav timeout')); }, 4000);
-        });
-        return await Promise.race([net, timeout]);
+        const res = await fetch(req, { cache: 'no-store' });
+        if (res && res.ok) cache.put(req, res.clone()).catch(function () {});
+        return res;
       } catch (e) {
         const hit = (await cache.match(req)) || (await cache.match('./index.html')) || (await cache.match('./'));
         if (hit) return hit;
