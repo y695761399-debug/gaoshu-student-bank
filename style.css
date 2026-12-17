@@ -1706,3 +1706,35 @@ body.zoom-open { overflow: hidden; }
 }
 .side-mastery-pop button:hover { background: var(--accent-soft); color: var(--accent); }
 .side-mastery-pop button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+/* 题目卡片：选择题选项直接点选 */
+.choice-options { display: flex; flex-direction: column; gap: 0.45rem; margin: 0.55rem 0 0.35rem; }
+.choice-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: #fffdf8;
+  border-radius: 9px;
+  padding: 0.55rem 0.7rem;
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.choice-option:hover { border-color: var(--accent); background: var(--accent-soft); }
+.choice-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.choice-letter { flex: 0 0 1.5rem; font-weight: 700; color: var(--accent); }
+.choice-body { flex: 1 1 auto; min-width: 0; }
+.choice-option.is-picked { border-color: var(--accent); background: var(--accent-soft); }
+.choice-option.is-correct { border-color: #2f8f6a; background: #e7f4ee; color: #165a45; }
+.choice-option.is-wrong { border-color: #c94a3a; background: #fbe9e5; color: #8a2b1e; }
+.choice-option.is-correct .choice-letter { color: #2f8f6a; }
+.choice-option.is-wrong .choice-letter { color: #c94a3a; }
+.choice-feedback { min-height: 1.2em; font-size: 0.84rem; font-weight: 600; margin: 0.15rem 0 0.2rem; }
+.choice-feedback.ok { color: #1e7a5b; }
+.choice-feedback.bad { color: #c53030; }

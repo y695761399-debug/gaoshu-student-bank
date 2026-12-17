@@ -230,6 +230,30 @@
   function recordQuestionResult(id, ok) {
     recordMastery(id, ok ? 'mastered' : 'unknown');
   }
+  function selectedChoiceOf(id) {
+    const p = progressMap[id];
+    return p && typeof p.choice === 'string' ? p.choice : '';
+  }
+  function recordChoiceSelection(id, letter) {
+    const q = qById[id];
+    if (!q || q.type !== '选择题' || !letter) return false;
+    const ok = letter === choiceCorrect(q);
+    const now = Date.now();
+    const old = progressMap[id] || { attempts: 0, correctCount: 0 };
+    old.attempts = (old.attempts || 0) + 1;
+    if (ok) old.correctCount = (old.correctCount || 0) + 1;
+    old.choice = letter;
+    old.mastery = ok ? 'mastered' : 'unknown';
+    old.lastResult = ok ? 'correct' : 'wrong';
+    old.lastReviewAt = now;
+    progressMap[id] = old;
+    saveProgress();
+    if (!ok && wrongSet.indexOf(id) < 0) {
+      wrongSet.push(id);
+      try { localStorage.setItem(EXAM_WRONG_KEY, JSON.stringify(wrongSet)); } catch (e) {}
+    }
+    return ok;
+  }
   function masteryOf(id) {
     const p = progressMap[id];
     if (!p) return '';
@@ -489,6 +513,72 @@
     return '<span class="badge diff lev-' + lv + '" title="难度等级 ' + lv + '/10（' + escapeHtml(q.difficulty || '') + '）">Lv.' + lv + '</span>';
   }
 
+  function choiceOptionsHtml(q) {
+    if (!q || q.type !== '选择题') return (q && q.question_html) || '';
+    const h = q.question_html || '';
+    if (!h) return h;
+    const parts = h.split(/<br\s*\/?>/i);
+    let aIdx = -1;
+    for (let i = 0; i < parts.length; i++) {
+      if (/(?:^|<p[^>]*>)\s*A\.\s/.test(parts[i])) { aIdx = i; break; }
+    }
+    if (aIdx < 0) return h;
+    const first = parts[aIdx];
+    const aMarker = first.match(/A\.\s/);
+    if (!aMarker) return h;
+    let before = first.slice(0, aMarker.index);
+    const openP = before.lastIndexOf('<p');
+    if (openP >= 0 && before.indexOf('</p>', openP) === -1) before = before.slice(0, openP);
+    const optText = [first.slice(aMarker.index + 2)];
+    for (let i = aIdx + 1; i < parts.length; i++) {
+      const seg = parts[i];
+      const m = seg.match(/^\s*(?:<p[^>]*>\s*)?([B-D])\.\s/);
+      if (m) optText.push(seg.slice(m[0].length));
+      else if (optText.length) optText[optText.length - 1] += seg;
+    }
+    if (optText.length !== 4) return h;
+    const clean = optText.map(function (s) { return s.replace(/<\/p>\s*$/i, '').trim(); });
+    const sel = selectedChoiceOf(q.id);
+    const correct = choiceCorrect(q);
+    let html = before + '<div class="choice-options" role="radiogroup" aria-label="选择题选项">';
+    ['A', 'B', 'C', 'D'].forEach(function (letter, i) {
+      let cls = 'choice-option';
+      if (sel) {
+        if (letter === sel) cls += ' is-picked';
+        if (letter === correct) cls += ' is-correct';
+        if (letter === sel && letter !== correct) cls += ' is-wrong';
+      }
+      html += '<button type="button" class="' + cls + '" data-choice-pick="' + letter + '" data-choice-qid="' + escapeHtml(q.id) + '" role="radio" aria-checked="' + (sel === letter ? 'true' : 'false') + '">' +
+        '<span class="choice-letter">' + letter + '.</span>' +
+        '<span class="choice-body">' + clean[i] + '</span>' +
+      '</button>';
+    });
+    html += '</div>';
+    html += '<div class="choice-feedback' + (sel ? (sel === correct ? ' ok' : ' bad') : '') + '">' +
+      (sel ? (sel === correct ? '✓ 答对了' : '✗ 答错了，正确答案：' + correct) : '') + '</div>';
+    return html;
+  }
+  function updateChoiceUI(qid) {
+    const q = qById[qid];
+    if (!q) return;
+    const sel = selectedChoiceOf(qid);
+    const correct = choiceCorrect(q);
+    document.querySelectorAll('.q-card').forEach(function (card) {
+      if (card.id !== 'q-' + qid) return;
+      card.querySelectorAll('[data-choice-pick]').forEach(function (b) {
+        const letter = b.getAttribute('data-choice-pick');
+        b.classList.toggle('is-picked', !!sel && letter === sel);
+        b.classList.toggle('is-correct', !!sel && letter === correct);
+        b.classList.toggle('is-wrong', !!sel && letter === sel && letter !== correct);
+        b.setAttribute('aria-checked', sel === letter ? 'true' : 'false');
+      });
+      const fb = card.querySelector('.choice-feedback');
+      if (fb) {
+        fb.className = 'choice-feedback' + (sel ? (sel === correct ? ' ok' : ' bad') : '');
+        fb.textContent = sel ? (sel === correct ? '✓ 答对了' : '✗ 答错了，正确答案：' + correct) : '';
+      }
+    });
+  }
   function questionCard(q, opts) {
     const kps = (q.kps || []).filter(function (id) { return noteById[id]; });
     const kpHtml = kps.length
@@ -507,7 +597,7 @@
           '<span class="badge score">' + escapeHtml(q.score) + ' 分</span>' +
         '</div>' +
       '</div>' +
-      '<div class="q-body">' + (q.question_html || '') + '</div>' +
+      '<div class="q-body">' + ((q.type === '选择题' && !(opts && opts.noChoice)) ? choiceOptionsHtml(q) : (q.question_html || '')) + '</div>' +
       '<details class="answer" data-qid="' + escapeHtml(q.id) + '"' + openAttr + '>' +
         '<summary>查看答案与解析</summary>' +
         '<div class="answer-inner"' + (initialOpen && q.answer_html != null ? ' data-populated="1">' + answerBlocksHtml(q) : '>') + '</div>' +
@@ -3019,7 +3109,7 @@
         reviewHtml += '<div class="exam-review-item">' +
           '<div class="exam-review-head"><span class="exam-review-no">第 ' + qNo + ' 题</span><span class="exam-review-flag ' + statusClass + '">' + statusText + '</span></div>' +
           '<div class="exam-review-user">' + userLine + '</div>' +
-          questionCard(q, { open: true }) + '</div>';
+          questionCard(q, { open: true, noChoice: true }) + '</div>';
       });
     });
     app.innerHTML = '<div class="exam-result-wrap">' +
@@ -3668,6 +3758,18 @@
       if (img && img.closest('.detail-body, .note-summary, .exam-review-item')) {
         e.preventDefault();
         openZoomImg(img);
+        return;
+      }
+      const pick = e.target.closest('[data-choice-pick]');
+      if (pick) {
+        e.preventDefault();
+        const qid = pick.getAttribute('data-choice-qid');
+        const letter = pick.getAttribute('data-choice-pick');
+        if (qid && letter) {
+          recordChoiceSelection(qid, letter);
+          updateChoiceUI(qid);
+          syncMasteryUI(qid);
+        }
         return;
       }
       const wt = e.target.closest('[data-wrong-toggle]');
