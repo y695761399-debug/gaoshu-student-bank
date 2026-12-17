@@ -213,22 +213,44 @@
     try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progressMap)); } catch (e) {}
   }
   function getProgress(id) { return progressMap[id] || null; }
-  function recordQuestionResult(id, ok) {
+  function recordMastery(id, level) {
+    // level: mastered（会了） / fuzzy（不太熟） / unknown（不会）
     if (!qById[id]) return;
+    if (level !== 'mastered' && level !== 'fuzzy' && level !== 'unknown') return;
     const now = Date.now();
     const old = progressMap[id] || { attempts: 0, correctCount: 0 };
     old.attempts = (old.attempts || 0) + 1;
-    if (ok) old.correctCount = (old.correctCount || 0) + 1;
-    old.lastResult = ok ? 'correct' : 'wrong';
+    if (level === 'mastered') old.correctCount = (old.correctCount || 0) + 1;
+    old.mastery = level;
+    old.lastResult = level === 'mastered' ? 'correct' : 'wrong';
     old.lastReviewAt = now;
     progressMap[id] = old;
     saveProgress();
   }
-  function progressStateOf(id) {
+  function recordQuestionResult(id, ok) {
+    recordMastery(id, ok ? 'mastered' : 'unknown');
+  }
+  function masteryOf(id) {
     const p = progressMap[id];
-    if (p && p.lastResult === 'correct') return 'mastered';
-    if ((p && p.lastResult === 'wrong') || (typeof isWrong === 'function' && isWrong(id))) return 'review';
+    if (!p) return '';
+    if (p.mastery === 'mastered' || p.mastery === 'fuzzy' || p.mastery === 'unknown') return p.mastery;
+    if (p.lastResult === 'correct') return 'mastered';
+    if (p.lastResult === 'wrong') return 'unknown';
+    return '';
+  }
+  function progressStateOf(id) {
+    const m = masteryOf(id);
+    if (m) return m;
+    if (typeof isWrong === 'function' && isWrong(id)) return 'review';
     return 'new';
+  }
+  function masteryLabel(id) {
+    const m = masteryOf(id);
+    if (m === 'mastered') return '✓ 会了';
+    if (m === 'fuzzy') return '◐ 不太熟';
+    if (m === 'unknown') return '✗ 不会';
+    if (typeof isWrong === 'function' && isWrong(id)) return '✗ 待复习';
+    return '';
   }
   function clearQuestionProgress(id) {
     if (progressMap[id]) { delete progressMap[id]; saveProgress(); }
@@ -414,6 +436,7 @@
     }
     if (raw === 'wrong' || raw === 'wrong/') return { name: 'wrong' };
     if (raw === 'wrong/practice' || raw === 'wrong/practice/') return { name: 'wrongPractice' };
+    if (raw === 'quiz' || raw === 'quiz/') return { name: 'quiz' };
     if (raw === 'favs' || raw === 'favs/') return { name: 'favs' };
     if (raw === 'about' || raw === 'about/') return { name: 'about' };
     if (raw.indexOf('q/') === 0) {
@@ -493,11 +516,10 @@
       '<div class="q-footer">' +
         '<div class="kp-links"><span class="label">相关知识点</span>' + kpHtml + '</div>' +
         '<div class="q-footer-right">' +
-          '<span class="progress-label ' + progressStateOf(q.id) + '">' +
-            (progressStateOf(q.id) === 'mastered' ? '✓ 已掌握' : (progressStateOf(q.id) === 'review' ? '✗ 待复习' : '')) +
-          '</span>' +
-          '<button type="button" class="progress-btn' + (progressMap[q.id] && progressMap[q.id].lastResult === 'correct' ? ' active' : '') + '" data-progress="correct" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为做对/已掌握">✓ 做对了</button>' +
-          '<button type="button" class="progress-btn' + (progressMap[q.id] && progressMap[q.id].lastResult === 'wrong' ? ' active' : '') + '" data-progress="wrong" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为做错/待复习">✗ 做错了</button>' +
+          '<span class="progress-label ' + progressStateOf(q.id) + '">' + escapeHtml(masteryLabel(q.id)) + '</span>' +
+          '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'mastered' ? ' active' : '') + '" data-progress="mastered" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为会了">✓ 会了</button>' +
+          '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'fuzzy' ? ' active' : '') + '" data-progress="fuzzy" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为不太熟">◐ 不太熟</button>' +
+          '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'unknown' ? ' active' : '') + '" data-progress="unknown" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为不会">✗ 不会</button>' +
           '<button type="button" class="wrong-toggle' + (isWrong(q.id) ? ' active' : '') + '" data-wrong-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isWrong(q.id) ? 'true' : 'false') + '">' + (isWrong(q.id) ? '★ 已在错题集' : '☆ 加入错题集') + '</button>' +
           '<button type="button" class="wrong-toggle fav-toggle' + (isFav(q.id) ? ' active' : '') + '" data-fav-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isFav(q.id) ? 'true' : 'false') + '">' + (isFav(q.id) ? '★ 已收藏' : '☆ 收藏') + '</button>' +
           '<span class="q-id">编号：' + escapeHtml(q.id) + '</span>' +
@@ -539,12 +561,13 @@
   }
   function progressDashboardHtml() {
     const total = questions.length;
-    let mastered = 0, review = 0;
+    let mastered = 0, fuzzy = 0, unknown = 0;
     const weak = {};
     questions.forEach(function (q) {
       const st = progressStateOf(q.id);
       if (st === 'mastered') mastered += 1;
-      else if (st === 'review') review += 1;
+      else if (st === 'fuzzy') fuzzy += 1;
+      else if (st === 'unknown') unknown += 1;
       const p = progressMap[q.id];
       const wrongish = (p && p.lastResult === 'wrong') || ((typeof isWrong === 'function') && isWrong(q.id));
       if (wrongish) {
@@ -554,7 +577,7 @@
     });
     const weakList = Object.keys(weak).map(function (ch) { return { name: ch, count: weak[ch] }; })
       .sort(function (a, b) { return b.count - a.count; }).slice(0, 3);
-    const untouched = Math.max(0, total - mastered - review);
+    const untouched = Math.max(0, total - mastered - fuzzy - unknown);
     const weakHtml = weakList.length
       ? weakList.map(function (w) {
           return '<a class="weak-chip" href="#/questions?ch=' + encodeURIComponent(w.name) + '">' +
@@ -562,12 +585,12 @@
         }).join('')
       : '<span class="weak-none">暂无错题记录，继续做题后会显示薄弱章节</span>';
     return '<section class="progress-dash" aria-label="学习进度">' +
-      '<div class="progress-head"><h2>学习进度</h2><a class="progress-more" href="#/wrong">查看错题集 →</a></div>' +
+      '<div class="progress-head"><h2>学习进度</h2><span class="progress-total">题库共 ' + total + ' 题</span><a class="progress-more" href="#/wrong">查看错题集 →</a></div>' +
       '<div class="progress-stats">' +
         '<div class="progress-stat mastered"><strong>' + mastered + '</strong><span>已掌握</span></div>' +
-        '<div class="progress-stat review"><strong>' + review + '</strong><span>待复习</span></div>' +
+        '<div class="progress-stat fuzzy"><strong>' + fuzzy + '</strong><span>不太熟</span></div>' +
+        '<div class="progress-stat review"><strong>' + unknown + '</strong><span>不会</span></div>' +
         '<div class="progress-stat untouched"><strong>' + untouched + '</strong><span>未做</span></div>' +
-        '<div class="progress-stat total"><strong>' + total + '</strong><span>题库总数</span></div>' +
       '</div>' +
       '<div class="progress-weak"><span class="progress-weak-title">薄弱章节</span>' + weakHtml + '</div>' +
     '</section>';
@@ -771,6 +794,22 @@
   }
 
   // ---------- 题目详情 ----------
+  function prereqNotesForQuestion(q) {
+    const kpIds = (q.kps || []).filter(function (id) { return noteById[id]; });
+    if (!kpIds.length) return [];
+    const arr = DATA.notes || [];
+    const idxBy = {};
+    arr.forEach(function (n, i) { idxBy[n.id] = i; });
+    let firstIdx = arr.length;
+    kpIds.forEach(function (id) { if (idxBy[id] !== undefined && idxBy[id] < firstIdx) firstIdx = idxBy[id]; });
+    const first = arr[firstIdx];
+    if (!first) return [];
+    const res = [];
+    for (let i = firstIdx - 1; i >= 0 && res.length < 2; i--) {
+      if (arr[i].part === first.part && arr[i].id !== first.id) res.unshift(arr[i].id);
+    }
+    return res;
+  }
   function renderQuestionDetail(id) {
     const q = qById[id];
     if (!q) {
@@ -779,8 +818,22 @@
       window.scrollTo(0, 0);
       return;
     }
+    const kpHtml = (q.kps || []).filter(function (nid) { return noteById[nid]; })
+      .map(function (nid) { return noteLink(nid, noteTitle(nid)); }).join('') ||
+      '<span class="tri-empty">暂无</span>';
+    const ruleHtml = q.rule && ruleById[q.rule]
+      ? ruleLink(q.rule, ruleById[q.rule].title || ruleById[q.rule].id) : '<span class="tri-empty">暂无</span>';
+    const preIds = prereqNotesForQuestion(q);
+    const preHtml = preIds.length
+      ? preIds.map(function (nid) { return noteLink(nid, noteTitle(nid)); }).join('')
+      : '<span class="tri-empty">暂无前置知识</span>';
     app.innerHTML = '<div class="detail">' +
       '<a class="back-link" href="#/questions">← 返回题库</a>' +
+      '<section class="tri-nav" aria-label="知识位置导航">' +
+        '<div class="tri-row"><span class="tri-label">所属规律</span><div class="tri-links">' + ruleHtml + '</div></div>' +
+        '<div class="tri-row"><span class="tri-label">相关知识点</span><div class="tri-links">' + kpHtml + '</div></div>' +
+        '<div class="tri-row"><span class="tri-label">前置知识</span><div class="tri-links">' + preHtml + '</div></div>' +
+      '</section>' +
       '<div class="q-list">' + questionCard(q, { focus: true, open: true }) + '</div>' +
       '</div>';
     bindAnswerDetails(app);
@@ -1778,6 +1831,7 @@
         '<p class="tree-section-title">其他</p>' +
         '<a class="tree-doc-link' + (route.name === 'graph' ? ' active' : '') + '" href="#/graph"><span class="tree-dot"></span><span class="tree-text">知识图谱</span></a>' +
         '<a class="tree-doc-link' + ((route.name === 'exam' || route.name === 'examResult') ? ' active' : '') + '" href="#/exam"><span class="tree-dot"></span><span class="tree-text">模拟考试</span></a>' +
+        '<a class="tree-doc-link' + (route.name === 'quiz' ? ' active' : '') + '" href="#/quiz"><span class="tree-dot"></span><span class="tree-text">随机练习</span></a>' +
         '<a class="tree-doc-link' + ((route.name === 'wrong' || route.name === 'wrongPractice') ? ' active' : '') + '" href="#/wrong"><span class="tree-dot"></span><span class="tree-text">错题集</span><span class="tree-count">' + wrongSet.length + '</span></a>' +
         '<a class="tree-doc-link' + (route.name === 'favs' ? ' active' : '') + '" href="#/favs"><span class="tree-dot"></span><span class="tree-text">我的收藏</span><span class="tree-count">' + favSet.length + '</span></a>' +
         '<a class="tree-doc-link' + (route.name === 'about' ? ' active' : '') + '" href="#/about"><span class="tree-dot"></span><span class="tree-text">学习说明</span></a>' +
@@ -1785,6 +1839,113 @@
   }
 
   // ---------- 学习说明 ----------
+  // ---------- 一键导出 / 导入全部学习数据 ----------
+  function exportAllLearningData() {
+    const payload = {
+      app: 'gaoshu-student-bank',
+      kind: 'full-backup',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      data: {
+        notes: userNotes,
+        progress: progressMap,
+        favorites: favSet,
+        wrongSet: wrongSet,
+        examHistory: examHistory,
+        activeExam: (function () { try { return JSON.parse(localStorage.getItem(EXAM_ACTIVE_KEY) || 'null'); } catch (e) { return null; } })()
+      }
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const d = new Date();
+    a.href = url;
+    a.download = '高数学习数据-全部-' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  function importAllLearningDataFile(file) {
+    const reader = new FileReader();
+    reader.onload = function () {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        let data = null;
+        if (parsed && parsed.kind === 'full-backup' && parsed.data && typeof parsed.data === 'object') data = parsed.data;
+        else if (parsed && parsed.notes && typeof parsed.notes === 'object') data = { notes: parsed.notes };
+        if (!data) throw new Error('格式不正确');
+        if (!confirm('导入会与当前浏览器的学习数据合并，是否继续？')) return;
+        const parts = [];
+        if (data.notes && typeof data.notes === 'object') {
+          let added = 0;
+          Object.keys(data.notes).forEach(function (key) {
+            const it = data.notes[key];
+            if (!it || typeof it.text !== 'string' || !it.text.trim()) return;
+            if (!userNotes[key] || (Number(it.updated) || 0) >= (Number(userNotes[key].updated) || 0)) {
+              userNotes[key] = { type: it.type || '通用', title: it.title || '未命名', route: it.route || '', text: it.text, updated: Number(it.updated) || Date.now() };
+              added += 1;
+            }
+          });
+          persistUserNotes();
+          parts.push('我的笔记 ' + added + ' 条');
+        }
+        if (data.progress && typeof data.progress === 'object') {
+          let merged = 0;
+          Object.keys(data.progress).forEach(function (id) {
+            const it = data.progress[id];
+            if (!qById[id] || !it || typeof it !== 'object') return;
+            const old = progressMap[id];
+            if (!old || (Number(it.lastReviewAt) || 0) >= (Number(old.lastReviewAt) || 0)) {
+              progressMap[id] = Object.assign({}, old || {}, it);
+              merged += 1;
+            }
+          });
+          saveProgress();
+          parts.push('学习进度 ' + merged + ' 条');
+        }
+        if (Array.isArray(data.favorites)) {
+          let n = 0;
+          data.favorites.forEach(function (id) { if (qById[id] && favSet.indexOf(id) < 0) { favSet.push(id); n += 1; } });
+          saveFavSet();
+          parts.push('收藏 ' + n + ' 条');
+        }
+        if (Array.isArray(data.wrongSet)) {
+          let n = 0;
+          data.wrongSet.forEach(function (id) { if (qById[id] && wrongSet.indexOf(id) < 0) { wrongSet.push(id); n += 1; } });
+          try { localStorage.setItem(EXAM_WRONG_KEY, JSON.stringify(wrongSet)); } catch (e) {}
+          parts.push('错题 ' + n + ' 条');
+        }
+        if (Array.isArray(data.examHistory)) {
+          const byId = {};
+          examHistory.forEach(function (r) { if (r && r.id) byId[r.id] = r; });
+          data.examHistory.forEach(function (r) { if (r && r.id) byId[r.id] = r; });
+          const merged = Object.keys(byId).map(function (k) { return byId[k]; })
+            .sort(function (a, b) { return (Number(b.submittedAt) || 0) - (Number(a.submittedAt) || 0); })
+            .slice(0, 50);
+          try { localStorage.setItem(EXAM_HISTORY_KEY, JSON.stringify(merged)); } catch (e) {}
+          parts.push('考试记录 ' + merged.length + ' 条');
+        }
+        if (data.activeExam && typeof data.activeExam === 'object' && data.activeExam.status === 'running') {
+          try { localStorage.setItem(EXAM_ACTIVE_KEY, JSON.stringify(data.activeExam)); } catch (e) {}
+          parts.push('考试进度 1 条');
+        }
+        loadUserNotes();
+        loadProgress();
+        loadFavSet();
+        loadWrongSet();
+        loadExamHistory();
+        loadActiveExam();
+        refreshNoteDrawer(true);
+        alert('导入完成：' + (parts.length ? parts.join('，') : '没有可合并的数据'));
+        render();
+      } catch (err) {
+        alert('导入失败：不是有效的学习数据备份文件');
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
   function renderAbout() {
     const qt = {}; DATA.questions.forEach(function (q) { qt[q.type] = (qt[q.type] || 0) + 1; });
     const nc = {}; DATA.notes.forEach(function (n) { nc[n.category] = (nc[n.category] || 0) + 1; });
@@ -1798,6 +1959,7 @@
           '<li>每道题都配有答案、详细解析和“做题思路”，点击题目下方的“查看答案与解析”即可展开，建议先自己动笔做完再看。</li>' +
           '<li>工具栏可以一键展开全部答案；搜索会同时命中题干、答案、解析、做题思路、知识点与规律，结果按分页显示，滚动到页面底部自动加载更多。</li>' +
           '<li>题卡底部列出相关知识点笔记；知识点笔记底部也会列出相关题目，可以双向跳转复习。</li>' +
+          '<li>题目详情顶部显示三向导航：所属规律、相关知识点、前置知识，点击即可跳转到对应规律或知识点笔记。</li>' +
           '<li>每道题都有一个 10 级难度标识 Lv.1–Lv.10：等级越高颜色越深，Lv.1 最浅，Lv.10 为红色；等级综合题型、知识点与解题步骤判断。下方是颜色对照：</li>' +
         '</ul>' +
         '<div class="diff-legend" aria-label="难度等级颜色对照">' + [1,2,3,4,5,6,7,8,9,10].map(function (lv) { return difficultyBadge({ difficulty_level: lv, difficulty: '' }); }).join('') + '</div>' +
@@ -1841,7 +2003,13 @@
         '<h2>学习进度与收藏怎么用</h2>' +
         '<ul class="about-list">' +
           '<li>题目底部有“做对了 / 做错了”按钮，记录每道题的练习次数、最近结果与最近复习时间；题库顶部显示已掌握、待复习、薄弱章节统计。</li>' +
+          '<li>也可以标记掌握度「会了 / 不太熟 / 不会」；错题集默认按掌握度薄弱优先排序（不会 → 不太熟 → 其他），也支持按最近复习时间排序。</li>' +
           '<li>点击题目底部“☆ 收藏”可加入收藏 / 稍后再做，顶部“收藏”页面集中查看和练习；所有进度、收藏与错题保存在当前浏览器本地。</li>' +
+        '</ul>' +
+        '<h2>随机练习 / 章节小测怎么用</h2>' +
+        '<ul class="about-list">' +
+          '<li>点击顶部“随机练习”，选择章节和题量（5 / 6 / 8 / 10 题）后直接开始随机练习，不需要正式组卷。</li>' +
+          '<li>每题可以直接展开答案与解析，并在题卡底部标记「会了 / 不太熟 / 不会」；点击“换一组随机题”可重新抽题。</li>' +
         '</ul>' +
         '<h2>模拟考试弱项分析</h2>' +
         '<ul class="about-list">' +
@@ -1854,6 +2022,17 @@
           '<li>公式与配图：较长的公式可以左右滑动查看；交互图和图片点击右上角“⤢ 放大”可全屏查看，支持双指缩放、滚轮缩放、拖动平移，按 Esc 或点击空白关闭。</li>' +
           '<li>快捷键：<kbd>/</kbd> 或 <kbd>Ctrl</kbd>+<kbd>K</kbd> 聚焦当前搜索框；<kbd>Esc</kbd> 依次关闭放大图 / 答题卡 / 我的笔记 / 手机端侧栏；聚焦题目卡片时按 <kbd>Enter</kbd> 或 <kbd>Space</kbd> 展开答案；题库页按 <kbd>A</kbd> 切换展开/收起全部答案。</li>' +
         '</ul>' +
+        '<h2>学习数据备份</h2>' +
+        '<ul class="about-list">' +
+          '<li>错题集、考试记录、学习进度/掌握度、收藏、我的笔记都保存在当前浏览器本地，换设备或清理浏览器缓存前请先导出备份。</li>' +
+          '<li>“一键导出全部学习数据”会生成一个 JSON 文件；“导入恢复全部数据”会与当前数据合并，适用于换电脑/换浏览器恢复。</li>' +
+        '</ul>' +
+        '<div class="data-backup-actions">' +
+          '<button type="button" class="btn btn-primary" id="data-export-all">一键导出全部学习数据</button>' +
+          '<button type="button" class="btn" id="data-import-all-btn">导入恢复全部数据</button>' +
+          '<input type="file" id="data-import-all" accept="application/json,.json" hidden>' +
+        '</div>' +
+        '<p class="related-label">导出范围：我的笔记、做题进度与掌握度、收藏、错题集、模拟考试记录与考试进度。</p>' +
         '<h2>知识库规模</h2>' +
         '<div class="about-grid">' +
           '<div class="about-box"><h3>' + questions.length + ' 道题</h3><p>含选择题 ' + (qt['选择题'] || 0) + ' 道、计算题 ' + (qt['计算题'] || 0) + ' 道、证明题 ' + (qt['证明题'] || 0) + ' 道；覆盖 ' + DATA.stats.chapters.length + ' 个章节。</p></div>' +
@@ -1863,6 +2042,17 @@
         '</div>' +
         '<p class="related-label">注：本页面为学生版，不包含原始 PDF、系统配置与内部索引资料。</p>' +
       '</section>';
+    const expAll = document.getElementById('data-export-all');
+    const impAllBtn = document.getElementById('data-import-all-btn');
+    const impAll = document.getElementById('data-import-all');
+    if (expAll) expAll.addEventListener('click', exportAllLearningData);
+    if (impAllBtn && impAll) {
+      impAllBtn.addEventListener('click', function () { impAll.value = ''; impAll.click(); });
+      impAll.addEventListener('change', function () {
+        const f = impAll.files && impAll.files[0];
+        if (f) importAllLearningDataFile(f);
+      });
+    }
     window.scrollTo(0, 0);
   }
 
@@ -2111,7 +2301,7 @@
   let examHistory = [];
   let examTimerId = null;
   let wrongSet = [];
-  const wrongState = { search: '', chapter: '', type: '' };
+  const wrongState = { search: '', chapter: '', type: '', sort: 'weak' };
   const favState = { search: '' };
 
   function loadWrongSet() {
@@ -2756,6 +2946,7 @@
           '<div class="search-box"><input id="wrong-search" type="search" placeholder="搜索我的错题…" value="' + escapeHtml(wrongState.search) + '" aria-label="搜索错题"></div>' +
           '<select id="wrong-chapter" aria-label="错题章节"><option value="">全部章节</option>' + chapters.map(function (c) { return '<option value="' + escapeHtml(c.name) + '"' + (wrongState.chapter === c.name ? ' selected' : '') + '>' + escapeHtml(c.name) + '（' + c.count + '）</option>'; }).join('') + '</select>' +
           '<select id="wrong-type" aria-label="错题题型"><option value="">全部题型</option>' + types.map(function (t) { return '<option value="' + escapeHtml(t.name) + '"' + (wrongState.type === t.name ? ' selected' : '') + '>' + escapeHtml(t.name) + '（' + t.count + '）</option>'; }).join('') + '</select>' +
+          '<select id="wrong-sort" aria-label="错题复习排序"><option value="weak"' + (wrongState.sort === 'weak' ? ' selected' : '') + '>薄弱优先（不会 → 不太熟）</option><option value="recent"' + (wrongState.sort === 'recent' ? ' selected' : '') + '>最近复习优先</option></select>' +
           '<button type="button" class="btn" id="wrong-reset">重置筛选</button>' +
         '</div>' +
       '</section>' +
@@ -2764,6 +2955,7 @@
     const search = document.getElementById('wrong-search');
     const chSel = document.getElementById('wrong-chapter');
     const tySel = document.getElementById('wrong-type');
+    const sortSel = document.getElementById('wrong-sort');
     const reset = document.getElementById('wrong-reset');
     if (search) {
       search.addEventListener('input', function () { wrongState.search = search.value || ''; if (wrongState.search.trim()) ensureSearchIndexLoaded(); updateWrongList(); });
@@ -2771,7 +2963,8 @@
     }
     if (chSel) chSel.addEventListener('change', function () { wrongState.chapter = chSel.value || ''; updateWrongList(); });
     if (tySel) tySel.addEventListener('change', function () { wrongState.type = tySel.value || ''; updateWrongList(); });
-    if (reset) reset.addEventListener('click', function () { wrongState.search = ''; wrongState.chapter = ''; wrongState.type = ''; render(); });
+    if (sortSel) sortSel.addEventListener('change', function () { wrongState.sort = sortSel.value || 'weak'; updateWrongList(); });
+    if (reset) reset.addEventListener('click', function () { wrongState.search = ''; wrongState.chapter = ''; wrongState.type = ''; wrongState.sort = 'weak'; render(); });
     updateWrongList();
   }
 
@@ -2779,7 +2972,14 @@
     const list = document.getElementById('wrong-list');
     const bar = document.getElementById('wrong-result');
     if (!list) return;
-    const all = wrongSet.map(function (id) { return qById[id]; }).filter(Boolean).reverse();
+    const all = wrongSet.map(function (id) { return qById[id]; }).filter(Boolean);
+    function reviewTime(id) { return (progressMap[id] && Number(progressMap[id].lastReviewAt)) || 0; }
+    function weakness(id) { const m = masteryOf(id); return m === 'unknown' ? 0 : (m === 'fuzzy' ? 1 : 2); }
+    if (wrongState.sort === 'recent') {
+      all.sort(function (a, b) { return reviewTime(b.id) - reviewTime(a.id); });
+    } else {
+      all.sort(function (a, b) { return weakness(a.id) - weakness(b.id) || reviewTime(a.id) - reviewTime(b.id); });
+    }
     const q = wrongState.search.trim().toLowerCase();
     const items = all.filter(function (item) {
       if (wrongState.chapter && item.chapter !== wrongState.chapter) return false;
@@ -2982,6 +3182,64 @@
       st.removed = false;
       render();
     });
+  }
+
+  // ---------- 随机练习 / 章节小测 ----------
+  const quizState = { chapter: '', count: 6, ids: [] };
+  function loadQuizSet() {
+    const pool = questions.filter(function (q) { return !quizState.chapter || q.chapter === quizState.chapter; });
+    const copy = pool.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = copy[i]; copy[i] = copy[j]; copy[j] = t;
+    }
+    quizState.ids = copy.slice(0, Math.min(quizState.count, copy.length)).map(function (q) { return q.id; });
+    renderQuizList();
+  }
+  function renderQuizList() {
+    const list = document.getElementById('quiz-list');
+    const bar = document.getElementById('quiz-result');
+    if (!list) return;
+    const qs = quizState.ids.map(function (id) { return qById[id]; }).filter(Boolean);
+    if (bar) {
+      bar.innerHTML = '本次随机抽到 <strong>' + qs.length + '</strong> 道题' +
+        (quizState.chapter ? '（' + escapeHtml(quizState.chapter) + '）' : '（全部章节）') +
+        ' · 可直接展开答案，在题卡底部标记「会了 / 不太熟 / 不会」';
+    }
+    if (!qs.length) {
+      list.innerHTML = '<div class="empty-state"><strong>该章节暂无题目</strong>请换一个章节试试。</div>';
+      return;
+    }
+    list.innerHTML = qs.map(function (q) { return questionCard(q, { open: false }); }).join('');
+    bindAnswerDetails(list);
+    typesetMath(list, true);
+  }
+  function renderQuizView() {
+    const chapters = DATA.stats.chapters || [];
+    const chOpts = '<option value="">全部章节</option>' + chapters.map(function (c) {
+      return '<option value="' + escapeHtml(c.name) + '"' + (quizState.chapter === c.name ? ' selected' : '') + '>' + escapeHtml(c.name) + '（' + c.count + ' 题）</option>';
+    }).join('');
+    const countOpts = [5, 6, 8, 10].map(function (n) {
+      return '<option value="' + n + '"' + (quizState.count === n ? ' selected' : '') + '>' + n + ' 题</option>';
+    }).join('');
+    app.innerHTML = hero('随机练习 · 章节小测', '随机练习 / 章节小测', '不用正式组卷：选好章节后直接开始 5–10 题随机练习，点击某题即可查看答案与解析，并在题卡底部标记掌握程度。') +
+      '<section class="toolbar quiz-toolbar" aria-label="随机练习设置"><div class="toolbar-row">' +
+        '<label class="quiz-field">练习章节 <select id="quiz-chapter">' + chOpts + '</select></label>' +
+        '<label class="quiz-field">本次题量 <select id="quiz-count">' + countOpts + '</select></label>' +
+        '<button type="button" class="btn btn-primary" id="quiz-start">换一组随机题</button>' +
+        '<a class="btn" href="#/wrong/practice">去错题重练</a>' +
+      '</div></section>' +
+      '<p class="result-bar" id="quiz-result"></p>' +
+      '<div class="q-list" id="quiz-list"></div>';
+    const chSel = document.getElementById('quiz-chapter');
+    const countSel = document.getElementById('quiz-count');
+    const startBtn = document.getElementById('quiz-start');
+    if (chSel) chSel.addEventListener('change', function () { quizState.chapter = chSel.value || ''; loadQuizSet(); });
+    if (countSel) countSel.addEventListener('change', function () { quizState.count = Number(countSel.value) || 6; loadQuizSet(); });
+    if (startBtn) startBtn.addEventListener('click', function () { loadQuizSet(); });
+    if (!quizState.ids.length) loadQuizSet();
+    else renderQuizList();
+    window.scrollTo(0, 0);
   }
 
   function renderExamView() {
@@ -3233,6 +3491,9 @@
     } else if (r.name === 'favs') {
       document.title = '我的收藏 · 《高等数学》学生题库';
       renderFavsView();
+    } else if (r.name === 'quiz') {
+      document.title = '随机练习 · 《高等数学》学生题库';
+      renderQuizView();
     } else if (r.name === 'about') {
       document.title = '学习说明 · 《高等数学》学生题库';
       renderAbout();
@@ -3295,7 +3556,8 @@
           clearQuestionProgress(id);
           render();
         } else {
-          recordQuestionResult(id, val === 'correct');
+          if (val === 'mastered' || val === 'fuzzy' || val === 'unknown') recordMastery(id, val);
+          else recordQuestionResult(id, val === 'correct');
           render();
         }
       }

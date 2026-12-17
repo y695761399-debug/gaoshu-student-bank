@@ -1542,3 +1542,53 @@ body.zoom-open { overflow: hidden; }
   .graph-zoom-btn { padding: 0.42rem 0.65rem; font-size: 0.82rem; }
   .zoom-overlay { padding: 0.5rem; }
 }
+
+/* ---------- 三向导航 / 掌握度自评 / 随机练习 / 数据备份 ---------- */
+.tri-nav {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.9rem;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.tri-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.65rem; }
+.tri-label {
+  display: inline-block;
+  min-width: 5.2rem;
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.tri-links { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; flex: 1 1 auto; }
+.tri-empty { color: var(--muted); font-size: 0.82rem; }
+.progress-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.45rem 0.75rem; }
+.progress-total { font-size: 0.78rem; color: var(--muted); }
+.progress-more { margin-left: auto; }
+.progress-stat.fuzzy { background: #f7f0dc; border-color: #eadcb7; }
+.progress-stat.fuzzy strong { color: #9a7422; }
+.progress-stat.review { background: #fae9e1; border-color: #efc7b6; }
+.progress-stat.review strong { color: #b44a2b; }
+.progress-label { font-size: 0.78rem; font-weight: 600; }
+.progress-label.mastered { color: #2f7d5a; }
+.progress-label.fuzzy { color: #a17b22; }
+.progress-label.unknown, .progress-label.review { color: #b54830; }
+.progress-btn[data-progress="fuzzy"].active { background: #f7f0dc; border-color: #d9c48a; color: #82631b; }
+.progress-btn[data-progress="unknown"].active { background: #fae9e1; border-color: #d9a18b; color: #a83e23; }
+.progress-btn[data-progress="mastered"].active { background: var(--accent-soft); border-color: #7fb6aa; color: var(--accent); }
+.quiz-field { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.86rem; color: var(--ink-soft); }
+.quiz-field select { min-width: 9rem; }
+.data-backup-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.4rem 0 0.65rem; }
+@media (max-width: 700px) {
+  .tri-row { align-items: flex-start; }
+  .tri-label { min-width: 4.8rem; padding-top: 0.28rem; }
+  .quiz-field { flex: 1 1 46%; }
+  .quiz-field select { flex: 1; min-width: 0; width: 100%; }
+  .data-backup-actions .btn { flex: 1 1 46%; }
+  .q-footer-right { gap: 0.3rem; }
+  .progress-btn { padding: 0.3rem 0.48rem; font-size: 0.76rem; }
+}
