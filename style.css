@@ -733,7 +733,18 @@ details.answer > summary:hover { background: rgba(30, 92, 88, 0.06); }
 }
 
 /* ---------- 试点交互函数图 ---------- */
-.ig-slot:empty { display: none; }
+.ig-slot:empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.5);
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.ig-slot:empty::before { content: "交互图将在滚动到时加载…"; }
 .ig-slot { margin: 0.4rem 0 1.35rem; }
 .ig-card {
   background: var(--paper-2);
