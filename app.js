@@ -25,7 +25,7 @@
   rules.forEach(function (r) { ruleById[r.id] = r; });
 
   const state = {
-    q: { search: '', chapter: '', type: '', level: '', sort: '', expanded: false, limit: 24 },
+    q: { search: '', chapter: '', type: '', level: '', mastery: '', sort: '', expanded: false, limit: 24 },
     n: { search: '', category: '', part: '', limit: 24 }
   };
   const qIndex = {};
@@ -46,6 +46,7 @@
     state.q.chapter = query.ch || '';
     state.q.type = query.type || '';
     state.q.level = query.level || '';
+    state.q.mastery = query.m === 'unknown' || query.m === 'fuzzy' || query.m === 'mastered' ? query.m : '';
     state.q.sort = query.sort || '';
     state.q.limit = 24;
   }
@@ -55,6 +56,7 @@
     if (state.q.chapter) params.set('ch', state.q.chapter);
     if (state.q.type) params.set('type', state.q.type);
     if (state.q.level) params.set('level', state.q.level);
+    if (state.q.mastery) params.set('m', state.q.mastery);
     if (state.q.sort) params.set('sort', state.q.sort);
     const qs = params.toString();
     return '#/questions' + (qs ? '?' + qs : '');
@@ -429,6 +431,31 @@
     lastView = null;
     saveLastView();
     saveReadPositions();
+  }
+  function updateMobileResumeBar() {
+    const bar = document.getElementById('mobile-resume-bar');
+    if (!bar) return;
+    const t = lastViewInfo();
+    const r = parseRoute();
+    const onExam = r.name === 'exam' || r.name === 'examResult';
+    const same = !!(t && activeRead && activeRead.kind === t.kind && activeRead.id === t.id);
+    if (!t || onExam || same) {
+      bar.hidden = true;
+      bar.innerHTML = '';
+      document.body.classList.remove('has-mobile-resume');
+      return;
+    }
+    const hash = escapeHtml(resumeHashFor(t.kind, t.id));
+    const label = READ_KIND_LABELS[t.kind] + ' · ' + t.title;
+    bar.innerHTML = '<div class="mobile-resume-inner">' +
+      '<a class="mobile-resume-link" href="' + hash + '">' +
+        '<span class="mobile-resume-kicker">继续上次学习</span>' +
+        '<span class="mobile-resume-title">' + escapeHtml(label) + '</span>' +
+      '</a>' +
+      '<button type="button" class="mobile-resume-clear" id="mobile-resume-clear" aria-label="清除上次学习记录">×</button>' +
+    '</div>';
+    bar.hidden = false;
+    document.body.classList.add('has-mobile-resume');
   }
   function applyResumeScroll() {
     if (!resumeTarget || !activeRead) return;
@@ -898,6 +925,46 @@
     '</section>';
   }
 
+  function todayCardHtml() {
+    let unknown = 0, fuzzy = 0, mastered = 0;
+    questions.forEach(function (q) {
+      const m = masteryOf(q.id);
+      if (m === 'unknown') unknown += 1;
+      else if (m === 'fuzzy') fuzzy += 1;
+      else if (m === 'mastered') mastered += 1;
+    });
+    const items = [
+      { key: 'unknown', label: '不会', hint: '先弄懂', count: unknown, href: '#/questions?m=unknown' },
+      { key: 'fuzzy', label: '不太熟', hint: '再巩固', count: fuzzy, href: '#/questions?m=fuzzy' },
+      { key: 'wrong', label: '错题集', hint: '错题重练', count: wrongSet.length, href: '#/wrong' },
+      { key: 'uploads', label: '我的上传', hint: '拍照错题', count: uploadItems.length, href: '#/uploads' }
+    ];
+    const hasAny = unknown + fuzzy + wrongSet.length + uploadItems.length > 0;
+    return '<section class="today-card" aria-label="今日先看">' +
+      '<div class="today-head">' +
+        '<div><p class="today-eyebrow">今日先看</p><h2>今天先看这些</h2>' +
+        '<p class="today-desc">不用一次做很多，先把最不熟的几道捡起来。</p></div>' +
+        '<a class="today-more" href="#/questions">去题库 →</a>' +
+      '</div>' +
+      '<div class="today-grid">' + items.map(function (it) {
+        return '<a class="today-item today-' + it.key + (it.count ? '' : ' is-zero') + '" href="' + it.href + '">' +
+          '<span class="today-item-label">' + it.label + '</span>' +
+          '<strong>' + it.count + '</strong>' +
+          '<span class="today-item-hint">' + it.hint + '</span>' +
+        '</a>';
+      }).join('') + '</div>' +
+      '<p class="today-tip">' + (hasAny
+        ? '点任意一项，直接进入对应的题目或列表。'
+        : '现在还没有标记“不会/不太熟”、错题或上传题。去题库做几题，这里会自动变成你的今日清单。') + '</p>' +
+    '</section>';
+  }
+  function masteryFilterLabel(value) {
+    if (value === 'unknown') return '不会';
+    if (value === 'fuzzy') return '不太熟';
+    if (value === 'mastered') return '会了';
+    return '';
+  }
+
   // ---------- 题库页 ----------
   function renderQuestionsView() {
     const chapters = DATA.stats.chapters;
@@ -908,6 +975,11 @@
     const uploadByChapter = {};
     uploads.forEach(function (q) { uploadByChapter[q.chapter] = (uploadByChapter[q.chapter] || 0) + 1; });
     const uncatUploads = uploadByChapter['未分类'] || 0;
+    const masteryCounts = { unknown: 0, fuzzy: 0, mastered: 0 };
+    questions.forEach(function (q) {
+      const m = masteryOf(q.id);
+      if (m === 'unknown' || m === 'fuzzy' || m === 'mastered') masteryCounts[m] += 1;
+    });
     const chapterOptions = '<option value="">全部章节（' + totalQuestions + '）</option>' +
       chapters.map(function (c) {
         return '<option value="' + escapeHtml(c.name) + '"' + (state.q.chapter === c.name ? ' selected' : '') + '>' +
@@ -928,17 +1000,23 @@
       [1,2,3,4,5,6,7,8,9,10].map(function (lv) {
         return '<option value="' + lv + '"' + (state.q.level === String(lv) ? ' selected' : '') + '>Lv.' + lv + '</option>';
       }).join('');
+    const masteryOptions = '<option value=""' + (!state.q.mastery ? ' selected' : '') + '>全部掌握度</option>' +
+      '<option value="unknown"' + (state.q.mastery === 'unknown' ? ' selected' : '') + '>不会（' + masteryCounts.unknown + '）</option>' +
+      '<option value="fuzzy"' + (state.q.mastery === 'fuzzy' ? ' selected' : '') + '>不太熟（' + masteryCounts.fuzzy + '）</option>' +
+      '<option value="mastered"' + (state.q.mastery === 'mastered' ? ' selected' : '') + '>会了（' + masteryCounts.mastered + '）</option>';
     const sortOptions = '<option value=""' + (!state.q.sort ? ' selected' : '') + '>默认排序（教材顺序）</option>' +
       '<option value="asc"' + (state.q.sort === 'asc' ? ' selected' : '') + '>由易到难</option>' +
       '<option value="desc"' + (state.q.sort === 'desc' ? ' selected' : '') + '>由难到易</option>';
     app.innerHTML = hero('高职高专 / 专升本 · 高等数学', '《高等数学》学生题库', totalQuestions + ' 道题' + (uploadCount ? '（内置 ' + questions.length + ' 道 + 我的上传 ' + uploadCount + ' 道）' : '') + '，内置题答案与详细解析点击展开；配套 ' + DATA.notes.length + ' 篇知识点讲解笔记。') +
       continueCardHtml() +
+      todayCardHtml() +
       progressDashboardHtml() +
       '<section class="toolbar" aria-label="题目筛选">' +
         '<div class="toolbar-row">' +
           '<div class="search-box"><input id="q-search" type="search" placeholder="搜索题目、答案、解析、知识点、我的上传题…" value="' + escapeHtml(state.q.search) + '" aria-label="搜索题目"></div>' +
           '<select id="q-chapter" aria-label="按章节筛选">' + chapterOptions + '</select>' +
           '<select id="q-level" aria-label="按难度等级筛选">' + levelOptions + '</select>' +
+          '<select id="q-mastery" aria-label="按掌握度筛选">' + masteryOptions + '</select>' +
           '<select id="q-sort" aria-label="题目排序">' + sortOptions + '</select>' +
           '<button type="button" class="btn" id="q-expand">' + (state.q.expanded ? '收起全部答案' : '展开全部答案') + '</button>' +
           '<button type="button" class="btn" id="q-reset">重置筛选</button>' +
@@ -966,6 +1044,12 @@
       updateQuestionList();
       renderSidebar(parseRoute());
     });
+    document.getElementById('q-mastery').addEventListener('change', function (e) {
+      state.q.mastery = e.target.value || '';
+      state.q.limit = 24;
+      syncQuestionUrl();
+      updateQuestionList();
+    });
     document.getElementById('q-sort').addEventListener('change', function (e) {
       state.q.sort = e.target.value || '';
       state.q.limit = 24;
@@ -986,11 +1070,13 @@
       state.q.chapter = '';
       state.q.type = '';
       state.q.level = '';
+      state.q.mastery = '';
       state.q.sort = '';
       state.q.limit = 24;
       search.value = '';
       const chSel = document.getElementById('q-chapter'); if (chSel) chSel.value = '';
       const lvSel = document.getElementById('q-level'); if (lvSel) lvSel.value = '';
+      const mSel = document.getElementById('q-mastery'); if (mSel) mSel.value = '';
       const sortSel = document.getElementById('q-sort'); if (sortSel) sortSel.value = '';
       syncChips('q-types', 'type', '');
       syncQuestionUrl();
@@ -1035,6 +1121,10 @@
       if (state.q.chapter && q.chapter !== state.q.chapter) return false;
       if (state.q.type && q.type !== state.q.type) return false;
       if (!matchLevel(q, state.q.level)) return false;
+      if (state.q.mastery) {
+        if (q.isUpload) return false;
+        if (masteryOf(q.id) !== state.q.mastery) return false;
+      }
       if (!s) return true;
       if (q.isUpload) {
         const it = q.upload || {};
@@ -1069,6 +1159,7 @@
     if (state.q.chapter) filters.push('章节：' + state.q.chapter);
     if (state.q.type) filters.push('题型：' + state.q.type);
     if (state.q.level) filters.push('难度：' + levelLabel(state.q.level));
+    if (state.q.mastery) filters.push('掌握度：' + masteryFilterLabel(state.q.mastery));
     if (state.q.sort === 'asc') filters.push('排序：由易到难');
     if (state.q.sort === 'desc') filters.push('排序：由难到易');
     if (state.q.search.trim()) filters.push('关键词：「' + state.q.search.trim() + '」');
@@ -1313,6 +1404,47 @@
   }
 
   // ---------- 知识点详情 ----------
+  function noteRelatedQuestions(n) {
+    const out = [];
+    const seen = {};
+    function addBuiltIn(id) {
+      const q = qById[id];
+      if (!q || seen[q.id]) return;
+      seen[q.id] = true;
+      out.push({ href: '#/q/' + encodeURIComponent(q.id), title: q.title || q.id, meta: q.chapter || '', kind: '内置' });
+    }
+    (n.related_questions || []).forEach(addBuiltIn);
+    questions.forEach(function (q) {
+      if ((q.kps || []).indexOf(n.id) !== -1) addBuiltIn(q.id);
+    });
+    uploadItems.forEach(function (it) {
+      if (!it || it.kpId !== n.id) return;
+      const key = 'upload:' + it.id;
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push({ href: '#/upload/' + encodeURIComponent(it.id), title: it.title || '未命名错题', meta: '我的上传', kind: '上传' });
+    });
+    return out;
+  }
+  function noteRelatedEntryHtml(n) {
+    const items = noteRelatedQuestions(n);
+    const links = items.slice(0, 6).map(function (it) {
+      return '<a class="note-related-link" href="' + escapeHtml(it.href) + '">' +
+        '<span class="note-related-link-title">' + escapeHtml(it.title) + '</span>' +
+        '<span class="note-related-link-meta">' + escapeHtml(it.meta || it.kind) + '</span>' +
+      '</a>';
+    }).join('');
+    return '<section class="note-related-entry" aria-label="相关题目">' +
+      '<div class="note-related-head">' +
+        '<div><p class="note-related-eyebrow">相关题目</p><h2>共 ' + items.length + ' 道</h2></div>' +
+        '<span class="note-related-tip">' + (items.length ? '点击题目可直接进入练习' : '暂无相关题目') + '</span>' +
+      '</div>' +
+      (links ? '<div class="note-related-links">' + links + '</div>' : '') +
+      '<p class="note-related-desc">' + (items.length
+        ? '根据相关知识点、笔记原有关联和你的上传题自动汇总，点开题目可查看答案与解析。'
+        : '这篇笔记暂时没有关联题目。在题目里关联这篇笔记，或上传错题时选择它，这里就会出现。') + '</p>' +
+    '</section>';
+  }
   function renderNoteDetail(id) {
     const n = noteById[id];
     if (!n) {
@@ -1331,6 +1463,7 @@
       '<h1 class="detail-title">' + escapeHtml(n.title) + '</h1>' +
       '<div class="detail-meta"><span class="badge chapter">' + escapeHtml(n.chapter || n.part || '其他') + '</span>' + (n.section ? '<span class="badge section">' + escapeHtml(n.section) + '</span>' : '') + '<span class="badge cat-' + catClass(n.category) + '">' + escapeHtml(n.category) + '</span>' + tags + '</div>' +
       (n.summary_html ? '<div class="detail-summary">' + n.summary_html + '</div>' : '') +
+      noteRelatedEntryHtml(n) +
       '<div id="note-pilot-graph" class="ig-slot"></div>' +
       '<div class="detail-body" id="note-detail-body">' + bodyHtml + '</div>' +
       relatedPanel(n) +
@@ -1392,22 +1525,13 @@
   }
 
   function relatedPanel(n) {
-    const rq = (n.related_questions || []).filter(function (id) { return qById[id]; });
     const rn = (n.related_notes || []).filter(function (id) { return noteById[id]; });
-    if (!rq.length && !rn.length) return '';
-    let html = '<section class="related-panel">';
-    if (rq.length) {
-      html += '<h2>相关题目</h2><div class="related-list">' +
-        rq.map(function (id) { return qLink(id, id); }).join('') +
-        '</div>';
-    }
-    if (rn.length) {
-      html += '<h2>相关知识点笔记</h2><div class="related-list">' +
-        rn.map(function (id) { return '<a class="related-link" href="#/note/' + encodeURIComponent(id) + '">' + escapeHtml(noteTitle(id)) + '</a>'; }).join('') +
-        '</div>';
-    }
-    html += '<p class="related-label">点击上方链接可在题目与知识点讲解之间跳转。</p></section>';
-    return html;
+    if (!rn.length) return '';
+    return '<section class="related-panel">' +
+      '<h2>相关知识点笔记</h2><div class="related-list">' +
+      rn.map(function (id) { return '<a class="related-link" href="#/note/' + encodeURIComponent(id) + '">' + escapeHtml(noteTitle(id)) + '</a>'; }).join('') +
+      '</div>' +
+      '<p class="related-label">点击可继续查看相关知识点。</p></section>';
   }
 
   // ---------- 题型规律 ----------
@@ -5121,6 +5245,7 @@
     }
     refreshNoteDrawer(false);
     typesetMath(app);
+    updateMobileResumeBar();
   }
 
   function init() {
@@ -5139,6 +5264,13 @@
     }
     if (overlay) overlay.addEventListener('click', closeMobileNav);
     document.addEventListener('click', function (e) {
+      const mobileClear = e.target.closest('#mobile-resume-clear');
+      if (mobileClear) {
+        e.preventDefault();
+        clearLastView();
+        render();
+        return;
+      }
       if (sideMasteryPop && !e.target.closest('.side-mastery-pop') && !e.target.closest('[data-side-mastery]')) {
         closeSideMasteryMenu();
       }
@@ -5166,7 +5298,7 @@
     });
     app.addEventListener('click', function (e) {
       if (handleUploadClick(e)) return;
-      const resumeClear = e.target.closest('#resume-clear');
+      const resumeClear = e.target.closest('#resume-clear, #mobile-resume-clear');
       if (resumeClear) {
         e.preventDefault();
         clearLastView();
@@ -5248,6 +5380,7 @@
           state.q.chapter = '';
           state.q.type = '';
           state.q.level = '';
+          state.q.mastery = '';
           const qh = questionHashFromState();
           if (location.hash === qh) render();
           else location.hash = qh;
@@ -5272,6 +5405,7 @@
           state.q.chapter = chLink.getAttribute('data-side-chapter') || '';
           state.q.type = '';
           state.q.level = '';
+          state.q.mastery = '';
           sideState.expanded['ch:' + state.q.chapter] = true;
           const qh = questionHashFromState();
           if (location.hash === qh) render();
