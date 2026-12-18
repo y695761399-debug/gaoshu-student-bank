@@ -476,18 +476,25 @@
     }
   }
   function clearAll() {
-    return Promise.resolve().then(function () {
-      try {
-        SECTIONS.forEach(function (sec) { (sec.local || []).forEach(function (name) { localStorage.removeItem(KEYS[name]); localStorage.removeItem(LEGACY_KEYS[name]); }); });
-      } catch (e) { reportError('', e); }
-      return uploads.clear().catch(function () {});
-    }).then(function () {
+    try {
+      SECTIONS.forEach(function (sec) {
+        (sec.local || []).forEach(function (name) {
+          localStorage.removeItem(KEYS[name]);
+          localStorage.removeItem(LEGACY_KEYS[name]);
+        });
+      });
+    } catch (e) {
+      return Promise.resolve({ ok: false, error: reportError('', e) });
+    }
+    return uploads.clear().then(function () {
       try {
         const m = readMetaRaw();
         m.updatedAt = {};
         writeMeta(m);
       } catch (e) {}
       return { ok: true };
+    }).catch(function (err) {
+      return { ok: false, error: lastError || reportError('uploads', err) };
     });
   }
 
