@@ -690,10 +690,10 @@
   function renderQuestionsView() {
     const chapters = DATA.stats.chapters;
     const types = DATA.stats.types;
-    const chChips = '<button type="button" class="chip" data-chapter="">全部章节<span class="count">' + questions.length + '</span></button>' +
+    const chapterOptions = '<option value="">全部章节（' + questions.length + '）</option>' +
       chapters.map(function (c) {
-        return '<button type="button" class="chip" data-chapter="' + escapeHtml(c.name) + '">' + escapeHtml(c.name) +
-          '<span class="count">' + c.count + '</span></button>';
+        return '<option value="' + escapeHtml(c.name) + '"' + (state.q.chapter === c.name ? ' selected' : '') + '>' +
+          escapeHtml(c.name) + '（' + c.count + '）</option>';
       }).join('');
     const tyChips = '<button type="button" class="chip" data-type="">全部题型<span class="count">' + questions.length + '</span></button>' +
       types.map(function (t) {
@@ -714,13 +714,13 @@
       progressDashboardHtml() +
       '<section class="toolbar" aria-label="题目筛选">' +
         '<div class="toolbar-row">' +
-          '<div class="search-box"><input id="q-search" type="search" placeholder="搜索题目、答案、解析、知识点…（按 / 或 Ctrl+K 聚焦）" value="' + escapeHtml(state.q.search) + '" aria-label="搜索题目"></div>' +
+          '<div class="search-box"><input id="q-search" type="search" placeholder="搜索题目、答案、解析、知识点…" value="' + escapeHtml(state.q.search) + '" aria-label="搜索题目"></div>' +
+          '<select id="q-chapter" aria-label="按章节筛选">' + chapterOptions + '</select>' +
           '<select id="q-level" aria-label="按难度等级筛选">' + levelOptions + '</select>' +
           '<select id="q-sort" aria-label="题目排序">' + sortOptions + '</select>' +
           '<button type="button" class="btn" id="q-expand">' + (state.q.expanded ? '收起全部答案' : '展开全部答案') + '</button>' +
           '<button type="button" class="btn" id="q-reset">重置筛选</button>' +
         '</div>' +
-        '<div class="chips" id="q-chapters" aria-label="按章节筛选">' + chChips + '</div>' +
         '<div class="chips" id="q-types" aria-label="按题型筛选">' + tyChips + '</div>' +
         '<p class="shortcut-hint">快捷键：<kbd>/</kbd> 或 <kbd>Ctrl</kbd>+<kbd>K</kbd> 聚焦搜索 · <kbd>Enter</kbd>（聚焦题目时）展开答案 · <kbd>A</kbd> 全部答案 · <kbd>Esc</kbd> 关闭侧栏/抽屉</p>' +
       '</section>' +
@@ -767,20 +767,17 @@
       state.q.sort = '';
       state.q.limit = 24;
       search.value = '';
+      const chSel = document.getElementById('q-chapter'); if (chSel) chSel.value = '';
       const lvSel = document.getElementById('q-level'); if (lvSel) lvSel.value = '';
       const sortSel = document.getElementById('q-sort'); if (sortSel) sortSel.value = '';
-      syncChips('q-chapters', 'chapter', '');
       syncChips('q-types', 'type', '');
       syncQuestionUrl();
       updateQuestionList();
       renderSidebar(parseRoute());
     });
-    document.getElementById('q-chapters').addEventListener('click', function (e) {
-      const chip = e.target.closest('button[data-chapter]');
-      if (!chip) return;
-      state.q.chapter = chip.getAttribute('data-chapter') || '';
+    document.getElementById('q-chapter').addEventListener('change', function (e) {
+      state.q.chapter = e.target.value || '';
       state.q.limit = 24;
-      syncChips('q-chapters', 'chapter', state.q.chapter);
       syncQuestionUrl();
       updateQuestionList();
       renderSidebar(parseRoute());
@@ -794,7 +791,6 @@
       syncQuestionUrl();
       updateQuestionList();
     });
-    syncChips('q-chapters', 'chapter', state.q.chapter);
     syncChips('q-types', 'type', state.q.type);
     state.q.limit = 24;
     updateQuestionList();

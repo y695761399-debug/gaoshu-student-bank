@@ -1,4 +1,4 @@
-const SW_VERSION = '20261218-chapters';
+const SW_VERSION = '20261218-chapter-dropdown';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 
