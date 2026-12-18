@@ -39,7 +39,7 @@
 
   const SECTIONS = [
     { id: 'notes', label: '我的笔记', unit: '篇', desc: '写在题目、知识点、题型规律详情页或通用页面的个人笔记。', local: ['notes'], dataKeys: ['notes'] },
-    { id: 'progress', label: '学习进度与掌握度', unit: '条', desc: '每道题的练习次数、最近结果、掌握度标记（会了 / 不太熟 / 不会）。', local: ['progress'], dataKeys: ['progress'] },
+    { id: 'progress', label: '学习进度与掌握度', unit: '条', desc: '每道题的练习次数、最近结果、掌握度标记（会了 / 不太熟 / 不会）与今日复习计划（复习间隔、到期时间、复习次数）。', local: ['progress'], dataKeys: ['progress'] },
     { id: 'favorites', label: '我的收藏', unit: '条', desc: '收藏 / 稍后再做的题目。', local: ['favorites'], dataKeys: ['favorites'] },
     { id: 'wrong', label: '错题集', unit: '条', desc: '手动加入或模拟考试、错题重练产生的错题。', local: ['wrong'], dataKeys: ['wrongSet'] },
     { id: 'exams', label: '模拟考试', unit: '条', desc: '模拟考试历史记录和正在进行的考试进度。', local: ['examHistory', 'activeExam'], dataKeys: ['examHistory', 'activeExam'] },

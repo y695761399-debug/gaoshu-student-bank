@@ -9,8 +9,8 @@
     (function () {
       var host = location.hostname;
       var online = location.protocol === 'https:' && host === 'y695761399-debug.github.io';
-      var commit = 'a690fd2851927ec75afc731ca66450009006f0f2';
-      var ver = '20261219-micro3';
+      var commit = '@@GAOSHU_COMMIT@@';
+      var ver = '20261219-modules';
       window.__GAOSHU_VER__ = ver;
       window.__GAOSHU_BASE__ = online
         ? 'https://cdn.jsdelivr.net/gh/y695761399-debug/gaoshu-student-bank@' + commit + '/'
@@ -54,6 +54,7 @@
       </div>
       <nav class="main-nav" id="main-nav" aria-label="主导航">
         <a href="#/questions" data-nav="questions">题库</a>
+        <a href="#/review" data-nav="review">今日复习</a>
         <a href="#/notes" data-nav="notes">知识点笔记</a>
         <a href="#/rules" data-nav="rules">同类题型规律</a>
         <a href="#/graph" data-nav="graph">知识图谱</a>
@@ -169,7 +170,21 @@
             document.getElementById('app').innerHTML = '<div class="empty-state"><strong>存储模块加载失败</strong>请检查网络后刷新页面。</div>';
             return;
           }
-          return load('app.js?v=' + ver);
+          var appFiles = [
+            'app.js', 'app-views.js', 'app-sidebar.js', 'app-notes.js',
+            'app-exam.js', 'app-review.js', 'app-upload.js', 'app-ui.js', 'app-main.js'
+          ];
+          var chain = Promise.resolve(true);
+          appFiles.forEach(function (file) {
+            chain = chain.then(function (ok) {
+              return ok ? load(file + '?v=' + ver) : false;
+            });
+          });
+          return chain.then(function (ok) {
+            if (!ok) {
+              document.getElementById('app').innerHTML = '<div class="empty-state"><strong>页面模块加载失败</strong>请检查网络后刷新页面重试。</div>';
+            }
+          });
         });
       });
       if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname === 'y695761399-debug.github.io') {
