@@ -1,4 +1,4 @@
-const SW_VERSION = '20261218-math-scrollbar';
+const SW_VERSION = '20261219-storage-v2';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 

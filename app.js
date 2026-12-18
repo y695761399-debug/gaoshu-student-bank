@@ -2,10 +2,15 @@
   'use strict';
 
   const DATA = window.GAOSHU_DATA;
+  const STORAGE = window.GAOSHU_STORAGE;
   const app = document.getElementById('app');
 
   if (!DATA || !Array.isArray(DATA.questions) || !Array.isArray(DATA.notes)) {
     app.innerHTML = '<div class="empty-state"><strong>数据加载失败</strong>请确认 data.js 与 index.html 位于同一目录，并使用浏览器重新打开。</div>';
+    return;
+  }
+  if (!STORAGE) {
+    app.innerHTML = '<div class="empty-state"><strong>本地数据模块加载失败</strong>请确认 storage.js 与 index.html 位于同一目录，并使用浏览器刷新页面。</div>';
     return;
   }
 
@@ -199,18 +204,14 @@
     if (active && active.focus) { try { active.focus(); } catch (e) {} }
   }
 
-  // 做题记录 / 掌握进度（本地浏览器保存）
-  const PROGRESS_KEY = 'gaoshu_progress_v1';
+  // 做题记录 / 掌握进度（统一数据层保存）
   let progressMap = {};
   function loadProgress() {
-    try {
-      const raw = localStorage.getItem(PROGRESS_KEY);
-      const obj = raw ? JSON.parse(raw) : {};
-      progressMap = (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
-    } catch (e) { progressMap = {}; }
+    const obj = STORAGE.get('progress', {});
+    progressMap = (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
   }
   function saveProgress() {
-    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progressMap)); } catch (e) {}
+    STORAGE.set('progress', progressMap);
   }
   function getProgress(id) { return progressMap[id] || null; }
   function recordMastery(id, level) {
@@ -250,7 +251,7 @@
     saveProgress();
     if (!ok && wrongSet.indexOf(id) < 0) {
       wrongSet.push(id);
-      try { localStorage.setItem(EXAM_WRONG_KEY, JSON.stringify(wrongSet)); } catch (e) {}
+      saveWrongSet();
     }
     return ok;
   }
@@ -281,16 +282,13 @@
   }
 
   // 收藏 / 稍后再做
-  const FAV_KEY = 'gaoshu_fav_v1';
   let favSet = [];
   function loadFavSet() {
-    try {
-      const arr = JSON.parse(localStorage.getItem(FAV_KEY) || '[]');
-      favSet = Array.isArray(arr) ? arr.filter(function (id) { return !!qById[id]; }) : [];
-    } catch (e) { favSet = []; }
+    const arr = STORAGE.get('favorites', []);
+    favSet = Array.isArray(arr) ? arr.filter(function (id) { return !!qById[id]; }) : [];
   }
   function saveFavSet() {
-    try { localStorage.setItem(FAV_KEY, JSON.stringify(favSet)); } catch (e) {}
+    STORAGE.set('favorites', favSet);
   }
   function isFav(id) { return favSet.indexOf(id) >= 0; }
   function toggleFav(id) {
@@ -313,9 +311,7 @@
     });
   }
 
-  // 上次学习位置 / 阅读进度（仅保存在当前浏览器）
-  const LAST_VIEW_KEY = 'gaoshu_last_view_v1';
-  const READ_POS_KEY = 'gaoshu_read_positions_v1';
+  // 上次学习位置 / 阅读进度（统一数据层保存）
   const READ_POS_LIMIT = 40;
   const READ_KIND_LABELS = { question: '题目', note: '知识点笔记', rule: '题型规律' };
   const RESUME_DELAYS = [0, 150, 400, 800, 1300];
@@ -354,12 +350,11 @@
     return { kind: kind, id: id, ts: Number(obj.ts) || Date.now() };
   }
   function loadLastView() {
-    try { lastView = normalizeLastView(JSON.parse(localStorage.getItem(LAST_VIEW_KEY) || 'null')); }
-    catch (e) { lastView = null; }
-    if (!lastView) { try { localStorage.removeItem(LAST_VIEW_KEY); } catch (e) {} }
+    lastView = normalizeLastView(STORAGE.get('lastView', null));
+    if (!lastView) STORAGE.remove('lastView');
   }
   function saveLastView() {
-    try { localStorage.setItem(LAST_VIEW_KEY, JSON.stringify(lastView)); } catch (e) {}
+    STORAGE.set('lastView', lastView);
   }
   function pruneReadPositions() {
     const keys = Object.keys(readPositions);
@@ -368,8 +363,7 @@
     keys.slice(READ_POS_LIMIT).forEach(function (k) { delete readPositions[k]; });
   }
   function loadReadPositions() {
-    let obj = {};
-    try { obj = JSON.parse(localStorage.getItem(READ_POS_KEY) || '{}'); } catch (e) { obj = {}; }
+    let obj = STORAGE.get('readPositions', {});
     readPositions = {};
     if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
       Object.keys(obj).forEach(function (k) {
@@ -381,7 +375,7 @@
     pruneReadPositions();
   }
   function saveReadPositions() {
-    try { localStorage.setItem(READ_POS_KEY, JSON.stringify(readPositions)); } catch (e) {}
+    STORAGE.set('readPositions', readPositions);
   }
   function viewHashFor(kind, id) {
     const base = kind === 'question' ? '#/q/' : kind === 'note' ? '#/note/' : '#/rule/';
@@ -679,6 +673,7 @@
     if (raw === 'quiz' || raw === 'quiz/') return { name: 'quiz' };
     if (raw === 'favs' || raw === 'favs/') return { name: 'favs' };
     if (raw === 'about' || raw === 'about/') return { name: 'about' };
+    if (raw === 'data' || raw === 'data/') return { name: 'data' };
     if (raw.indexOf('q/') === 0) {
       let id = raw.slice(2);
       try { id = decodeURIComponent(id); } catch (e) {}
@@ -2257,6 +2252,7 @@
         '<a class="tree-doc-link' + ((route.name === 'uploads' || route.name === 'upload' || route.name === 'uploadNew' || route.name === 'uploadEdit') ? ' active' : '') + '" href="#/uploads"><span class="tree-dot"></span><span class="tree-text">我的上传题</span><span class="tree-count">' + uploadItems.length + '</span></a>' +
         '<a class="tree-doc-link' + (route.name === 'favs' ? ' active' : '') + '" href="#/favs"><span class="tree-dot"></span><span class="tree-text">我的收藏</span><span class="tree-count">' + favSet.length + '</span></a>' +
         '<a class="tree-doc-link' + (route.name === 'about' ? ' active' : '') + '" href="#/about"><span class="tree-dot"></span><span class="tree-text">学习说明</span></a>' +
+        '<a class="tree-doc-link' + (route.name === 'data' ? ' active' : '') + '" href="#/data" data-side-data="1"><span class="tree-dot"></span><span class="tree-text">数据管理</span></a>' +
       '</div>';
   }
 
@@ -2330,173 +2326,252 @@
     sideMasteryPop = pop;
   }
 
-  // ---------- 学习说明 ----------
-  // ---------- 一键导出 / 导入全部学习数据 ----------
+  // ---------- 学习数据导出 / 导入（统一通过 GAOSHU_STORAGE） ----------
+  function backupDateStamp() {
+    const d = new Date();
+    return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  }
+  function downloadLearningBackup(payload, filename) {
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
   function exportAllLearningData() {
-    ensureUploadsLoaded().then(function () {
-      const payload = {
-        app: 'gaoshu-student-bank',
-        kind: 'full-backup',
-        version: 4,
-        exportedAt: new Date().toISOString(),
-        data: {
-          notes: userNotes,
-          progress: progressMap,
-          favorites: favSet,
-          wrongSet: wrongSet,
-          examHistory: examHistory,
-          activeExam: (function () { try { return JSON.parse(localStorage.getItem(EXAM_ACTIVE_KEY) || 'null'); } catch (e) { return null; } })(),
-          lastView: lastView,
-          readPositions: readPositions,
-          uploads: uploadItems
-        }
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const d = new Date();
-      a.href = url;
-      a.download = '高数学习数据-全部-' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '.json';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    return STORAGE.exportAll().then(function (payload) {
+      downloadLearningBackup(payload, '高数学习数据-全部-' + backupDateStamp() + '.json');
+    }).catch(function (err) {
+      alert('导出失败：' + (err && err.message ? err.message : '未知错误'));
     });
   }
-  function importAllLearningDataFile(file) {
-    const reader = new FileReader();
-    reader.onload = function () {
-      ensureUploadsLoaded().then(function () {
-      try {
-        const parsed = JSON.parse(String(reader.result || '{}'));
-        let data = null;
-        if (parsed && parsed.kind === 'full-backup' && parsed.data && typeof parsed.data === 'object') data = parsed.data;
-        else if (parsed && parsed.notes && typeof parsed.notes === 'object') data = { notes: parsed.notes };
-        if (!data) throw new Error('格式不正确');
-        if (!confirm('导入会与当前浏览器的学习数据合并，是否继续？')) return;
-        const parts = [];
-        if (data.notes && typeof data.notes === 'object') {
-          let added = 0;
-          Object.keys(data.notes).forEach(function (key) {
-            const it = data.notes[key];
-            if (!it || typeof it.text !== 'string' || !it.text.trim()) return;
-            if (!userNotes[key] || (Number(it.updated) || 0) >= (Number(userNotes[key].updated) || 0)) {
-              userNotes[key] = { type: it.type || '通用', title: it.title || '未命名', route: it.route || '', text: it.text, updated: Number(it.updated) || Date.now() };
-              added += 1;
-            }
-          });
-          persistUserNotes();
-          parts.push('我的笔记 ' + added + ' 条');
-        }
-        if (data.progress && typeof data.progress === 'object') {
-          let merged = 0;
-          Object.keys(data.progress).forEach(function (id) {
-            const it = data.progress[id];
-            if (!qById[id] || !it || typeof it !== 'object') return;
-            const old = progressMap[id];
-            if (!old || (Number(it.lastReviewAt) || 0) >= (Number(old.lastReviewAt) || 0)) {
-              progressMap[id] = Object.assign({}, old || {}, it);
-              merged += 1;
-            }
-          });
-          saveProgress();
-          parts.push('学习进度 ' + merged + ' 条');
-        }
-        if (Array.isArray(data.favorites)) {
-          let n = 0;
-          data.favorites.forEach(function (id) { if (qById[id] && favSet.indexOf(id) < 0) { favSet.push(id); n += 1; } });
-          saveFavSet();
-          parts.push('收藏 ' + n + ' 条');
-        }
-        if (Array.isArray(data.wrongSet)) {
-          let n = 0;
-          data.wrongSet.forEach(function (id) { if (qById[id] && wrongSet.indexOf(id) < 0) { wrongSet.push(id); n += 1; } });
-          try { localStorage.setItem(EXAM_WRONG_KEY, JSON.stringify(wrongSet)); } catch (e) {}
-          parts.push('错题 ' + n + ' 条');
-        }
-        if (Array.isArray(data.examHistory)) {
-          const byId = {};
-          examHistory.forEach(function (r) { if (r && r.id) byId[r.id] = r; });
-          data.examHistory.forEach(function (r) { if (r && r.id) byId[r.id] = r; });
-          const merged = Object.keys(byId).map(function (k) { return byId[k]; })
-            .sort(function (a, b) { return (Number(b.submittedAt) || 0) - (Number(a.submittedAt) || 0); })
-            .slice(0, 50);
-          try { localStorage.setItem(EXAM_HISTORY_KEY, JSON.stringify(merged)); } catch (e) {}
-          parts.push('考试记录 ' + merged.length + ' 条');
-        }
-        if (data.activeExam && typeof data.activeExam === 'object' && data.activeExam.status === 'running') {
-          try { localStorage.setItem(EXAM_ACTIVE_KEY, JSON.stringify(data.activeExam)); } catch (e) {}
-          parts.push('考试进度 1 条');
-        }
-        if (data.lastView && typeof data.lastView === 'object') {
-          const lv = normalizeLastView(data.lastView);
-          if (lv && (!lastView || (Number(lv.ts) || 0) >= (Number(lastView.ts) || 0))) {
-            lastView = lv;
-            saveLastView();
-            parts.push('上次学习位置 1 条');
-          }
-        }
-        if (data.readPositions && typeof data.readPositions === 'object' && !Array.isArray(data.readPositions)) {
-          let mergedPositions = 0;
-          Object.keys(data.readPositions).forEach(function (key) {
-            const it = data.readPositions[key];
-            if (!readKeyValid(key) || !it || typeof it !== 'object') return;
-            const old = readPositions[key];
-            if (!old || (Number(it.ts) || 0) >= (Number(old.ts) || 0)) {
-              readPositions[key] = {
-                pct: normalizePct(it.pct),
-                y: Math.max(0, Number(it.y) || 0),
-                ts: Number(it.ts) || 0
-              };
-              mergedPositions += 1;
-            }
-          });
-          pruneReadPositions();
-          saveReadPositions();
-          parts.push('阅读位置 ' + mergedPositions + ' 条');
-        }
-        let uploadSaveError = '';
-        let uploadSavePromise = Promise.resolve();
-        if (Array.isArray(data.uploads)) {
-          const seen = {};
-          const incoming = [];
-          data.uploads.forEach(function (raw) {
-            const it = sanitizeUploadItem(raw);
-            if (!it || seen[it.id]) return;
-            seen[it.id] = true;
-            const old = uploadItems.find(function (x) { return x.id === it.id; });
-            if (!old || (Number(it.updatedAt) || 0) >= (Number(old.updatedAt) || 0)) incoming.push(it);
-          });
-          if (incoming.length) {
-            uploadSavePromise = idbPutUploads(incoming).then(function () {
-              incoming.forEach(function (it) {
-                const idx = uploadItems.findIndex(function (x) { return x.id === it.id; });
-                if (idx >= 0) uploadItems[idx] = it; else uploadItems.push(it);
-              });
-              uploadItems.sort(sortUploadItems);
-              parts.push('上传题（含图片）' + incoming.length + ' 条');
-            }).catch(function (err) { uploadSaveError = uploadErrText(err); });
-          }
-        }
-        loadUserNotes();
-        loadProgress();
-        loadFavSet();
-        loadWrongSet();
-        loadExamHistory();
-        loadActiveExam();
-        loadLastView();
-        loadReadPositions();
-        refreshNoteDrawer(true);
-        return uploadSavePromise.then(function () {
-          alert('导入完成：' + (parts.length ? parts.join('，') : '没有可合并的数据') + (uploadSaveError ? '；上传题保存失败：' + uploadSaveError : ''));
-          render();
-        });
-      } catch (err) {
-        alert('导入失败：不是有效的学习数据备份文件');
-      }
-      });
+  function exportSectionData(sectionId) {
+    return STORAGE.exportSection(sectionId).then(function (payload) {
+      downloadLearningBackup(payload, '高数学习数据-' + (payload.label || sectionId) + '-' + backupDateStamp() + '.json');
+    }).catch(function (err) {
+      alert('导出失败：' + (err && err.message ? err.message : '未知错误'));
+    });
+  }
+  function backupDataKeys(sectionId) {
+    if (sectionId === 'all') return ['notes', 'progress', 'favorites', 'wrongSet', 'examHistory', 'activeExam', 'lastView', 'readPositions', 'uploads'];
+    const map = {
+      notes: ['notes'],
+      progress: ['progress'],
+      favorites: ['favorites'],
+      wrong: ['wrongSet'],
+      exams: ['examHistory', 'activeExam'],
+      resume: ['lastView', 'readPositions'],
+      uploads: ['uploads']
     };
+    return map[sectionId] || [];
+  }
+  function sectionLabel(sectionId) {
+    const sec = STORAGE.SECTIONS.find(function (s) { return s.id === sectionId; });
+    return sec ? sec.label : sectionId;
+  }
+  function parseBackupFile(text) {
+    let parsed = null;
+    try { parsed = JSON.parse(String(text || '{}')); }
+    catch (e) { throw new Error('不是有效的 JSON 文件'); }
+    let data = null, scope = 'all';
+    if (parsed && parsed.kind === 'full-backup' && parsed.data && typeof parsed.data === 'object') {
+      data = parsed.data; scope = 'all';
+    } else if (parsed && parsed.kind === 'section-backup' && parsed.data && typeof parsed.data === 'object') {
+      data = parsed.data; scope = parsed.section || '';
+    } else if (parsed && parsed.notes && typeof parsed.notes === 'object') {
+      data = { notes: parsed.notes }; scope = 'notes';
+    }
+    if (!data) throw new Error('格式不正确');
+    return { data: data, scope: scope };
+  }
+  function filterBackupData(sectionId, data) {
+    if (!data || typeof data !== 'object') return {};
+    if (sectionId === 'all') return Object.assign({}, data);
+    const out = {};
+    backupDataKeys(sectionId).forEach(function (k) {
+      if (Object.prototype.hasOwnProperty.call(data, k)) out[k] = data[k];
+    });
+    return out;
+  }
+  function mergeLearningData(data, sectionId) {
+    const scopeId = sectionId || 'all';
+    data = filterBackupData(scopeId, data);
+    const parts = [];
+    if (data.notes && typeof data.notes === 'object') {
+      let added = 0;
+      Object.keys(data.notes).forEach(function (key) {
+        const it = data.notes[key];
+        if (!it || typeof it.text !== 'string' || !it.text.trim()) return;
+        if (!userNotes[key] || (Number(it.updated) || 0) >= (Number(userNotes[key].updated) || 0)) {
+          userNotes[key] = { type: it.type || '通用', title: it.title || '未命名', route: it.route || '', text: it.text, updated: Number(it.updated) || Date.now() };
+          added += 1;
+        }
+      });
+      persistUserNotes();
+      parts.push('我的笔记 ' + added + ' 条');
+    }
+    if (data.progress && typeof data.progress === 'object') {
+      let merged = 0;
+      Object.keys(data.progress).forEach(function (id) {
+        const it = data.progress[id];
+        if (!qById[id] || !it || typeof it !== 'object') return;
+        const old = progressMap[id];
+        if (!old || (Number(it.lastReviewAt) || 0) >= (Number(old.lastReviewAt) || 0)) {
+          progressMap[id] = Object.assign({}, old || {}, it);
+          merged += 1;
+        }
+      });
+      saveProgress();
+      parts.push('学习进度 ' + merged + ' 条');
+    }
+    if (Array.isArray(data.favorites)) {
+      let n = 0;
+      data.favorites.forEach(function (id) { if (qById[id] && favSet.indexOf(id) < 0) { favSet.push(id); n += 1; } });
+      saveFavSet();
+      parts.push('收藏 ' + n + ' 条');
+    }
+    if (Array.isArray(data.wrongSet)) {
+      let n = 0;
+      data.wrongSet.forEach(function (id) { if (qById[id] && wrongSet.indexOf(id) < 0) { wrongSet.push(id); n += 1; } });
+      saveWrongSet();
+      parts.push('错题 ' + n + ' 条');
+    }
+    if (Array.isArray(data.examHistory)) {
+      const byId = {};
+      examHistory.forEach(function (r) { if (r && r.id) byId[r.id] = r; });
+      data.examHistory.forEach(function (r) { if (r && r.id) byId[r.id] = r; });
+      const merged = Object.keys(byId).map(function (k) { return byId[k]; })
+        .sort(function (a, b) { return (Number(b.submittedAt) || 0) - (Number(a.submittedAt) || 0); })
+        .slice(0, 50);
+      examHistory = merged;
+      saveExamHistory();
+      parts.push('考试记录 ' + merged.length + ' 条');
+    }
+    if (data.activeExam && typeof data.activeExam === 'object' && data.activeExam.status === 'running') {
+      STORAGE.set('activeExam', data.activeExam);
+      parts.push('考试进度 1 条');
+    }
+    if (data.lastView && typeof data.lastView === 'object') {
+      const lv = normalizeLastView(data.lastView);
+      if (lv && (!lastView || (Number(lv.ts) || 0) >= (Number(lastView.ts) || 0))) {
+        lastView = lv;
+        saveLastView();
+        parts.push('上次学习位置 1 条');
+      }
+    }
+    if (data.readPositions && typeof data.readPositions === 'object' && !Array.isArray(data.readPositions)) {
+      let mergedPositions = 0;
+      Object.keys(data.readPositions).forEach(function (key) {
+        const it = data.readPositions[key];
+        if (!readKeyValid(key) || !it || typeof it !== 'object') return;
+        const old = readPositions[key];
+        if (!old || (Number(it.ts) || 0) >= (Number(old.ts) || 0)) {
+          readPositions[key] = {
+            pct: normalizePct(it.pct),
+            y: Math.max(0, Number(it.y) || 0),
+            ts: Number(it.ts) || 0
+          };
+          mergedPositions += 1;
+        }
+      });
+      pruneReadPositions();
+      saveReadPositions();
+      parts.push('阅读位置 ' + mergedPositions + ' 条');
+    }
+    let uploadSaveError = '';
+    let uploadSavePromise = Promise.resolve();
+    if (Array.isArray(data.uploads)) {
+      const seen = {};
+      const incoming = [];
+      data.uploads.forEach(function (raw) {
+        const it = sanitizeUploadItem(raw);
+        if (!it || seen[it.id]) return;
+        seen[it.id] = true;
+        const old = uploadItems.find(function (x) { return x.id === it.id; });
+        if (!old || (Number(it.updatedAt) || 0) >= (Number(old.updatedAt) || 0)) incoming.push(it);
+      });
+      if (incoming.length) {
+        uploadSavePromise = STORAGE.uploads.putMany(incoming).then(function () {
+          incoming.forEach(function (it) {
+            const idx = uploadItems.findIndex(function (x) { return x.id === it.id; });
+            if (idx >= 0) uploadItems[idx] = it; else uploadItems.push(it);
+          });
+          uploadItems.sort(sortUploadItems);
+          parts.push('上传题（含图片）' + incoming.length + ' 条');
+        }).catch(function (err) { uploadSaveError = uploadErrText(err); });
+      }
+    }
+    return uploadSavePromise.then(function () {
+      return { parts: parts, uploadSaveError: uploadSaveError, sectionId: scopeId };
+    });
+  }
+  function reloadLearningState() {
+    loadUserNotes();
+    loadProgress();
+    loadFavSet();
+    loadWrongSet();
+    loadExamHistory();
+    loadActiveExam();
+    loadLastView();
+    loadReadPositions();
+    refreshNoteDrawer(true);
+  }
+  function applyImportedData(data, sectionId) {
+    return ensureUploadsLoaded().then(function () {
+      return mergeLearningData(data, sectionId);
+    }).then(function (res) {
+      reloadLearningState();
+      return res;
+    });
+  }
+  function importResultMessage(res) {
+    return '导入完成：' + (res.parts.length ? res.parts.join('，') : '没有可合并的数据') +
+      (res.uploadSaveError ? '；上传题保存失败：' + res.uploadSaveError : '');
+  }
+  function readBackupFile(file, done) {
+    const reader = new FileReader();
+    reader.onerror = function () { alert('读取文件失败'); };
+    reader.onload = function () { done(String(reader.result || '')); };
     reader.readAsText(file, 'utf-8');
+  }
+  function importAllLearningDataFile(file) {
+    readBackupFile(file, function (text) {
+      let parsed;
+      try { parsed = parseBackupFile(text); }
+      catch (e) { alert('导入失败：不是有效的学习数据备份文件'); return; }
+      if (!confirm('导入会与当前浏览器的学习数据合并，是否继续？')) return;
+      applyImportedData(parsed.data, 'all').then(function (res) {
+        alert(importResultMessage(res));
+        render();
+      }).catch(function (err) {
+        alert('导入失败：' + (err && err.message ? err.message : '未知错误'));
+      });
+    });
+  }
+  function importSectionDataFile(file, sectionId) {
+    readBackupFile(file, function (text) {
+      let parsed;
+      try { parsed = parseBackupFile(text); }
+      catch (e) { alert('导入失败：不是有效的学习数据备份文件'); return; }
+      if (parsed.scope !== 'all' && parsed.scope !== sectionId) {
+        alert('这个备份文件属于「' + sectionLabel(parsed.scope) + '」，请选择「' + sectionLabel(sectionId) + '」的导入入口。');
+        return;
+      }
+      const data = filterBackupData(sectionId, parsed.data);
+      const hasAny = backupDataKeys(sectionId).some(function (k) { return Object.prototype.hasOwnProperty.call(data, k); });
+      if (!hasAny) { alert('这个备份文件里没有「' + sectionLabel(sectionId) + '」的数据。'); return; }
+      if (!confirm('导入会与当前浏览器的「' + sectionLabel(sectionId) + '」数据合并，是否继续？')) return;
+      applyImportedData(parsed.data, sectionId).then(function (res) {
+        alert(importResultMessage(res));
+        render();
+      }).catch(function (err) {
+        alert('导入失败：' + (err && err.message ? err.message : '未知错误'));
+      });
+    });
   }
 
   function renderAbout() {
@@ -2562,7 +2637,7 @@
           '<li>填写标题、标签或思路时，会根据关键词和已有知识点自动匹配章节（优先采用关联知识点所在的章节）；也可以点“自动匹配章节”。手动选择章节后不会被自动覆盖；匹配不明显时保留“未分类”，可在“我的上传题”页对已有未分类题一键自动匹配。</li>' +
           '<li>保存后打开详情页，会根据章节、关联知识点和标签，从现有 ' + questions.length + ' 道题中推荐相似题目、相关知识点笔记和同类题型规律，方便对照解法和思路。</li>' +
           '<li>保存后的上传题会同步出现在“题库”列表、章节筛选、关键词搜索和左侧目录中，题型显示为“上传题”，未填写章节的归入“未分类”；但不计入内置题的掌握度统计，也不参与随机练习和模拟考试。</li>' +
-          '<li>上传的图片和文字只保存在当前浏览器的 IndexedDB 中，不会上传到服务器，也不会自动同步到其他设备；可以在详情页编辑或删除，换设备前请用“一键导出全部学习数据”一并备份。</li>' +
+          '<li>上传的图片和文字通过统一数据层保存在当前浏览器的 IndexedDB 中，不会上传到服务器，也不会自动同步到其他设备；可以在详情页编辑或删除，换设备前请用“一键导出全部学习数据”一并备份，也可以在“数据管理”中只导出 / 清理上传题。</li>' +
         '</ul>' +
         '<h2>学习进度与收藏怎么用</h2>' +
         '<ul class="about-list">' +
@@ -2589,9 +2664,12 @@
         '<h2>学习数据备份</h2>' +
         '<ul class="about-list">' +
           '<li>错题集、考试记录、学习进度/掌握度、收藏、我的笔记、我的上传题（含图片）、上次学习位置与阅读进度都保存在当前浏览器本地，换设备或清理浏览器缓存前请先导出备份。</li>' +
+          '<li>所有本地数据由统一的 storage 模块管理，当前数据版本为 v2；旧版 v1 数据会在首次打开时自动迁移。数据写入失败（例如空间不足）时页面会弹出提醒，并可进入「数据管理」处理。</li>' +
           '<li>“一键导出全部学习数据”会生成一个 JSON 文件；“导入恢复全部数据”会与当前数据合并，适用于换电脑/换浏览器恢复。</li>' +
+          '<li>需要按类别导出、导入、清理数据，或查看 localStorage / 上传图片占用空间时，打开「数据管理」。</li>' +
         '</ul>' +
         '<div class="data-backup-actions">' +
+          '<a class="btn" href="#/data">打开数据管理</a>' +
           '<button type="button" class="btn btn-primary" id="data-export-all">一键导出全部学习数据</button>' +
           '<button type="button" class="btn" id="data-import-all-btn">导入恢复全部数据</button>' +
           '<input type="file" id="data-import-all" accept="application/json,.json" hidden>' +
@@ -2620,23 +2698,209 @@
     window.scrollTo(0, 0);
   }
 
-  // ---------- 我的笔记栏（浏览器本地保存） ----------
-  const NOTE_STORE_KEY = 'gaoshu_user_notes_v1';
+  // ---------- 数据管理（统一本地数据层） ----------
+  let dataPageNotice = '';
+  function fmtDataTime(ts) {
+    const n = Number(ts) || 0;
+    if (!n) return '暂无记录';
+    try { return new Date(n).toLocaleString('zh-CN', { hour12: false }); }
+    catch (e) { return ''; }
+  }
+  function renderDataView() {
+    window.scrollTo(0, 0);
+    app.innerHTML = hero('本地数据管理', '数据管理', '查看本地存储占用，按类别导出、导入或清理数据。所有学习数据仍然只保存在当前浏览器中。') +
+      '<section class="detail data-page"><div class="empty-state"><strong>正在读取本地存储…</strong></div></section>';
+    ensureUploadsLoaded().then(function () { return STORAGE.inspect(); }).then(function (info) {
+      if (parseRoute().name !== 'data') return;
+      const sections = info.sections || [];
+      const localBytes = sections.filter(function (s) { return s.id !== 'uploads'; }).reduce(function (a, s) { return a + s.bytes; }, 0);
+      const uploadsSec = sections.find(function (s) { return s.id === 'uploads'; }) || { bytes: 0, count: 0, imageCount: 0 };
+      const localPct = Math.min(100, Math.round(localBytes / (5 * 1024 * 1024) * 100));
+      let usageRatio = 0;
+      let usageText = '浏览器未提供容量估算';
+      if (info.originQuota && info.originUsage != null) {
+        usageRatio = Math.min(1, info.originUsage / info.originQuota);
+        usageText = STORAGE.formatBytes(info.originUsage) + ' / ' + STORAGE.formatBytes(info.originQuota);
+      }
+      const warn = localBytes > 4 * 1024 * 1024 || usageRatio > 0.85;
+      const mig = info.meta && info.meta.migration;
+      const migrationNote = (mig && Number(mig.from) < Number(info.schemaVersion))
+        ? '<p class="data-migrate-note">已将旧版 v' + escapeHtml(mig.from) + ' 本地数据自动迁移到 v' + escapeHtml(info.schemaVersion) +
+          (mig.repaired && mig.repaired.length ? '，并修复了 ' + mig.repaired.length + ' 项数据结构' : '') +
+          '；原数据已复制到新版本键并移除旧键。</p>'
+        : '';
+      const rows = sections.map(function (sec) {
+        let countText = sec.count + ' ' + sec.unit;
+        if (sec.id === 'uploads') countText += ' · ' + (sec.imageCount || 0) + ' 张图片';
+        return '<div class="data-section-card">' +
+          '<div class="data-section-main">' +
+            '<h3>' + escapeHtml(sec.label) + ' <span class="badge">' + escapeHtml(countText) + '</span></h3>' +
+            '<p>' + escapeHtml(sec.desc) + '</p>' +
+            '<p class="data-section-meta">占用约 ' + escapeHtml(STORAGE.formatBytes(sec.bytes)) + ' · 最近更新：' + escapeHtml(fmtDataTime(sec.updatedAt)) + '</p>' +
+          '</div>' +
+          '<div class="data-section-actions">' +
+            '<button type="button" class="btn" data-data-export="' + sec.id + '">导出</button>' +
+            '<button type="button" class="btn" data-data-import="' + sec.id + '">导入</button>' +
+            '<button type="button" class="btn data-clear-btn" data-data-clear="' + sec.id + '">清空</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+      app.innerHTML = hero('本地数据管理 · 当前数据版本 v' + info.schemaVersion, '数据管理', '这里统一管理你的学习数据：查看占用空间、备份导出、合并导入或清空某一类数据。所有数据仍只保存在当前浏览器。') +
+        '<section class="detail data-page">' +
+          (dataPageNotice ? '<p class="data-page-notice">' + escapeHtml(dataPageNotice) + '</p>' : '') +
+          '<div class="data-usage-card' + (warn ? ' warn' : '') + '">' +
+            '<div class="data-usage-head"><h2>本地存储概况</h2><span class="badge">数据版本 v' + info.schemaVersion + '</span><button type="button" class="btn" id="data-refresh">刷新</button></div>' +
+            '<div class="data-usage-bar" aria-hidden="true"><span style="width:' + Math.max(2, localPct) + '%"></span></div>' +
+            '<div class="data-usage-grid">' +
+              '<div><strong>localStorage</strong><span>约 ' + escapeHtml(STORAGE.formatBytes(localBytes)) + '（约占常见 5 MB 上限的 ' + localPct + '%）</span></div>' +
+              '<div><strong>上传题 / 图片（IndexedDB）</strong><span>约 ' + escapeHtml(STORAGE.formatBytes(uploadsSec.bytes)) + '（' + uploadsSec.count + ' 道题，' + (uploadsSec.imageCount || 0) + ' 张图片）</span></div>' +
+              '<div><strong>浏览器站点配额</strong><span>' + escapeHtml(usageText) + '</span></div>' +
+            '</div>' +
+            (warn
+              ? '<p class="data-usage-warn">存储空间接近上限，建议先导出全部数据，再清理旧的上传题图片或不需要的考试记录。</p>'
+              : '<p class="data-usage-tip">容量提示：localStorage 通常只有约 5 MB；上传图片占用 IndexedDB 较多。浏览器在保存失败时会自动弹出提醒。</p>') +
+            migrationNote +
+          '</div>' +
+          '<div class="data-backup-actions">' +
+            '<button type="button" class="btn btn-primary" id="data-page-export-all">导出全部数据</button>' +
+            '<button type="button" class="btn" id="data-page-import-all">导入恢复全部数据</button>' +
+            '<button type="button" class="btn data-clear-btn" id="data-page-clear-all">清空全部本地数据</button>' +
+            '<input type="file" id="data-page-import-all-file" accept="application/json,.json" hidden>' +
+            '<input type="file" id="data-page-import-section-file" accept="application/json,.json" hidden>' +
+          '</div>' +
+          '<h2>按类别管理</h2>' +
+          '<p class="related-label">导出会生成 JSON 文件；导入会与当前数据合并（进度、位置等按较新的记录覆盖，收藏、错题等取并集）；清空只删除这一类，不会影响其他数据。</p>' +
+          '<div class="data-section-list">' + rows + '</div>' +
+          '<p class="data-version-note">数据版本 v' + info.schemaVersion + ' · 存储模块：storage.js · 备份格式 version 4 · 旧版 v1 数据会在首次打开时自动迁移。后续接入账号/多端同步时，可直接以当前导出快照为同步格式。</p>' +
+        '</section>';
+      dataPageNotice = '';
+      bindDataPage();
+      typesetMath(app);
+    }).catch(function (err) {
+      app.innerHTML = hero('本地数据管理', '数据管理', '') +
+        '<section class="detail"><div class="empty-state"><strong>读取本地数据失败</strong><p>' + escapeHtml(err && err.message ? err.message : '未知错误') + '</p><button class="btn" id="data-refresh">重试</button></div></section>';
+      const b = document.getElementById('data-refresh');
+      if (b) b.addEventListener('click', renderDataView);
+    });
+  }
+  function bindDataPage() {
+    const byId = function (id) { return document.getElementById(id); };
+    const expAll = byId('data-page-export-all');
+    if (expAll) expAll.addEventListener('click', function () { exportAllLearningData(); });
+    const impAllBtn = byId('data-page-import-all');
+    const impAllFile = byId('data-page-import-all-file');
+    if (impAllBtn && impAllFile) {
+      impAllBtn.addEventListener('click', function () { impAllFile.value = ''; impAllFile.click(); });
+      impAllFile.addEventListener('change', function () {
+        const f = impAllFile.files && impAllFile.files[0];
+        if (f) importAllLearningDataFile(f);
+      });
+    }
+    const clearAllBtn = byId('data-page-clear-all');
+    if (clearAllBtn) clearAllBtn.addEventListener('click', function () {
+      if (!confirm('确定要清空全部本地学习数据吗？包括我的笔记、进度、收藏、错题、考试记录、学习位置和上传题（含图片）。')) return;
+      if (!confirm('再次确认：清空后无法恢复，除非你之前导出过备份。继续清空？')) return;
+      clearDataSection('all').then(function () {
+        dataPageNotice = '已清空全部本地学习数据。';
+        render();
+      }).catch(function (err) {
+        alert('清空失败：' + (err && err.message ? err.message : '未知错误'));
+      });
+    });
+    const refreshBtn = byId('data-refresh');
+    if (refreshBtn) refreshBtn.addEventListener('click', renderDataView);
+    let sectionImportId = '';
+    const sectionInput = byId('data-page-import-section-file');
+    app.querySelectorAll('[data-data-export]').forEach(function (btn) {
+      btn.addEventListener('click', function () { exportSectionData(btn.getAttribute('data-data-export')); });
+    });
+    app.querySelectorAll('[data-data-import]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        sectionImportId = btn.getAttribute('data-data-import');
+        if (sectionInput) { sectionInput.value = ''; sectionInput.click(); }
+      });
+    });
+    if (sectionInput) sectionInput.addEventListener('change', function () {
+      const f = sectionInput.files && sectionInput.files[0];
+      if (f && sectionImportId) importSectionDataFile(f, sectionImportId);
+    });
+    app.querySelectorAll('[data-data-clear]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const id = btn.getAttribute('data-data-clear');
+        const label = sectionLabel(id);
+        if (!confirm('确定要清空「' + label + '」吗？此操作只删除这一类数据，不能撤销（可先导出备份）。')) return;
+        clearDataSection(id).then(function () {
+          dataPageNotice = '已清空「' + label + '」。';
+          render();
+        }).catch(function (err) {
+          alert('清空失败：' + (err && err.message ? err.message : '未知错误'));
+        });
+      });
+    });
+  }
+  function resetMemoryForSection(sectionId) {
+    if (sectionId === 'all' || sectionId === 'notes') loadUserNotes();
+    if (sectionId === 'all' || sectionId === 'progress') loadProgress();
+    if (sectionId === 'all' || sectionId === 'favorites') loadFavSet();
+    if (sectionId === 'all' || sectionId === 'wrong') loadWrongSet();
+    if (sectionId === 'all' || sectionId === 'exams') {
+      if (examTimerId) { clearInterval(examTimerId); examTimerId = null; }
+      loadExamHistory();
+      loadActiveExam();
+    }
+    if (sectionId === 'all' || sectionId === 'resume') { loadLastView(); loadReadPositions(); }
+    if (sectionId === 'all' || sectionId === 'uploads') {
+      uploadItems = [];
+      uploadsLoaded = true;
+      uploadsError = '';
+      uploadsLoadPromise = null;
+    }
+    if (sectionId === 'all' || sectionId === 'notes') refreshNoteDrawer(true);
+  }
+  function clearDataSection(sectionId) {
+    const op = sectionId === 'all' ? STORAGE.clearAll() : STORAGE.clearSection(sectionId);
+    return op.then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error && res.error.message) || '清理失败');
+      resetMemoryForSection(sectionId);
+      return res;
+    });
+  }
+  let storageToastTimer = null;
+  function showStorageToast(message) {
+    let el = document.getElementById('storage-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'storage-toast';
+      el.className = 'storage-toast';
+      el.setAttribute('role', 'alert');
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '<span>' + escapeHtml(message) + '</span><a href="#/data">去数据管理</a><button type="button" aria-label="关闭提示">×</button>';
+    el.classList.add('show');
+    const closeBtn = el.querySelector('button');
+    if (closeBtn) closeBtn.addEventListener('click', function () { el.classList.remove('show'); });
+    if (storageToastTimer) clearTimeout(storageToastTimer);
+    storageToastTimer = setTimeout(function () { el.classList.remove('show'); }, 10000);
+  }
+  function initStorageToast() {
+    window.addEventListener('gaoshu-storage-error', function (e) {
+      const d = e.detail || {};
+      showStorageToast(d.message || '本地存储保存失败');
+    });
+  }
+
+  // ---------- 我的笔记栏（统一数据层保存） ----------
   let userNotes = {};
   let noteStatusTimer = null;
   const noteState = { open: false, currentKey: null, search: '' };
 
   function loadUserNotes() {
-    try {
-      const raw = localStorage.getItem(NOTE_STORE_KEY);
-      const obj = raw ? JSON.parse(raw) : null;
-      if (obj && typeof obj === 'object' && !Array.isArray(obj)) userNotes = obj;
-    } catch (e) { userNotes = {}; }
+    const obj = STORAGE.get('notes', {});
+    userNotes = (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
   }
 
   function persistUserNotes() {
-    try { localStorage.setItem(NOTE_STORE_KEY, JSON.stringify(userNotes)); return true; }
-    catch (e) { return false; }
+    return STORAGE.set('notes', userNotes);
   }
 
   function noteContext(route) {
@@ -2857,10 +3121,7 @@
     updateNoteBadge();
   }
 
-  // ---------- 模拟考试与错题集（浏览器本地保存） ----------
-  const EXAM_ACTIVE_KEY = 'gaoshu_exam_active_v1';
-  const EXAM_HISTORY_KEY = 'gaoshu_exam_history_v1';
-  const EXAM_WRONG_KEY = 'gaoshu_wrong_set_v1';
+  // ---------- 模拟考试与错题集（统一数据层保存） ----------
   let examSession = null;
   let examHistory = [];
   let examTimerId = null;
@@ -2869,14 +3130,11 @@
   const favState = { search: '' };
 
   function loadWrongSet() {
-    try {
-      const raw = localStorage.getItem(EXAM_WRONG_KEY);
-      const arr = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(arr)) wrongSet = arr.filter(function (id) { return !!qById[id]; });
-    } catch (e) { wrongSet = []; }
+    const arr = STORAGE.get('wrong', []);
+    wrongSet = Array.isArray(arr) ? arr.filter(function (id) { return !!qById[id]; }) : [];
   }
   function saveWrongSet() {
-    try { localStorage.setItem(EXAM_WRONG_KEY, JSON.stringify(wrongSet)); } catch (e) {}
+    STORAGE.set('wrong', wrongSet);
   }
   function isWrong(id) { return wrongSet.indexOf(id) >= 0; }
   function updateWrongButtons() {
@@ -2900,27 +3158,19 @@
   }
 
   function loadExamHistory() {
-    try {
-      const raw = localStorage.getItem(EXAM_HISTORY_KEY);
-      const arr = raw ? JSON.parse(raw) : [];
-      examHistory = Array.isArray(arr) ? arr : [];
-    } catch (e) { examHistory = []; }
+    const arr = STORAGE.get('examHistory', []);
+    examHistory = Array.isArray(arr) ? arr : [];
   }
   function saveExamHistory() {
-    try { localStorage.setItem(EXAM_HISTORY_KEY, JSON.stringify(examHistory.slice(0, 20))); } catch (e) {}
+    STORAGE.set('examHistory', examHistory.slice(0, 20));
   }
   function saveActiveExam() {
-    try {
-      if (examSession && examSession.status === 'running') localStorage.setItem(EXAM_ACTIVE_KEY, JSON.stringify(examSession));
-      else localStorage.removeItem(EXAM_ACTIVE_KEY);
-    } catch (e) {}
+    if (examSession && examSession.status === 'running') STORAGE.set('activeExam', examSession);
+    else STORAGE.remove('activeExam');
   }
   function loadActiveExam() {
-    try {
-      const raw = localStorage.getItem(EXAM_ACTIVE_KEY);
-      const obj = raw ? JSON.parse(raw) : null;
-      if (obj && obj.status === 'running' && Array.isArray(obj.questionIds)) examSession = obj;
-    } catch (e) { examSession = null; }
+    const obj = STORAGE.get('activeExam', null);
+    examSession = (obj && obj.status === 'running' && Array.isArray(obj.questionIds)) ? obj : null;
   }
 
   function examTypes() {
@@ -3566,9 +3816,7 @@
     typesetMath(list, true);
   }
 
-  // ---------- 我的上传题 / 个人错题本（IndexedDB 本地保存） ----------
-  const UPLOAD_DB_NAME = 'gaoshu_uploads_v1';
-  const UPLOAD_STORE = 'items';
+  // ---------- 我的上传题 / 个人错题本（通过统一数据层 IndexedDB 保存） ----------
   const UPLOAD_MAX_IMAGES = 4;
   const UPLOAD_MAX_DIM = 1600;
   const UPLOAD_IMAGE_MAX_CHARS = 4 * 1024 * 1024;
@@ -3576,7 +3824,6 @@
   let uploadsLoaded = false;
   let uploadsError = '';
   let uploadsLoadPromise = null;
-  let uploadsDbPromise = null;
   let uploadFormActive = false;
   let uploadDraft = emptyUploadDraft();
   let uploadEditingId = '';
@@ -3752,60 +3999,10 @@
     if (/quota|quotaexceeded|disk|空间/i.test(s)) return '浏览器本地存储空间不足，请删除旧的上传题或减少图片后重试';
     return s || '浏览器本地存储不可用';
   }
-  function openUploadDb() {
-    if (uploadsDbPromise) return uploadsDbPromise;
-    uploadsDbPromise = new Promise(function (resolve, reject) {
-      if (!('indexedDB' in window)) { reject(new Error('当前浏览器不支持本地 IndexedDB 存储')); return; }
-      let req;
-      try { req = indexedDB.open(UPLOAD_DB_NAME, 1); } catch (e) { reject(e); return; }
-      req.onupgradeneeded = function () {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(UPLOAD_STORE)) db.createObjectStore(UPLOAD_STORE, { keyPath: 'id' });
-      };
-      req.onsuccess = function () { resolve(req.result); };
-      req.onerror = function () { reject(req.error || new Error('无法打开浏览器本地存储')); };
-      req.onblocked = function () { reject(new Error('本地存储被其他标签页占用，请关闭其他标签页后重试')); };
-    });
-    uploadsDbPromise.catch(function () { uploadsDbPromise = null; });
-    return uploadsDbPromise;
-  }
-  function idbUploadGetAll() {
-    return openUploadDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        const tx = db.transaction(UPLOAD_STORE, 'readonly');
-        const req = tx.objectStore(UPLOAD_STORE).getAll();
-        req.onsuccess = function () { resolve(Array.isArray(req.result) ? req.result : []); };
-        req.onerror = function () { reject(req.error || new Error('读取上传题失败')); };
-      });
-    });
-  }
-  function idbPutUploads(list) {
-    return openUploadDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        const tx = db.transaction(UPLOAD_STORE, 'readwrite');
-        const store = tx.objectStore(UPLOAD_STORE);
-        list.forEach(function (it) { store.put(it); });
-        tx.oncomplete = function () { resolve(); };
-        tx.onerror = function () { reject(tx.error || new Error('保存到浏览器本地失败')); };
-        tx.onabort = function () { reject(tx.error || new Error('保存到浏览器本地被中止')); };
-      });
-    });
-  }
-  function idbDeleteUpload(id) {
-    return openUploadDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        const tx = db.transaction(UPLOAD_STORE, 'readwrite');
-        tx.objectStore(UPLOAD_STORE).delete(id);
-        tx.oncomplete = function () { resolve(); };
-        tx.onerror = function () { reject(tx.error || new Error('删除失败')); };
-        tx.onabort = function () { reject(tx.error || new Error('删除被中止')); };
-      });
-    });
-  }
   function ensureUploadsLoaded() {
     if (uploadsLoaded) return Promise.resolve(uploadItems);
     if (uploadsLoadPromise) return uploadsLoadPromise;
-    uploadsLoadPromise = idbUploadGetAll().then(function (list) {
+    uploadsLoadPromise = STORAGE.uploads.getAll().then(function (list) {
       uploadItems = list.map(sanitizeUploadItem).filter(Boolean).sort(sortUploadItems);
       uploadsError = '';
       uploadsLoaded = true;
@@ -4103,7 +4300,7 @@
     });
     if (!item) { setUploadFormStatus('请至少填写题目标题或我的思路', 'bad'); return; }
     setUploadFormStatus('正在保存到本机…');
-    idbPutUploads([item]).then(function () {
+    STORAGE.uploads.putMany([item]).then(function () {
       if (uploadsError) uploadsError = '';
       const idx = uploadItems.findIndex(function (it) { return it.id === item.id; });
       if (idx >= 0) uploadItems[idx] = item; else uploadItems.push(item);
@@ -4184,7 +4381,7 @@
       render();
       return;
     }
-    idbPutUploads(changed).then(function () {
+    STORAGE.uploads.putMany(changed).then(function () {
       if (uploadsError) uploadsError = '';
       changed.forEach(function (item) {
         const idx = uploadItems.findIndex(function (x) { return x.id === item.id; });
@@ -4378,7 +4575,7 @@
       const it = uploadItems.find(function (x) { return x.id === id; });
       if (!it) return true;
       if (!confirm('确定删除“' + (it.title || '未命名错题') + '”吗？图片和思路会一起从当前浏览器删除。')) return true;
-      idbDeleteUpload(id).then(function () {
+      STORAGE.uploads.remove(id).then(function () {
         uploadItems = uploadItems.filter(function (x) { return x.id !== id; });
         const r = parseRoute();
         if (r.name === 'upload' && r.id === id) location.hash = '#/uploads';
@@ -4914,6 +5111,9 @@
     } else if (r.name === 'about') {
       document.title = '学习说明 · 《高等数学》学生题库';
       renderAbout();
+    } else if (r.name === 'data') {
+      document.title = '数据管理 · 《高等数学》学生题库';
+      renderDataView();
     } else {
       document.title = '《高等数学》学生题库';
       applyQuestionQueryFromHash();
@@ -4949,6 +5149,7 @@
     window.addEventListener('beforeunload', captureReadPosition);
     window.addEventListener('wheel', function () { if (resumeTarget) finishResumeRestore(); }, { passive: true });
     window.addEventListener('touchmove', function () { if (resumeTarget) finishResumeRestore(); }, { passive: true });
+    initStorageToast();
     loadWrongSet();
     loadProgress();
     loadFavSet();
