@@ -724,7 +724,7 @@ details.answer > summary:hover { background: rgba(30, 92, 88, 0.06); }
 }
 
 .site-footer { border-top: 1px solid var(--line); background: rgba(255, 253, 248, 0.55); }
-.katex { font-size: 1.04em; }
+.katex { font-size: 1.04em; padding-right: 0.12em; }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.15rem 0; }
 .footer-inner { max-width: 1360px; margin: 0 auto; padding: 1.1rem 1.25rem 1.5rem; font-size: 0.82rem; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.35rem; }
 .footer-inner p { margin: 0; }
