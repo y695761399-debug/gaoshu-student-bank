@@ -896,7 +896,7 @@
     if (!first) return [];
     const res = [];
     for (let i = firstIdx - 1; i >= 0 && res.length < 2; i--) {
-      if (arr[i].part === first.part && arr[i].id !== first.id) res.unshift(arr[i].id);
+      if ((arr[i].chapter || arr[i].part) === (first.chapter || first.part) && (arr[i].section || '') === (first.section || '') && arr[i].id !== first.id) res.unshift(arr[i].id);
     }
     return res;
   }
@@ -939,14 +939,14 @@
         return '<button type="button" class="chip" data-cat="' + escapeHtml(c.name) + '">' + escapeHtml(c.name) +
           '<span class="count">' + c.count + '</span></button>';
       }).join('');
-    const partOptions = '<option value="">全部部分</option>' + parts.map(function (p) {
+    const partOptions = '<option value="">全部章节</option>' + parts.map(function (p) {
       return '<option value="' + escapeHtml(p.name) + '"' + (state.n.part === p.name ? ' selected' : '') + '>' + escapeHtml(p.name) + '（' + p.count + '）</option>';
     }).join('');
     app.innerHTML = hero('概念 · 方法 · 案例', '知识点讲解笔记', DATA.notes.length + ' 篇知识点笔记，来自《高等数学总结》及《上学期内容》补充，每篇包含核心内容、数形结合、例题与易错提醒。') +
       '<section class="toolbar" aria-label="笔记筛选">' +
         '<div class="toolbar-row">' +
           '<div class="search-box"><input id="n-search" type="search" placeholder="搜索知识点标题、摘要、正文、标签…" value="' + escapeHtml(state.n.search) + '" aria-label="搜索知识点"></div>' +
-          '<select id="n-part" aria-label="按部分筛选">' + partOptions + '</select>' +
+          '<select id="n-part" aria-label="按章节筛选">' + partOptions + '</select>' +
           '<button type="button" class="btn" id="n-reset">重置筛选</button>' +
         '</div>' +
         '<div class="chips" id="n-cats" aria-label="按类别筛选">' + catChips + '</div>' +
@@ -1000,9 +1000,10 @@
     const s = state.n.search.trim().toLowerCase();
     return notes.filter(function (n) {
       if (state.n.category && n.category !== state.n.category) return false;
-      if (state.n.part && n.part !== state.n.part) return false;
+      const nChapter = n.chapter || n.part || '';
+      if (state.n.part && nChapter !== state.n.part) return false;
       if (!s) return true;
-      const hay = [n.title, n.category, n.part || '', (n.tags || []).join(' '), stripTags(n.summary_html), searchExtra('notes', n.id)].join(' ').toLowerCase();
+      const hay = [n.title, n.category, n.chapter || n.part || '', n.section || '', (n.tags || []).join(' '), stripTags(n.summary_html), searchExtra('notes', n.id)].join(' ').toLowerCase();
       return hay.indexOf(s) !== -1;
     });
   }
@@ -1017,7 +1018,7 @@
     const shown = items.slice(0, limit);
     const filters = [];
     if (state.n.category) filters.push('类别：' + state.n.category);
-    if (state.n.part) filters.push('部分：' + state.n.part);
+    if (state.n.part) filters.push('章节：' + state.n.part);
     if (state.n.search.trim()) filters.push('关键词：「' + state.n.search.trim() + '」');
     bar.innerHTML = '共 <strong>' + notes.length + '</strong> 篇笔记，当前显示 <strong>' + shown.length + '</strong> / ' + items.length + ' 篇' +
       (filters.length ? ' · ' + escapeHtml(filters.join(' / ')) : '');
@@ -1029,12 +1030,19 @@
     const groups = [];
     const groupByPart = {};
     shown.forEach(function (n) {
-      const p = n.part || '其他';
+      const p = n.chapter || n.part || '其他';
       if (!groupByPart[p]) {
-        groupByPart[p] = { part: p, items: [] };
+        groupByPart[p] = { part: p, sections: [], sectionMap: {}, total: 0 };
         groups.push(groupByPart[p]);
       }
-      groupByPart[p].items.push(n);
+      const g = groupByPart[p];
+      g.total += 1;
+      const sec = n.section || '';
+      if (!g.sectionMap[sec]) {
+        g.sectionMap[sec] = { section: sec, items: [] };
+        g.sections.push(g.sectionMap[sec]);
+      }
+      g.sectionMap[sec].items.push(n);
     });
     groups.sort(function (a, b) {
       const ai = partOrder.indexOf(a.part); const bi = partOrder.indexOf(b.part);
@@ -1044,9 +1052,15 @@
       ? '<div class="more-wrap load-sentinel" id="n-sentinel"><span class="load-hint">继续向下滚动，自动加载更多…（剩余 ' + (items.length - limit) + ' 篇）</span><button type="button" class="btn" id="n-load-more">加载更多</button></div>'
       : '<div class="list-end">已显示全部 ' + items.length + ' 篇笔记</div>';
     list.innerHTML = groups.map(function (g) {
+      const body = g.sections.map(function (s) {
+        const head = s.section
+          ? '<h3 class="notes-section-title"><span>' + escapeHtml(s.section) + '</span><span class="notes-part-count">' + s.items.length + ' 篇</span></h3>'
+          : '';
+        return head + '<div class="notes-layout">' + s.items.map(function (n) { return noteCard(n); }).join('') + '</div>';
+      }).join('');
       return '<section class="notes-part-section">' +
-        '<h2 class="notes-part-title"><span>' + escapeHtml(g.part) + '</span><span class="notes-part-count">' + g.items.length + ' 篇</span></h2>' +
-        '<div class="notes-layout">' + g.items.map(function (n) { return noteCard(n); }).join('') + '</div>' +
+        '<h2 class="notes-part-title"><span>' + escapeHtml(g.part) + '</span><span class="notes-part-count">' + g.total + ' 篇</span></h2>' +
+        body +
       '</section>';
     }).join('') + more;
     typesetMath(list);
@@ -1086,7 +1100,7 @@
     app.innerHTML = '<div class="detail">' +
       '<a class="back-link" href="#/notes">← 返回知识点笔记</a>' +
       '<h1 class="detail-title">' + escapeHtml(n.title) + '</h1>' +
-      '<div class="detail-meta"><span class="badge chapter">' + escapeHtml(n.part || '其他') + '</span><span class="badge cat-' + catClass(n.category) + '">' + escapeHtml(n.category) + '</span>' + tags + '</div>' +
+      '<div class="detail-meta"><span class="badge chapter">' + escapeHtml(n.chapter || n.part || '其他') + '</span>' + (n.section ? '<span class="badge section">' + escapeHtml(n.section) + '</span>' : '') + '<span class="badge cat-' + catClass(n.category) + '">' + escapeHtml(n.category) + '</span>' + tags + '</div>' +
       (n.summary_html ? '<div class="detail-summary">' + n.summary_html + '</div>' : '') +
       '<div id="note-pilot-graph" class="ig-slot"></div>' +
       '<div class="detail-body" id="note-detail-body">' + bodyHtml + '</div>' +
@@ -1833,7 +1847,9 @@
   }
 
   function sidebarChapterTitle(ch, idx) {
-    return String(idx + 1).padStart(2, '0') + '-' + ch;
+    if (ch === '预备知识') return '00-预备知识';
+    if (ch === '书上没有的知识点') return '10-书上没有的知识点';
+    return String(idx).padStart(2, '0') + '-' + ch;
   }
 
   function renderSidebar(route) {
@@ -1848,7 +1864,7 @@
       }
     } else if (route.name === 'note') {
       const n = noteById[route.id];
-      if (n) activeBranch = 'part:' + n.part;
+      if (n) activeBranch = 'part:' + (n.chapter || n.part || '');
     }
     if (activeBranch && sideState.lastActiveKey !== activeBranch) {
       sideState.expanded[activeBranch] = true;
@@ -1930,7 +1946,7 @@
       const part = p.name;
       const key = 'part:' + part;
       const open = !!sideState.expanded[key];
-      const ns = notes.filter(function (n) { return n.part === part; });
+      const ns = notes.filter(function (n) { return (n.chapter || n.part) === part; });
       const partActive = route.name === 'notes' && state.n.part === part;
       return '<div class="tree-branch' + (open ? ' open' : '') + '">' +
         '<div class="tree-row">' +
@@ -2189,8 +2205,8 @@
         '</ul>' +
         '<h2>知识点笔记怎么用</h2>' +
         '<ul class="about-list">' +
-          '<li>共 ' + DATA.notes.length + ' 篇笔记，已按 ' + DATA.stats.parts.length + ' 个教材部分（' + DATA.stats.parts.map(function (p) { return p.name; }).join('、') + '）分组。</li>' +
-          '<li>每篇都有核心内容、数形结合、例题和易错提醒；可按教材部分或概念/方法/案例筛选，也可搜索标题、摘要和正文。</li>' +
+          '<li>共 ' + DATA.notes.length + ' 篇笔记，已按全本教材 ' + DATA.stats.parts.length + ' 个章节（' + DATA.stats.parts.map(function (p) { return p.name; }).join('、') + '）分组，章内再按小节归类。</li>' +
+          '<li>每篇都有核心内容、数形结合、例题和易错提醒；可按教材章节或概念/方法/案例筛选，也可搜索标题、摘要、小节和正文。</li>' +
           '<li>题库 175 道题已全部关联对应知识点笔记，可在题目卡片底部或笔记底部互相跳转。</li>' +
           '<li>163 篇知识点笔记全部提供「可拖动交互图」：拖动圆点或滑块即可观察函数图像、几何关系与读数变化；本地 Obsidian 版为静态光滑 SVG 图，并附本网页交互版链接。</li>' +
         '</ul>' +

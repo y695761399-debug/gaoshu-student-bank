@@ -487,6 +487,20 @@ details.answer > summary:hover { background: rgba(30, 92, 88, 0.06); }
   color: var(--ink);
 }
 .notes-part-count { font-family: var(--sans); font-size: 0.78rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.notes-section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1rem 0 0.55rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px dashed var(--line);
+  font-family: var(--sans);
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.badge.section { background: #f1ede5; color: var(--muted); border-color: rgba(100, 90, 75, 0.14); }
 .note-card {
   background: var(--paper-2);
   border: 1px solid var(--line);
