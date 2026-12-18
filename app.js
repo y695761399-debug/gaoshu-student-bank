@@ -2559,6 +2559,7 @@
         '<ul class="about-list">' +
           '<li>在左侧目录的“我的上传题”、顶部“错题集”页面里的“＋ 上传不会的题”按钮，或直接打开 <code>#/upload</code>，都可以进入上传页。</li>' +
           '<li>支持拍照或选择题目图片、答案 / 解析图片（每类最多 ' + UPLOAD_MAX_IMAGES + ' 张，浏览器自动压缩），填写自己的思路、选择章节和关联知识点、加标签后保存到“我的上传题”。</li>' +
+          '<li>填写标题、标签或思路时，会根据关键词和已有知识点自动匹配章节（优先采用关联知识点所在的章节）；也可以点“自动匹配章节”。手动选择章节后不会被自动覆盖；匹配不明显时保留“未分类”，可在“我的上传题”页对已有未分类题一键自动匹配。</li>' +
           '<li>保存后打开详情页，会根据章节、关联知识点和标签，从现有 ' + questions.length + ' 道题中推荐相似题目、相关知识点笔记和同类题型规律，方便对照解法和思路。</li>' +
           '<li>保存后的上传题会同步出现在“题库”列表、章节筛选、关键词搜索和左侧目录中，题型显示为“上传题”，未填写章节的归入“未分类”；但不计入内置题的掌握度统计，也不参与随机练习和模拟考试。</li>' +
           '<li>上传的图片和文字只保存在当前浏览器的 IndexedDB 中，不会上传到服务器，也不会自动同步到其他设备；可以在详情页编辑或删除，换设备前请用“一键导出全部学习数据”一并备份。</li>' +
@@ -3580,6 +3581,9 @@
   let uploadDraft = emptyUploadDraft();
   let uploadEditingId = '';
   let uploadListState = { search: '', chapter: '' };
+  let uploadChapterTouched = false;
+  let uploadAutoHintTimer = null;
+  let uploadListNotice = '';
 
   function emptyUploadDraft() {
     return { title: '', chapter: '', kpId: '', tagsText: '', thought: '', questionImages: [], answerImages: [] };
@@ -3596,6 +3600,87 @@
   function uploadAllowedChapter(ch) {
     const names = (DATA.stats.chapters || []).map(function (c) { return c.name; });
     return names.indexOf(ch) >= 0 ? ch : '';
+  }
+  function normalizeUploadText(s) {
+    return String(s == null ? '' : s).toLowerCase().replace(/[^0-9a-z\u4e00-\u9fff]+/g, '');
+  }
+  // 自动匹配章节：先按关联知识点（最可靠），再用标题、标签、思路中的关键词和知识点标题综合打分
+  const UPLOAD_CHAPTER_RULES = (function () {
+    const groups = [
+      ['预备知识', ['预备知识', '平面直角坐标系', '直角坐标系', '三角函数', '正弦量', '相量', '复数', '欧拉公式', '复数的三角形式', '复数的指数形式', '复数的代数形式', '复数的模', '共轭复数', '向量', '平面向量', '向量的概念', '向量的线性运算', '向量线性运算', '向量的模', '方向余弦', '方向角', '向量与三角函数']],
+      ['第一章 函数与极限', ['函数与极限', '函数极限', '数列极限', '极限', '无穷小', '无穷大', '无穷小量', '无穷大量', '等价无穷小', '连续', '连续性', '间断', '间断点', '零点定理', '介值定理', '初等函数', '复合函数', '反函数', '定义域', '值域', '奇偶性', '奇偶', '奇函数', '偶函数', '周期函数', '函数的概念', '函数的性质', '两个重要极限', '重要极限', '单调有界', '极限计算', '极限概念', '极限存在', '分段函数', '分段函数连续性']],
+      ['第二章 导数与微分', ['导数与微分', '导数', '求导', '微分', '高阶导数', '隐函数', '隐函数求导', '参数方程', '参数方程求导', '对数求导', '对数求导法', '莱布尼茨', '泰勒级数', '泰勒公式', '泰勒', '麦克劳林级数', '麦克劳林', '切线', '法线', '变化率', '导数概念', '导数的概念', '可导', '可导与连续', '连续与可导', '导数计算', '微分形式不变性']],
+      ['第三章 导数的应用', ['导数的应用', '导数应用', '洛必达法则', '洛必达', '单调性', '单调区间', '函数的单调性', '极值', '极值点', '最大值', '最小值', '最值', '凹凸性', '凹凸', '拐点', '渐近线', '函数作图', '不等式证明', '证明不等式', '函数性态', '单调']],
+      ['第四章 不定积分', ['不定积分', '原函数', '凑微分', '换元积分法', '换元积分', '分部积分法', '分部积分', '积分公式', '基本积分公式', '直接积分法', '直接积分', '第一类换元', '第二类换元', '不定积分的分部积分法', '不定积分分部积分法', '不定积分的分部积分', '不定积分分部积分', '不定积分的换元积分法', '不定积分换元积分法', '不定积分的换元积分', '不定积分换元积分', '不定积分的换元法', '不定积分换元法', '不定积分的凑微分', '不定积分凑微分', '原函数与不定积分', '原函数存在定理']],
+      ['第五章 定积分及其应用', ['定积分及其应用', '定积分', '积分上限函数', '变限积分', '变上限积分', '变下限积分', '微积分基本定理', '牛顿-莱布尼茨', '牛顿莱布尼茨', '广义积分', '反常积分', '瑕积分', '曲边梯形', '旋转体', '旋转体体积', '平面图形面积', '图形面积', '水压力', '变力做功', '做功', '引力', '微元法', '对称区间', '定积分的应用', '定积分应用', '定积分分部积分法', '定积分的分部积分法', '定积分分部积分', '定积分的分部积分', '定积分换元积分法', '定积分的换元积分法', '定积分换元积分', '定积分的换元积分', '定积分换元法', '定积分的换元法', '定积分求面积', '定积分求体积', '积分中值定理']],
+      ['第六章 微分方程', ['微分方程', '常微分方程', '可分离变量', '可分离变量的微分方程', '齐次方程', '齐次微分方程', '一阶线性', '一阶线性微分方程', '一阶微分方程', '二阶微分方程', '二阶常系数', '二阶常系数线性微分方程', '二阶常系数线性齐次微分方程', '二阶常系数线性非齐次微分方程', '特征方程', '初值问题', '通解', '特解', '降阶', '可降阶']],
+      ['第七章 无穷级数', ['无穷级数', '级数', '幂级数', '函数项级数', '常数项级数', '正项级数', '交错级数', '傅里叶', '傅里叶级数', '收敛半径', '收敛区间', '收敛域', '绝对收敛', '条件收敛', '狄利克雷', '级数敛散性', '数项级数', '调和级数', '几何级数']],
+      ['第八章 拉普拉斯变换', ['拉普拉斯变换', '拉普拉斯逆变换', '拉氏变换', '拉氏逆变换', '拉普拉斯', '拉氏']],
+      ['第九章 线性代数', ['线性代数', '行列式', '行列式的定义', '行列式的性质', '克莱姆', '克莱姆法则', '矩阵', '矩阵的概念', '矩阵的运算', '矩阵方程', '逆矩阵', '矩阵的逆', '伴随矩阵', '矩阵的秩', '初等变换', '线性方程组', '线性方程组的解法', '齐次线性方程组', '非齐次线性方程组', '特征值', '特征向量', '高斯消元', '高斯消元法']],
+      ['书上没有的知识点', ['多元函数', '多元函数微分学', '多元函数微分', '多元微积分', '多元积分', '偏导数', '偏微分', '偏微分方程', '全微分', '全导数', '方向导数', '梯度', '散度', '旋度', '重积分', '二重积分', '三重积分', '多重积分', '曲线积分', '曲面积分', '对弧长的曲线积分', '对坐标的曲线积分', '对面积的曲面积分', '对坐标的曲面积分', '格林公式', '高斯公式', '斯托克斯公式', '斯托克斯', '空间解析几何', '空间直角坐标系', '空间曲线', '空间直线', '空间平面', '平面束', '两平面的夹角', '平面夹角', '两直线夹角', '直线与平面的夹角', '点法式方程', '截距式方程', '平面的一般方程', '旋转曲面', '柱面', '二次曲面', '球面', '锥面', '空间向量', '数量积', '向量积', '混合积', '点积', '叉积', '外积', '向量的夹角', '向量夹角', '微分中值定理', '中值定理', '罗尔定理', '罗尔', '拉格朗日中值定理', '拉格朗日', '柯西中值定理', '柯西', '夹逼准则', '海涅定理', '斯托茨定理', '斯托茨', '点火公式', '华里士', '定积分的近似计算', '定积分近似', '定积分近似计算', '欧拉方程', '反常积分收敛性判别法', '反常积分收敛性判别', '反常积分判敛', '广义积分判敛', '判敛尺度', '拉普拉斯方程']]
+    ];
+    const list = [];
+    groups.forEach(function (g) {
+      g[1].forEach(function (term) {
+        const norm = normalizeUploadText(term);
+        if (!norm) return;
+        list.push({ term: norm, label: term, chapter: g[0], weight: Math.min(6, Math.max(2, norm.length)) });
+      });
+    });
+    list.sort(function (a, b) { return b.term.length - a.term.length; });
+    return list;
+  })();
+  const UPLOAD_NOTE_TITLE_RULES = (function () {
+    const seen = {};
+    const list = [];
+    (DATA.notes || []).forEach(function (n) {
+      const norm = normalizeUploadText(n.title);
+      if (!norm || norm.length < 2 || !uploadAllowedChapter(n.chapter)) return;
+      const key = n.chapter + '\n' + norm;
+      if (seen[key]) return;
+      seen[key] = true;
+      list.push({ term: norm, label: n.title, chapter: n.chapter, weight: Math.min(6, Math.max(2, norm.length)) });
+    });
+    list.sort(function (a, b) { return b.term.length - a.term.length; });
+    return list;
+  })();
+  function collectUploadChapterScores(text, rules) {
+    let work = text;
+    const scores = {}, reasons = {};
+    rules.forEach(function (r) {
+      if (work.indexOf(r.term) < 0) return;
+      work = work.split(r.term).join(' ');
+      scores[r.chapter] = (scores[r.chapter] || 0) + r.weight;
+      if (!reasons[r.chapter]) reasons[r.chapter] = [];
+      if (reasons[r.chapter].indexOf(r.label) < 0) reasons[r.chapter].push(r.label);
+    });
+    return { scores: scores, reasons: reasons };
+  }
+  function autoMatchUploadChapter(opts) {
+    const o = opts || {};
+    const kp = o.kpId && noteById[o.kpId] ? noteById[o.kpId] : null;
+    if (kp && uploadAllowedChapter(kp.chapter)) {
+      return { chapter: kp.chapter, score: 99, reasons: ['关联知识点“' + kp.title + '”'] };
+    }
+    const text = normalizeUploadText([o.title || '', (o.tags || []).join(' '), o.thought || ''].join(' '));
+    if (!text) return { chapter: '', score: 0, reasons: [] };
+    const kw = collectUploadChapterScores(text, UPLOAD_CHAPTER_RULES);
+    const nt = collectUploadChapterScores(text, UPLOAD_NOTE_TITLE_RULES);
+    const scores = {}, reasons = {};
+    [kw, nt].forEach(function (res) {
+      Object.keys(res.scores).forEach(function (ch) {
+        scores[ch] = (scores[ch] || 0) + res.scores[ch];
+        reasons[ch] = (reasons[ch] || []).concat(res.reasons[ch] || []);
+      });
+    });
+    const ranked = Object.keys(scores).map(function (ch) {
+      return { chapter: ch, score: scores[ch], reasons: reasons[ch] || [] };
+    }).sort(function (a, b) { return b.score - a.score; });
+    if (!ranked.length) return { chapter: '', score: 0, reasons: [] };
+    const top = ranked[0];
+    const second = ranked[1];
+    if (top.score < 2 || (second && top.score <= second.score)) return { chapter: '', score: 0, reasons: [] };
+    return { chapter: top.chapter, score: top.score, reasons: top.reasons.slice(0, 4) };
   }
   function sanitizeUploadImages(list) {
     if (!Array.isArray(list)) return [];
@@ -3874,7 +3959,7 @@
         '<form id="upload-form" class="upload-form" autocomplete="off">' +
           '<label class="upload-field"><span>题目标题 <em>（可选，不填会自动命名）</em></span><input id="up-title" type="text" maxlength="100" placeholder="例如：用等价无穷小求极限" value="' + escapeHtml(uploadDraft.title) + '"></label>' +
           '<div class="upload-form-row">' +
-            '<label class="upload-field"><span>所属章节</span><select id="up-chapter">' + uploadChapterOptionsHtml(uploadDraft.chapter) + '</select></label>' +
+            '<div class="upload-field upload-chapter-field"><span>所属章节</span><div class="upload-chapter-row"><select id="up-chapter">' + uploadChapterOptionsHtml(uploadDraft.chapter) + '</select><button type="button" class="btn" id="up-auto-chapter">自动匹配章节</button></div><div class="upload-match-hint" id="up-match-hint" aria-live="polite"></div></div>' +
             '<label class="upload-field"><span>关联知识点</span><select id="up-kp">' + uploadKpOptionsHtml(uploadDraft.chapter, uploadDraft.kpId) + '</select></label>' +
           '</div>' +
           '<label class="upload-field"><span>标签 <em>（用逗号或空格分隔）</em></span><input id="up-tags" type="text" maxlength="200" placeholder="例如：极限, 等价无穷小, 计算" value="' + escapeHtml(uploadDraft.tagsText) + '"></label>' +
@@ -3913,7 +3998,58 @@
       questionImages: (item.questionImages || []).slice(0, UPLOAD_MAX_IMAGES),
       answerImages: (item.answerImages || []).slice(0, UPLOAD_MAX_IMAGES)
     } : emptyUploadDraft();
+    uploadChapterTouched = !!(item && item.chapter);
     renderUploadFormBody(!!item);
+    updateUploadAutoHint();
+  }
+  function uploadMatchForDraft(overrideKp) {
+    return autoMatchUploadChapter({
+      title: uploadDraft.title,
+      thought: uploadDraft.thought,
+      tags: splitUploadTags(uploadDraft.tagsText),
+      kpId: overrideKp === undefined ? uploadDraft.kpId : overrideKp
+    });
+  }
+  function updateUploadAutoHint() {
+    if (!uploadFormActive) return;
+    const hint = document.getElementById('up-match-hint');
+    if (!hint) return;
+    const res = uploadMatchForDraft();
+    if (!res.chapter) {
+      hint.innerHTML = uploadDraft.chapter ? '当前章节：<strong>' + escapeHtml(uploadDraft.chapter) + '</strong>（自动匹配不明显，可手动确认）' : '暂未匹配到明显章节，可手动选择；不选会归入“未分类”。';
+      return;
+    }
+    const reason = res.reasons && res.reasons.length ? '（' + escapeHtml(res.reasons.join('、')) + '）' : '';
+    if (uploadDraft.chapter && uploadDraft.chapter !== res.chapter) {
+      hint.innerHTML = '自动建议：<strong>' + escapeHtml(res.chapter) + '</strong>' + reason + '<button type="button" class="btn upload-apply-match" id="up-apply-match" data-upload-chapter="' + escapeHtml(res.chapter) + '">采用建议</button>';
+    } else {
+      hint.innerHTML = '已自动匹配：<strong>' + escapeHtml(res.chapter) + '</strong>' + reason;
+    }
+  }
+  function scheduleUploadAutoHint() {
+    if (uploadAutoHintTimer) clearTimeout(uploadAutoHintTimer);
+    uploadAutoHintTimer = setTimeout(function () { uploadAutoHintTimer = null; applyUploadAutoMatch(false); }, 260);
+  }
+  function applyUploadAutoMatch(explicit) {
+    if (!uploadFormActive) return;
+    const res = uploadMatchForDraft();
+    if (res.chapter && (explicit || !uploadChapterTouched)) {
+      if (uploadDraft.chapter !== res.chapter) {
+        uploadDraft.chapter = res.chapter;
+        const chSel = document.getElementById('up-chapter');
+        if (chSel) chSel.value = uploadDraft.chapter;
+        const kpSel = document.getElementById('up-kp');
+        if (kpSel) kpSel.innerHTML = uploadKpOptionsHtml(uploadDraft.chapter, uploadDraft.kpId);
+      }
+      if (explicit) uploadChapterTouched = true;
+    } else if (!res.chapter && !uploadChapterTouched && uploadDraft.chapter) {
+      uploadDraft.chapter = '';
+      const chSel = document.getElementById('up-chapter');
+      if (chSel) chSel.value = '';
+      const kpSel = document.getElementById('up-kp');
+      if (kpSel) kpSel.innerHTML = uploadKpOptionsHtml(uploadDraft.chapter, uploadDraft.kpId);
+    }
+    updateUploadAutoHint();
   }
   function saveUploadForm() {
     if (!uploadFormActive) return;
@@ -3921,6 +4057,10 @@
     if (!draft.title.trim() && !draft.thought.trim() && !draft.questionImages.length && !draft.answerImages.length) {
       setUploadFormStatus('请至少填写标题、思路或上传一张图片', 'bad');
       return;
+    }
+    if (!uploadAllowedChapter(draft.chapter) && !uploadChapterTouched) {
+      const auto = uploadMatchForDraft();
+      if (auto.chapter) draft.chapter = auto.chapter;
     }
     const existing = uploadEditingId ? uploadItems.find(function (it) { return it.id === uploadEditingId; }) : null;
     const item = sanitizeUploadItem({
@@ -3992,6 +4132,41 @@
     }
     listEl.innerHTML = items.map(uploadCardHtml).join('');
   }
+  function autoClassifyUnclassifiedUploads() {
+    if (!uploadsLoaded) return;
+    const pending = uploadItems.filter(function (it) { return !uploadAllowedChapter(it.chapter); });
+    if (!pending.length) {
+      uploadListNotice = '没有未分类的上传题需要自动匹配。';
+      render();
+      return;
+    }
+    const changed = [];
+    pending.forEach(function (it) {
+      const match = autoMatchUploadChapter({ title: it.title, thought: it.thought, tags: it.tags, kpId: it.kpId });
+      if (!match.chapter) return;
+      const kpOk = it.kpId && noteById[it.kpId] && noteById[it.kpId].chapter === match.chapter ? it.kpId : '';
+      const next = sanitizeUploadItem(Object.assign({}, it, { chapter: match.chapter, kpId: kpOk, updatedAt: Date.now() }));
+      if (next) changed.push(next);
+    });
+    if (!changed.length) {
+      uploadListNotice = '有 ' + pending.length + ' 道未分类题没有匹配到明显章节，请打开编辑手动选择。';
+      render();
+      return;
+    }
+    idbPutUploads(changed).then(function () {
+      if (uploadsError) uploadsError = '';
+      changed.forEach(function (item) {
+        const idx = uploadItems.findIndex(function (x) { return x.id === item.id; });
+        if (idx >= 0) uploadItems[idx] = item; else uploadItems.push(item);
+      });
+      uploadItems.sort(sortUploadItems);
+      uploadListNotice = '已自动匹配 ' + changed.length + ' 道上传题到章节' + (pending.length > changed.length ? '，还有 ' + (pending.length - changed.length) + ' 道请手动选择' : '') + '。';
+      if (parseRoute().name === 'uploads') render();
+    }).catch(function (err) {
+      uploadListNotice = '自动匹配保存失败：' + uploadErrText(err);
+      render();
+    });
+  }
   function renderUploadsView() {
     if (!uploadsLoaded) {
       app.innerHTML = '<div class="empty-state"><strong>正在读取我的上传题…</strong></div>';
@@ -4000,8 +4175,11 @@
       });
       return;
     }
+    const unclassified = uploadItems.filter(function (it) { return !uploadAllowedChapter(it.chapter); }).length;
     app.innerHTML = hero('个人错题本 · 仅保存在当前浏览器', '我的上传题', '把不会的题拍照上传、写下自己的思路，保存后会帮你匹配现有题库里的相似题、相关知识点和同类题型规律。共 ' + uploadItems.length + ' 道上传题。') +
       '<div class="practice-entry"><a class="btn primary" href="#/upload" id="upload-new">＋ 上传不会的题</a><span class="practice-entry-tip">支持题目图片与答案图片，前端自动压缩；数据只保存在本机浏览器，不会上传到服务器</span></div>' +
+      (unclassified ? '<div class="upload-match-banner"><span>有 <strong>' + unclassified + '</strong> 道未分类的上传题，可按标题、思路、标签和已有知识点自动匹配章节。</span><button type="button" class="btn" id="up-auto-all">自动匹配未分类题</button></div>' : '') +
+      (uploadListNotice ? '<p class="upload-match-notice" id="up-match-notice">' + escapeHtml(uploadListNotice) + '</p>' : '') +
       (uploadsError ? '<p class="upload-error">读取本地上传题失败：' + escapeHtml(uploadsError) + '</p>' : '') +
       '<section class="toolbar" aria-label="上传题筛选"><div class="toolbar-row">' +
         '<div class="search-box"><input id="up-search" type="search" placeholder="搜索我的上传题（标题、思路、标签）…" value="' + escapeHtml(uploadListState.search) + '" aria-label="搜索上传题"></div>' +
@@ -4017,6 +4195,7 @@
     if (chEl) chEl.addEventListener('change', function () { uploadListState.chapter = chEl.value || ''; updateUploadList(); });
     if (resetEl) resetEl.addEventListener('click', function () { uploadListState.search = ''; uploadListState.chapter = ''; render(); });
     updateUploadList();
+    uploadListNotice = '';
     window.scrollTo(0, 0);
   }
   function uploadSearchText(q) {
@@ -4098,9 +4277,9 @@
     if (!uploadFormActive) return;
     const t = e.target;
     if (!t || !t.id) return;
-    if (t.id === 'up-title') uploadDraft.title = t.value;
-    else if (t.id === 'up-tags') uploadDraft.tagsText = t.value;
-    else if (t.id === 'up-thought') uploadDraft.thought = t.value;
+    if (t.id === 'up-title') { uploadDraft.title = t.value; scheduleUploadAutoHint(); }
+    else if (t.id === 'up-tags') { uploadDraft.tagsText = t.value; scheduleUploadAutoHint(); }
+    else if (t.id === 'up-thought') { uploadDraft.thought = t.value; scheduleUploadAutoHint(); }
   }
   function handleUploadChange(e) {
     if (!uploadFormActive) return;
@@ -4108,18 +4287,22 @@
     if (!t || !t.id) return;
     if (t.id === 'up-chapter') {
       uploadDraft.chapter = t.value || '';
+      uploadChapterTouched = true;
       if (uploadDraft.kpId && noteById[uploadDraft.kpId] && uploadDraft.chapter && noteById[uploadDraft.kpId].chapter !== uploadDraft.chapter) uploadDraft.kpId = '';
       const kpSel = document.getElementById('up-kp');
       if (kpSel) kpSel.innerHTML = uploadKpOptionsHtml(uploadDraft.chapter, uploadDraft.kpId);
+      updateUploadAutoHint();
     } else if (t.id === 'up-kp') {
       uploadDraft.kpId = t.value || '';
       if (uploadDraft.kpId && noteById[uploadDraft.kpId] && !uploadDraft.chapter) {
         uploadDraft.chapter = uploadDraft.kpId ? (noteById[uploadDraft.kpId].chapter || '') : '';
+        uploadChapterTouched = true;
         const chSel = document.getElementById('up-chapter');
         if (chSel) chSel.value = uploadDraft.chapter;
         const kpSel = document.getElementById('up-kp');
         if (kpSel) kpSel.innerHTML = uploadKpOptionsHtml(uploadDraft.chapter, uploadDraft.kpId);
       }
+      updateUploadAutoHint();
     } else if (t.id === 'up-q-files') handleUploadFiles('question', t);
     else if (t.id === 'up-a-files') handleUploadFiles('answer', t);
   }
@@ -4128,6 +4311,33 @@
     if (saveBtn) {
       e.preventDefault();
       saveUploadForm();
+      return true;
+    }
+    const autoBtn = e.target.closest('#up-auto-chapter');
+    if (autoBtn) {
+      e.preventDefault();
+      applyUploadAutoMatch(true);
+      return true;
+    }
+    const applyBtn = e.target.closest('#up-apply-match');
+    if (applyBtn) {
+      e.preventDefault();
+      const ch = applyBtn.getAttribute('data-upload-chapter') || '';
+      if (uploadAllowedChapter(ch)) {
+        uploadDraft.chapter = ch;
+        uploadChapterTouched = true;
+        const chSel = document.getElementById('up-chapter');
+        if (chSel) chSel.value = ch;
+        const kpSel = document.getElementById('up-kp');
+        if (kpSel) kpSel.innerHTML = uploadKpOptionsHtml(ch, uploadDraft.kpId);
+        updateUploadAutoHint();
+      }
+      return true;
+    }
+    const autoAll = e.target.closest('#up-auto-all');
+    if (autoAll) {
+      e.preventDefault();
+      autoClassifyUnclassifiedUploads();
       return true;
     }
     const del = e.target.closest('[data-upload-delete]');

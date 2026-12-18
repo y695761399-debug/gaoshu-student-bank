@@ -1904,9 +1904,20 @@ body.zoom-open { overflow: hidden; }
 .upload-rec-columns h3 { font-size: 0.9rem; margin: 0 0 0.45rem; color: var(--ink-soft); }
 .upload-link-list { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .upload-empty-inline { font-size: 0.8rem; color: var(--muted); margin: 0; }
+.upload-chapter-row { display: flex; align-items: center; gap: 0.5rem; }
+.upload-chapter-row select { flex: 1; min-width: 0; }
+.upload-chapter-row .btn { white-space: nowrap; padding: 0.5rem 0.65rem; font-size: 0.8rem; }
+.upload-match-hint { min-height: 1.2rem; font-size: 0.8rem; line-height: 1.55; color: var(--muted); }
+.upload-match-hint strong { color: var(--accent); }
+.upload-match-hint .btn { margin-left: 0.4rem; padding: 0.18rem 0.5rem; font-size: 0.75rem; vertical-align: baseline; }
+.upload-match-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.8rem 0; padding: 0.75rem 0.9rem; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: var(--radius); background: var(--paper-2); font-size: 0.86rem; color: var(--ink-soft); }
+.upload-match-banner span { flex: 1 1 260px; }
+.upload-match-notice { margin: 0.6rem 0; padding: 0.5rem 0.7rem; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 0.84rem; }
 
 @media (max-width: 700px) {
   .upload-form-row { grid-template-columns: 1fr; }
+  .upload-chapter-row { flex-wrap: wrap; }
+  .upload-chapter-row select { flex-basis: 100%; }
   .upload-card { flex-direction: column; }
   .upload-card-side { align-items: flex-start; width: 100%; }
   .upload-thumb-strip { justify-content: flex-start; }
