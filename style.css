@@ -177,6 +177,7 @@ a:hover { text-decoration: underline; }
   gap: 0.4rem;
   text-decoration: none;
 }
+.brand { white-space: nowrap; flex: 0 0 auto; }
 .brand span {
   font-family: var(--sans);
   font-size: 0.78rem;
@@ -187,7 +188,13 @@ a:hover { text-decoration: underline; }
   border-radius: 999px;
   padding: 0.12rem 0.55rem;
 }
-.main-nav { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.main-nav { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+@media (min-width: 901px) and (max-width: 1500px) {
+  .header-left { flex: 0 0 auto; }
+  .main-nav { gap: 0.2rem; }
+  .main-nav a { padding: 0.34rem 0.58rem; font-size: 0.9rem; }
+  .note-toggle { padding: 0.32rem 0.6rem; font-size: 0.84rem; }
+}
 .main-nav a {
   font-size: 0.92rem;
   color: var(--ink-soft);
@@ -1784,3 +1791,119 @@ body.zoom-open { overflow: hidden; }
 .choice-feedback { min-height: 1.2em; font-size: 0.84rem; font-weight: 600; margin: 0.15rem 0 0.2rem; }
 .choice-feedback.ok { color: #1e7a5b; }
 .choice-feedback.bad { color: #c53030; }
+
+/* ---------- 我的上传题 / 个人错题本 ---------- */
+.upload-form-page { max-width: 920px; margin: 0 auto; }
+.upload-form { display: grid; gap: 1rem; }
+.upload-field { display: grid; gap: 0.35rem; font-size: 0.88rem; color: var(--ink-soft); }
+.upload-field > span { font-weight: 600; }
+.upload-field em { color: var(--muted); font-style: normal; font-weight: 400; font-size: 0.78rem; }
+.upload-field input[type="text"],
+.upload-field select,
+.upload-field textarea {
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.94rem;
+  line-height: 1.6;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.upload-field textarea { resize: vertical; min-height: 130px; }
+.upload-field input[type="text"]:focus,
+.upload-field select:focus,
+.upload-field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(30, 92, 88, 0.12); }
+.upload-form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.upload-image-field { border: 1px dashed var(--line-strong); border-radius: var(--radius); padding: 0.75rem; background: #fffaf1; }
+.upload-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.upload-file-input {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.upload-file-btn { display: inline-flex; align-items: center; cursor: pointer; }
+.upload-status { font-size: 0.78rem; color: var(--muted); }
+.upload-previews { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-height: 2.2rem; }
+.upload-hint-inline { color: var(--muted); font-size: 0.78rem; }
+.upload-preview { position: relative; width: 74px; height: 74px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.upload-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.upload-preview-remove {
+  position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(31, 42, 46, 0.72); color: #fff;
+  line-height: 20px; font-size: 14px; cursor: pointer;
+}
+.upload-preview-remove:hover { background: var(--accent-2); }
+.upload-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.upload-form-status { font-size: 0.82rem; color: var(--muted); }
+.upload-form-status.bad, .upload-error { color: #a83e23; }
+.upload-error { background: #fbebe6; border: 1px solid #e5b7aa; border-radius: 10px; padding: 0.6rem 0.85rem; font-size: 0.86rem; }
+.upload-list { display: grid; gap: 0.85rem; }
+.upload-card {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem;
+  background: #fffdf8; border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 1rem 1.1rem; box-shadow: var(--shadow);
+}
+.upload-card-main { flex: 1 1 auto; min-width: 0; }
+.upload-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.upload-time { font-size: 0.76rem; color: var(--muted); }
+.upload-card-title { margin: 0.45rem 0 0.25rem; font-size: 1.08rem; line-height: 1.5; }
+.upload-card-title a { color: var(--ink); }
+.upload-card-title a:hover { color: var(--accent); }
+.upload-card-thought { margin: 0.15rem 0 0.4rem; color: var(--ink-soft); font-size: 0.9rem; line-height: 1.65; }
+.upload-thought-empty { color: var(--muted); font-style: italic; }
+.upload-card-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.upload-tag {
+  display: inline-block; padding: 0.08rem 0.45rem; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); font-size: 0.76rem; line-height: 1.55;
+}
+.upload-card-side { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 0.65rem; }
+.upload-thumb-strip { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.35rem; }
+.upload-thumb { width: 56px; height: 56px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff; }
+.upload-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.upload-thumb-more { align-self: center; font-size: 0.76rem; color: var(--muted); }
+.upload-card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
+.upload-card-actions .btn { text-decoration: none; display: inline-flex; align-items: center; }
+.upload-detail-page { max-width: 960px; margin: 0 auto; }
+.upload-detail-nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem; margin-bottom: 0.7rem; }
+.upload-detail-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.upload-detail-actions .btn { text-decoration: none; display: inline-flex; align-items: center; }
+.upload-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-bottom: 0.9rem; }
+.upload-detail-tags { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; }
+.upload-figures { margin: 0.8rem 0 1rem; }
+.upload-figures h2, .upload-thought-box h2, .upload-recommend h2 { font-size: 1.02rem; margin: 0 0 0.6rem; color: var(--ink); }
+.upload-figure-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; }
+.upload-figure { margin: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 0.5rem; }
+.upload-figure img { width: 100%; max-height: 560px; object-fit: contain; display: block; border-radius: 6px; cursor: zoom-in; }
+.upload-figure figcaption { margin-top: 0.3rem; text-align: center; font-size: 0.76rem; color: var(--muted); }
+.upload-thought-box {
+  margin: 0.9rem 0 1rem; padding: 0.85rem 1rem; border: 1px solid var(--line);
+  border-left: 4px solid var(--accent); border-radius: 10px; background: #fbf8f0;
+}
+.upload-thought-box p { margin: 0; color: var(--ink-soft); font-size: 0.95rem; line-height: 1.85; }
+.upload-recommend { margin-top: 1rem; padding: 0.95rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper-2); box-shadow: var(--shadow); }
+.upload-rec-list { display: grid; gap: 0.55rem; margin: 0.7rem 0 1rem; }
+.upload-rec-item {
+  display: grid; gap: 0.12rem; padding: 0.7rem 0.8rem; border: 1px solid var(--line);
+  border-radius: 10px; background: #fff; text-decoration: none; transition: border-color 0.15s ease, background 0.15s ease;
+}
+.upload-rec-item:hover { border-color: var(--accent); background: var(--accent-soft); text-decoration: none; }
+.upload-rec-title { font-weight: 600; color: var(--ink); }
+.upload-rec-meta { font-size: 0.78rem; color: var(--muted); }
+.upload-rec-arrow { font-size: 0.78rem; color: var(--accent); }
+.upload-rec-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 0.9rem; }
+.upload-rec-columns h3 { font-size: 0.9rem; margin: 0 0 0.45rem; color: var(--ink-soft); }
+.upload-link-list { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.upload-empty-inline { font-size: 0.8rem; color: var(--muted); margin: 0; }
+
+@media (max-width: 700px) {
+  .upload-form-row { grid-template-columns: 1fr; }
+  .upload-card { flex-direction: column; }
+  .upload-card-side { align-items: flex-start; width: 100%; }
+  .upload-thumb-strip { justify-content: flex-start; }
+  .upload-card-actions { justify-content: flex-start; }
+  .upload-rec-columns { grid-template-columns: 1fr; }
+  .upload-detail-nav { align-items: flex-start; }
+}
