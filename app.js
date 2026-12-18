@@ -313,6 +313,208 @@
     });
   }
 
+  // 上次学习位置 / 阅读进度（仅保存在当前浏览器）
+  const LAST_VIEW_KEY = 'gaoshu_last_view_v1';
+  const READ_POS_KEY = 'gaoshu_read_positions_v1';
+  const READ_POS_LIMIT = 40;
+  const READ_KIND_LABELS = { question: '题目', note: '知识点笔记', rule: '题型规律' };
+  const RESUME_DELAYS = [0, 150, 400, 800, 1300];
+  let lastView = null;
+  let readPositions = {};
+  let activeRead = null;
+  let posSaveReady = false;
+  let posReadyTimer = null;
+  let resumeTarget = null;
+  let resumeTimer = null;
+
+  function readItem(kind, id) {
+    if (kind === 'question') return qById[id] || null;
+    if (kind === 'note') return noteById[id] || null;
+    if (kind === 'rule') return ruleById[id] || null;
+    return null;
+  }
+  function readKey(kind, id) { return kind + ':' + id; }
+  function readKeyValid(key) {
+    if (typeof key !== 'string') return false;
+    const i = key.indexOf(':');
+    if (i < 1) return false;
+    const kind = key.slice(0, i);
+    const id = key.slice(i + 1);
+    return Object.prototype.hasOwnProperty.call(READ_KIND_LABELS, kind) && !!readItem(kind, id);
+  }
+  function normalizePct(v) {
+    const n = Number(v);
+    return isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
+  }
+  function normalizeLastView(obj) {
+    if (!obj || typeof obj !== 'object') return null;
+    const kind = String(obj.kind || '');
+    const id = typeof obj.id === 'string' ? obj.id : '';
+    if (!Object.prototype.hasOwnProperty.call(READ_KIND_LABELS, kind) || !id || !readItem(kind, id)) return null;
+    return { kind: kind, id: id, ts: Number(obj.ts) || Date.now() };
+  }
+  function loadLastView() {
+    try { lastView = normalizeLastView(JSON.parse(localStorage.getItem(LAST_VIEW_KEY) || 'null')); }
+    catch (e) { lastView = null; }
+    if (!lastView) { try { localStorage.removeItem(LAST_VIEW_KEY); } catch (e) {} }
+  }
+  function saveLastView() {
+    try { localStorage.setItem(LAST_VIEW_KEY, JSON.stringify(lastView)); } catch (e) {}
+  }
+  function pruneReadPositions() {
+    const keys = Object.keys(readPositions);
+    if (keys.length <= READ_POS_LIMIT) return;
+    keys.sort(function (a, b) { return (Number(readPositions[b].ts) || 0) - (Number(readPositions[a].ts) || 0); });
+    keys.slice(READ_POS_LIMIT).forEach(function (k) { delete readPositions[k]; });
+  }
+  function loadReadPositions() {
+    let obj = {};
+    try { obj = JSON.parse(localStorage.getItem(READ_POS_KEY) || '{}'); } catch (e) { obj = {}; }
+    readPositions = {};
+    if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+      Object.keys(obj).forEach(function (k) {
+        const it = obj[k];
+        if (!readKeyValid(k) || !it || typeof it !== 'object') return;
+        readPositions[k] = { pct: normalizePct(it.pct), y: Math.max(0, Number(it.y) || 0), ts: Number(it.ts) || 0 };
+      });
+    }
+    pruneReadPositions();
+  }
+  function saveReadPositions() {
+    try { localStorage.setItem(READ_POS_KEY, JSON.stringify(readPositions)); } catch (e) {}
+  }
+  function viewHashFor(kind, id) {
+    const base = kind === 'question' ? '#/q/' : kind === 'note' ? '#/note/' : '#/rule/';
+    return base + encodeURIComponent(id);
+  }
+  function resumeHashFor(kind, id) { return viewHashFor(kind, id) + '?resume=1'; }
+  function formatAgo(ts) {
+    const t = Number(ts) || 0;
+    const diff = Math.max(0, Date.now() - t);
+    if (diff < 60000) return '刚刚';
+    if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前';
+    if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前';
+    if (diff < 30 * 86400000) return Math.floor(diff / 86400000) + ' 天前';
+    const d = new Date(t);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function lastViewInfo() {
+    if (!lastView) return null;
+    const item = readItem(lastView.kind, lastView.id);
+    if (!item) return null;
+    return {
+      kind: lastView.kind, id: lastView.id, ts: lastView.ts, item: item,
+      title: item.title || item.id || '', chapter: item.chapter || item.part || '', section: item.section || ''
+    };
+  }
+  function continueCardHtml() {
+    const t = lastViewInfo();
+    if (!t) return '';
+    const pos = readPositions[readKey(t.kind, t.id)];
+    const pct = pos ? normalizePct(pos.pct) : 0;
+    const place = pct >= 99 ? '末尾' : (pct > 0 ? '约 ' + Math.round(pct) + '% 处' : '开头');
+    const meta = [t.chapter, t.section].filter(Boolean).join(' · ');
+    const hash = escapeHtml(resumeHashFor(t.kind, t.id));
+    return '<section class="resume-card" aria-label="继续上次学习">' +
+      '<div class="resume-main">' +
+        '<p class="resume-eyebrow">继续上次学习</p>' +
+        '<div class="resume-title-row"><span class="resume-kind">' + escapeHtml(READ_KIND_LABELS[t.kind]) + '</span>' +
+          (meta ? '<span class="resume-meta">' + escapeHtml(meta) + '</span>' : '') + '</div>' +
+        '<h2 class="resume-title"><a href="' + hash + '">' + escapeHtml(t.title) + '</a></h2>' +
+        '<p class="resume-detail">上次看到：' + place + ' · ' + escapeHtml(formatAgo(t.ts)) + ' · 仅保存在当前浏览器</p>' +
+      '</div>' +
+      '<div class="resume-actions">' +
+        '<a class="btn btn-primary resume-go" href="' + hash + '">继续学习 →</a>' +
+        '<button type="button" class="btn resume-clear" id="resume-clear">清除记录</button>' +
+      '</div>' +
+    '</section>';
+  }
+  function clearLastView() {
+    if (!lastView) return;
+    delete readPositions[readKey(lastView.kind, lastView.id)];
+    lastView = null;
+    saveLastView();
+    saveReadPositions();
+  }
+  function applyResumeScroll() {
+    if (!resumeTarget || !activeRead) return;
+    if (readKey(activeRead.kind, activeRead.id) !== resumeTarget.key) return;
+    const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    window.scrollTo(0, Math.round(max * resumeTarget.pct / 100));
+  }
+  function finishResumeRestore() {
+    clearTimeout(resumeTimer);
+    resumeTimer = null;
+    resumeTarget = null;
+    if (activeRead) posSaveReady = true;
+  }
+  function stopResumeRestore() {
+    clearTimeout(resumeTimer);
+    resumeTimer = null;
+    resumeTarget = null;
+  }
+  function scheduleResumeAttempt(step) {
+    if (!resumeTarget) return;
+    clearTimeout(resumeTimer);
+    resumeTimer = setTimeout(function () {
+      if (!resumeTarget) return;
+      if (!activeRead || readKey(activeRead.kind, activeRead.id) !== resumeTarget.key) {
+        stopResumeRestore();
+        posSaveReady = true;
+        return;
+      }
+      applyResumeScroll();
+      if (step + 1 < RESUME_DELAYS.length) scheduleResumeAttempt(step + 1);
+      else finishResumeRestore();
+    }, RESUME_DELAYS[step] || 0);
+  }
+  function retryResumeRestore() {
+    if (resumeTarget) applyResumeScroll();
+  }
+  function startReading(kind, id) {
+    if (!readItem(kind, id)) return;
+    stopResumeRestore();
+    clearTimeout(posReadyTimer);
+    activeRead = { kind: kind, id: id };
+    posSaveReady = false;
+    lastView = { kind: kind, id: id, ts: Date.now() };
+    saveLastView();
+    const key = readKey(kind, id);
+    const saved = readPositions[key];
+    if (readHashQuery().resume === '1' && saved && normalizePct(saved.pct) > 0) {
+      resumeTarget = { key: key, pct: normalizePct(saved.pct) };
+      scheduleResumeAttempt(0);
+    } else {
+      // 记录进度前先避开进入页面时的程序化回到顶部
+      posReadyTimer = setTimeout(function () {
+        if (activeRead && readKey(activeRead.kind, activeRead.id) === key) posSaveReady = true;
+      }, 500);
+    }
+  }
+  function captureReadPosition() {
+    if (!activeRead || !posSaveReady || resumeTarget) return;
+    const key = readKey(activeRead.kind, activeRead.id);
+    const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const y = Math.max(0, Math.round(window.scrollY || window.pageYOffset || 0));
+    const pct = max > 0 ? normalizePct(Math.round(y / max * 100)) : 0;
+    const prev = readPositions[key];
+    const now = Date.now();
+    if (prev && prev.pct === pct && prev.y === y) {
+      if (lastView && lastView.kind === activeRead.kind && lastView.id === activeRead.id && now - (lastView.ts || 0) > 15000) {
+        lastView.ts = now;
+        saveLastView();
+      }
+      return;
+    }
+    readPositions[key] = { pct: pct, y: y, ts: now };
+    pruneReadPositions();
+    saveReadPositions();
+    if (lastView && lastView.kind === activeRead.kind && lastView.id === activeRead.id) {
+      lastView.ts = now;
+      saveLastView();
+    }
+  }
+
   function escapeHtml(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -403,6 +605,7 @@
     inner.innerHTML = answerBlocksHtml(q);
     inner.setAttribute('data-populated', '1');
     queueTypeset(inner);
+    retryResumeRestore();
   }
   function bindAnswerDetails(root) {
     root.querySelectorAll('details.answer[data-qid]').forEach(function (d) {
@@ -711,6 +914,7 @@
       '<option value="asc"' + (state.q.sort === 'asc' ? ' selected' : '') + '>由易到难</option>' +
       '<option value="desc"' + (state.q.sort === 'desc' ? ' selected' : '') + '>由难到易</option>';
     app.innerHTML = hero('高职高专 / 专升本 · 高等数学', '《高等数学》学生题库', DATA.questions.length + ' 道题，答案与详细解析点击展开；配套 ' + DATA.notes.length + ' 篇知识点讲解笔记。') +
+      continueCardHtml() +
       progressDashboardHtml() +
       '<section class="toolbar" aria-label="题目筛选">' +
         '<div class="toolbar-row">' +
@@ -924,6 +1128,7 @@
       '</div>';
     bindAnswerDetails(app);
     window.scrollTo(0, 0);
+    startReading('question', id);
   }
 
   // ---------- 知识点笔记页 ----------
@@ -1108,6 +1313,7 @@
         if (!bodyEl || !bodyEl.isConnected) return;
         bodyEl.innerHTML = n.body_html != null ? n.body_html : '<div class="empty-state"><strong>笔记正文加载失败，请刷新页面重试。</strong></div>';
         queueTypeset(bodyEl);
+        retryResumeRestore();
       });
     }
     var igSlot = document.getElementById('note-pilot-graph');
@@ -1154,6 +1360,7 @@
     }
     // 正文里的 #/ 内部链接由浏览器 hash 路由处理
     window.scrollTo(0, 0);
+    startReading('note', id);
   }
 
   function relatedPanel(n) {
@@ -1228,6 +1435,7 @@
         '</div><p class="related-label">点击题目可跳转到题目详情，查看答案、解析和做题思路。</p></section>' : '') +
       '</div>';
     window.scrollTo(0, 0);
+    startReading('rule', id);
   }
 
   // ---------- 知识图谱 ----------
@@ -2073,7 +2281,7 @@
     const payload = {
       app: 'gaoshu-student-bank',
       kind: 'full-backup',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       data: {
         notes: userNotes,
@@ -2081,7 +2289,9 @@
         favorites: favSet,
         wrongSet: wrongSet,
         examHistory: examHistory,
-        activeExam: (function () { try { return JSON.parse(localStorage.getItem(EXAM_ACTIVE_KEY) || 'null'); } catch (e) { return null; } })()
+        activeExam: (function () { try { return JSON.parse(localStorage.getItem(EXAM_ACTIVE_KEY) || 'null'); } catch (e) { return null; } })(),
+        lastView: lastView,
+        readPositions: readPositions
       }
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -2159,12 +2369,41 @@
           try { localStorage.setItem(EXAM_ACTIVE_KEY, JSON.stringify(data.activeExam)); } catch (e) {}
           parts.push('考试进度 1 条');
         }
+        if (data.lastView && typeof data.lastView === 'object') {
+          const lv = normalizeLastView(data.lastView);
+          if (lv && (!lastView || (Number(lv.ts) || 0) >= (Number(lastView.ts) || 0))) {
+            lastView = lv;
+            saveLastView();
+            parts.push('上次学习位置 1 条');
+          }
+        }
+        if (data.readPositions && typeof data.readPositions === 'object' && !Array.isArray(data.readPositions)) {
+          let mergedPositions = 0;
+          Object.keys(data.readPositions).forEach(function (key) {
+            const it = data.readPositions[key];
+            if (!readKeyValid(key) || !it || typeof it !== 'object') return;
+            const old = readPositions[key];
+            if (!old || (Number(it.ts) || 0) >= (Number(old.ts) || 0)) {
+              readPositions[key] = {
+                pct: normalizePct(it.pct),
+                y: Math.max(0, Number(it.y) || 0),
+                ts: Number(it.ts) || 0
+              };
+              mergedPositions += 1;
+            }
+          });
+          pruneReadPositions();
+          saveReadPositions();
+          parts.push('阅读位置 ' + mergedPositions + ' 条');
+        }
         loadUserNotes();
         loadProgress();
         loadFavSet();
         loadWrongSet();
         loadExamHistory();
         loadActiveExam();
+        loadLastView();
+        loadReadPositions();
         refreshNoteDrawer(true);
         alert('导入完成：' + (parts.length ? parts.join('，') : '没有可合并的数据'));
         render();
@@ -2184,6 +2423,7 @@
         '<h2>题库怎么用</h2>' +
         '<ul class="about-list">' +
           '<li>左侧“站内目录”可以像文件树一样展开各章节题目和知识点笔记，快速跳转；顶部“☰ 目录”可收起或展开，手机端会自动变成抽屉式目录。</li>' +
+          '<li>题库首页会显示“继续上次学习”卡片，记录上次打开的题目、知识点笔记或题型规律以及阅读进度；点击“继续学习 →”可回到原页面并定位到上次看到的位置，记录仅保存在当前浏览器，可随时“清除记录”。</li>' +
           '<li>题目目录为「章节 → 同类题型规律 → 题目」三级结构：每道题前显示状态标记（○ 未做 / ✓ 会了 / ◐ 不太熟 / ✗ 不会 / ! 待复习），题目旁显示难度圆点；目录顶部可按「全部 / 未做 / 待复习」筛选，点击题目直接进入详情页，详情页可通过“返回题库”继续浏览。</li>' +
           '<li>可按章节、题型、难度等级（Lv.1–10）筛选，并支持「由易到难 / 由难到易」排序；筛选条件会写入网址，刷新或分享链接可直接打开同样结果。</li>' +
           '<li>每道题都配有答案、详细解析和“做题思路”，点击题目下方的“查看答案与解析”即可展开，建议先自己动笔做完再看。</li>' +
@@ -2254,7 +2494,7 @@
         '</ul>' +
         '<h2>学习数据备份</h2>' +
         '<ul class="about-list">' +
-          '<li>错题集、考试记录、学习进度/掌握度、收藏、我的笔记都保存在当前浏览器本地，换设备或清理浏览器缓存前请先导出备份。</li>' +
+          '<li>错题集、考试记录、学习进度/掌握度、收藏、我的笔记、上次学习位置与阅读进度都保存在当前浏览器本地，换设备或清理浏览器缓存前请先导出备份。</li>' +
           '<li>“一键导出全部学习数据”会生成一个 JSON 文件；“导入恢复全部数据”会与当前数据合并，适用于换电脑/换浏览器恢复。</li>' +
         '</ul>' +
         '<div class="data-backup-actions">' +
@@ -2262,7 +2502,7 @@
           '<button type="button" class="btn" id="data-import-all-btn">导入恢复全部数据</button>' +
           '<input type="file" id="data-import-all" accept="application/json,.json" hidden>' +
         '</div>' +
-        '<p class="related-label">导出范围：我的笔记、做题进度与掌握度、收藏、错题集、模拟考试记录与考试进度。</p>' +
+        '<p class="related-label">导出范围：我的笔记、做题进度与掌握度、收藏、错题集、模拟考试记录与考试进度、上次学习位置与阅读进度。</p>' +
         '<h2>知识库规模</h2>' +
         '<div class="about-grid">' +
           '<div class="about-box"><h3>' + questions.length + ' 道题</h3><p>含选择题 ' + (qt['选择题'] || 0) + ' 道、计算题 ' + (qt['计算题'] || 0) + ' 道、证明题 ' + (qt['证明题'] || 0) + ' 道；覆盖 ' + DATA.stats.chapters.length + ' 个章节。</p></div>' +
@@ -3659,6 +3899,11 @@
   }
 
   function render() {
+    captureReadPosition();
+    stopResumeRestore();
+    clearTimeout(posReadyTimer);
+    activeRead = null;
+    posSaveReady = false;
     if (examTimerId) {
       clearInterval(examTimerId);
       examTimerId = null;
@@ -3758,14 +4003,27 @@
     }, true);
     window.addEventListener('resize', closeSideMasteryMenu);
     document.addEventListener('scroll', function () { closeSideMasteryMenu(); }, true);
+    window.addEventListener('scroll', debounce(captureReadPosition, 180), { passive: true });
+    window.addEventListener('beforeunload', captureReadPosition);
+    window.addEventListener('wheel', function () { if (resumeTarget) finishResumeRestore(); }, { passive: true });
+    window.addEventListener('touchmove', function () { if (resumeTarget) finishResumeRestore(); }, { passive: true });
     loadWrongSet();
     loadProgress();
     loadFavSet();
     loadExamHistory();
     loadActiveExam();
+    loadLastView();
+    loadReadPositions();
     initNotesDrawer();
     initKeyboardShortcuts();
     app.addEventListener('click', function (e) {
+      const resumeClear = e.target.closest('#resume-clear');
+      if (resumeClear) {
+        e.preventDefault();
+        clearLastView();
+        render();
+        return;
+      }
       const img = e.target.closest('img');
       if (img && img.closest('.detail-body, .note-summary, .exam-review-item')) {
         e.preventDefault();
