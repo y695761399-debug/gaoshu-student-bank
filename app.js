@@ -707,11 +707,11 @@
 
   function statPills() {
     return '<div class="hero-stats">' +
-      '<span class="stat-pill"><strong>' + questions.length + '</strong> 道题</span>' +
+      '<span class="stat-pill"><strong>' + bankTotalQuestions() + '</strong> 道题</span>' +
       '<span class="stat-pill"><strong>' + notes.length + '</strong> 篇知识点笔记</span>' +
       (rules.length ? '<span class="stat-pill"><strong>' + rules.length + '</strong> 条题型规律</span>' : '') +
       '<span class="stat-pill"><strong>' + DATA.stats.chapters.length + '</strong> 个章节</span>' +
-      '<span class="stat-pill"><strong>' + DATA.stats.types.length + '</strong> 种题型</span>' +
+      '<span class="stat-pill"><strong>' + bankTotalTypes() + '</strong> 种题型</span>' +
       '</div>';
   }
 
@@ -853,6 +853,7 @@
 
   function matchLevel(q, value) {
     if (!value) return true;
+    if (q && q.isUpload) return false;
     const lv = Math.max(1, Math.min(10, Number(q.difficulty_level) || 5));
     if (value === '1-3') return lv <= 3;
     if (value === '4-6') return lv >= 4 && lv <= 6;
@@ -891,7 +892,7 @@
         }).join('')
       : '<span class="weak-none">暂无错题记录，继续做题后会显示薄弱章节</span>';
     return '<section class="progress-dash" aria-label="学习进度">' +
-      '<div class="progress-head"><h2>学习进度</h2><span class="progress-total">题库共 ' + total + ' 题</span><a class="progress-more" href="#/wrong">查看错题集 →</a></div>' +
+      '<div class="progress-head"><h2>学习进度</h2><span class="progress-total">内置题库共 ' + total + ' 题' + (uploadItems.length ? ' · 另有我的上传 ' + uploadItems.length + ' 道' : '') + '</span><a class="progress-more" href="#/wrong">查看错题集 →</a></div>' +
       '<div class="progress-stats">' +
         '<div class="progress-stat mastered"><strong>' + mastered + '</strong><span>已掌握</span></div>' +
         '<div class="progress-stat fuzzy"><strong>' + fuzzy + '</strong><span>不太熟</span></div>' +
@@ -906,13 +907,22 @@
   function renderQuestionsView() {
     const chapters = DATA.stats.chapters;
     const types = DATA.stats.types;
-    const chapterOptions = '<option value="">全部章节（' + questions.length + '）</option>' +
+    const uploads = uploadsAsQuestions();
+    const uploadCount = uploads.length;
+    const totalQuestions = questions.length + uploadCount;
+    const uploadByChapter = {};
+    uploads.forEach(function (q) { uploadByChapter[q.chapter] = (uploadByChapter[q.chapter] || 0) + 1; });
+    const uncatUploads = uploadByChapter['未分类'] || 0;
+    const chapterOptions = '<option value="">全部章节（' + totalQuestions + '）</option>' +
       chapters.map(function (c) {
         return '<option value="' + escapeHtml(c.name) + '"' + (state.q.chapter === c.name ? ' selected' : '') + '>' +
-          escapeHtml(c.name) + '（' + c.count + '）</option>';
-      }).join('');
-    const tyChips = '<button type="button" class="chip" data-type="">全部题型<span class="count">' + questions.length + '</span></button>' +
-      types.map(function (t) {
+          escapeHtml(c.name) + '（' + (c.count + (uploadByChapter[c.name] || 0)) + '）</option>';
+      }).join('') +
+      (uncatUploads ? '<option value="未分类"' + (state.q.chapter === '未分类' ? ' selected' : '') + '>未分类（' + uncatUploads + '）</option>' : '');
+    const typeChips = types.slice();
+    if (uploadCount) typeChips.push({ name: '上传题', count: uploadCount });
+    const tyChips = '<button type="button" class="chip" data-type="">全部题型<span class="count">' + totalQuestions + '</span></button>' +
+      typeChips.map(function (t) {
         return '<button type="button" class="chip" data-type="' + escapeHtml(t.name) + '">' + escapeHtml(t.name) +
           '<span class="count">' + t.count + '</span></button>';
       }).join('');
@@ -926,12 +936,12 @@
     const sortOptions = '<option value=""' + (!state.q.sort ? ' selected' : '') + '>默认排序（教材顺序）</option>' +
       '<option value="asc"' + (state.q.sort === 'asc' ? ' selected' : '') + '>由易到难</option>' +
       '<option value="desc"' + (state.q.sort === 'desc' ? ' selected' : '') + '>由难到易</option>';
-    app.innerHTML = hero('高职高专 / 专升本 · 高等数学', '《高等数学》学生题库', DATA.questions.length + ' 道题，答案与详细解析点击展开；配套 ' + DATA.notes.length + ' 篇知识点讲解笔记。') +
+    app.innerHTML = hero('高职高专 / 专升本 · 高等数学', '《高等数学》学生题库', totalQuestions + ' 道题' + (uploadCount ? '（内置 ' + questions.length + ' 道 + 我的上传 ' + uploadCount + ' 道）' : '') + '，内置题答案与详细解析点击展开；配套 ' + DATA.notes.length + ' 篇知识点讲解笔记。') +
       continueCardHtml() +
       progressDashboardHtml() +
       '<section class="toolbar" aria-label="题目筛选">' +
         '<div class="toolbar-row">' +
-          '<div class="search-box"><input id="q-search" type="search" placeholder="搜索题目、答案、解析、知识点…" value="' + escapeHtml(state.q.search) + '" aria-label="搜索题目"></div>' +
+          '<div class="search-box"><input id="q-search" type="search" placeholder="搜索题目、答案、解析、知识点、我的上传题…" value="' + escapeHtml(state.q.search) + '" aria-label="搜索题目"></div>' +
           '<select id="q-chapter" aria-label="按章节筛选">' + chapterOptions + '</select>' +
           '<select id="q-level" aria-label="按难度等级筛选">' + levelOptions + '</select>' +
           '<select id="q-sort" aria-label="题目排序">' + sortOptions + '</select>' +
@@ -1025,23 +1035,31 @@
 
   function filteredQuestions() {
     const s = state.q.search.trim().toLowerCase();
-    const items = questions.filter(function (q) {
+    const bank = questions.concat(uploadsAsQuestions());
+    const items = bank.filter(function (q) {
       if (state.q.chapter && q.chapter !== state.q.chapter) return false;
       if (state.q.type && q.type !== state.q.type) return false;
       if (!matchLevel(q, state.q.level)) return false;
       if (!s) return true;
+      if (q.isUpload) {
+        const it = q.upload || {};
+        const hay = [q.title, q.chapter, q.type, (q.tags || []).join(' '), (q.kps || []).map(noteTitle).join(' '), stripTags(it.thought || ''), formatUploadTime(it.updatedAt)].join(' ').toLowerCase();
+        return hay.indexOf(s) !== -1;
+      }
       const kpNames = (q.kps || []).map(noteTitle).join(' ');
       const hay = [q.title, q.chapter, q.type, q.difficulty, String(q.difficulty_level || ''), String(q.score), (q.tags || []).join(' '), kpNames, stripTags(q.question_html), searchExtra('questions', q.id)].join(' ').toLowerCase();
       return hay.indexOf(s) !== -1;
     });
+    const baseItems = items.filter(function (q) { return !q.isUpload; });
+    const uploadItemsFiltered = items.filter(function (q) { return q.isUpload; });
     if (state.q.sort === 'asc' || state.q.sort === 'desc') {
       const sign = state.q.sort === 'asc' ? 1 : -1;
-      items.sort(function (a, b) {
+      baseItems.sort(function (a, b) {
         const d = ((Number(a.difficulty_level) || 5) - (Number(b.difficulty_level) || 5)) * sign;
         return d !== 0 ? d : (qIndex[a.id] - qIndex[b.id]);
       });
     }
-    return items;
+    return baseItems.concat(uploadItemsFiltered);
   }
 
   function updateQuestionList() {
@@ -1059,7 +1077,7 @@
     if (state.q.sort === 'asc') filters.push('排序：由易到难');
     if (state.q.sort === 'desc') filters.push('排序：由难到易');
     if (state.q.search.trim()) filters.push('关键词：「' + state.q.search.trim() + '」');
-    bar.innerHTML = '共 <strong>' + questions.length + '</strong> 道题，当前显示 <strong>' + shown.length + '</strong> / ' + items.length + ' 道' +
+    bar.innerHTML = '共 <strong>' + bankTotalQuestions() + '</strong> 道题' + (uploadItems.length ? '（内置 ' + questions.length + ' + 我的上传 ' + uploadItems.length + '）' : '') + '，当前显示 <strong>' + shown.length + '</strong> / ' + items.length + ' 道' +
       (filters.length ? ' · ' + escapeHtml(filters.join(' / ')) : '');
     if (!items.length) {
       list.innerHTML = '<div class="empty-state"><strong>没有找到匹配的题目</strong>试试换一个关键词，或点击「重置筛选」查看全部题目。</div>';
@@ -1068,7 +1086,9 @@
     const more = items.length > limit
       ? '<div class="more-wrap load-sentinel" id="q-sentinel"><span class="load-hint">继续向下滚动，自动加载更多…（剩余 ' + (items.length - limit) + ' 道）</span><button type="button" class="btn" id="q-load-more">加载更多</button></div>'
       : '<div class="list-end">已显示全部 ' + items.length + ' 道题</div>';
-    list.innerHTML = shown.map(function (q) { return questionCard(q); }).join('') + more;
+    list.innerHTML = shown.map(function (q) {
+      return q.isUpload ? uploadCardHtml(q.upload, { inBank: true }) : questionCard(q);
+    }).join('') + more;
     bindAnswerDetails(list);
     typesetMath(list, true);
     if (state.q.expanded) {
@@ -2082,33 +2102,45 @@
     } else if (route.name === 'note') {
       const n = noteById[route.id];
       if (n) activeBranch = 'part:' + (n.chapter || n.part || '');
+    } else if (route.name === 'upload') {
+      const it = uploadItems.find(function (x) { return x.id === route.id; });
+      if (it) activeBranch = 'ch:' + (it.chapter || '未分类');
     }
     if (activeBranch && sideState.lastActiveKey !== activeBranch) {
       sideState.expanded[activeBranch] = true;
       sideState.lastActiveKey = activeBranch;
     }
     const chapters = DATA.stats.chapters || [];
+    const uploadQs = uploadsAsQuestions();
+    const bankAll = questions.concat(uploadQs);
     const qFilter = sideState.qFilter || 'all';
     function matchSideFilter(q) {
       if (qFilter === 'all') return true;
+      if (q.isUpload) return false;
       const m = masteryOf(q.id);
       if (qFilter === 'review') return m === 'fuzzy' || m === 'unknown' || (typeof isWrong === 'function' && isWrong(q.id));
       if (qFilter === 'todo') return !m && !(typeof isWrong === 'function' && isWrong(q.id));
       return true;
     }
+    const chapterEntries = chapters.map(function (c, idx) {
+      return { name: c.name, label: sidebarChapterTitle(c.name, idx) };
+    });
+    if (uploadQs.some(function (q) { return q.chapter === '未分类'; })) {
+      chapterEntries.push({ name: '未分类', label: '未分类' });
+    }
     let qTree = '';
-    chapters.forEach(function (c, idx) {
-      const ch = c.name;
+    chapterEntries.forEach(function (entry) {
+      const ch = entry.name;
       const key = 'ch:' + ch;
       const open = !!sideState.expanded[key];
-      const allQs = questions.filter(function (q) { return q.chapter === ch; });
+      const allQs = bankAll.filter(function (q) { return q.chapter === ch; });
       const qs = allQs.filter(matchSideFilter);
       const chActive = route.name === 'questions' && state.q.chapter === ch;
-      const label = sidebarChapterTitle(ch, idx);
+      const label = entry.label;
       const groups = [];
       const gmap = {};
       qs.forEach(function (q) {
-        const rid = q.rule && ruleById[q.rule] ? q.rule : '_none';
+        const rid = q.isUpload ? '_none' : (q.rule && ruleById[q.rule] ? q.rule : '_none');
         if (!gmap[rid]) {
           gmap[rid] = { id: rid, title: rid === '_none' ? '其他题目' : (ruleById[rid].title || rid), qs: [] };
           groups.push(gmap[rid]);
@@ -2124,6 +2156,15 @@
           ? '<span class="tree-link tree-link-plain">' + headInner + '</span>'
           : '<a class="tree-link' + (ruleActive ? ' active' : '') + '" href="#/rule/' + encodeURIComponent(g.id) + '" title="' + escapeHtml(g.title) + '">' + headInner + '</a>';
         const items = g.qs.map(function (q) {
+          if (q.isUpload) {
+            const a = route.name === 'upload' && route.id === q.uploadId;
+            return '<div class="tree-row tree-qrow">' +
+              '<span class="q-status st-upload" title="我的上传题">上</span>' +
+              '<a class="tree-link tree-qlink' + (a ? ' active' : '') + '" href="#/upload/' + encodeURIComponent(q.uploadId) + '" title="' + escapeHtml(q.title) + ' · 我的上传题">' +
+                '<span class="tree-text">' + escapeHtml(q.title) + '</span>' +
+              '</a>' +
+            '</div>';
+          }
           const a = route.name === 'question' && route.id === q.id;
           const m = masteryOf(q.id);
           let stCls = 'st-new', stChar = '○', stText = '未做';
@@ -2188,8 +2229,8 @@
     box.innerHTML =
       '<div class="sidebar-head"><span class="sidebar-title">站内目录</span><button type="button" class="side-close" id="side-close" aria-label="关闭目录">×</button></div>' +
       '<div class="tree-group">' +
-        '<p class="tree-section-title">题库<span class="tree-section-count">' + questions.length + ' 题</span></p>' +
-        '<a class="tree-doc-link' + (qAllActive ? ' active' : '') + '" href="#/questions" data-side-all-questions="1"><span class="tree-dot"></span><span class="tree-text">题库总览</span><span class="tree-count">' + questions.length + '</span></a>' +
+        '<p class="tree-section-title">题库<span class="tree-section-count">' + bankTotalQuestions() + ' 题</span></p>' +
+        '<a class="tree-doc-link' + (qAllActive ? ' active' : '') + '" href="#/questions" data-side-all-questions="1"><span class="tree-dot"></span><span class="tree-text">题库总览</span><span class="tree-count">' + bankTotalQuestions() + '</span></a>' +
         '<div class="side-filter" role="group" aria-label="题目目录筛选">' +
           '<button type="button" class="side-filter-btn' + (qFilter === 'all' ? ' active' : '') + '" data-side-qfilter="all">全部</button>' +
           '<button type="button" class="side-filter-btn' + (qFilter === 'todo' ? ' active' : '') + '" data-side-qfilter="todo">未做</button>' +
@@ -2519,6 +2560,7 @@
           '<li>在左侧目录的“我的上传题”、顶部“错题集”页面里的“＋ 上传不会的题”按钮，或直接打开 <code>#/upload</code>，都可以进入上传页。</li>' +
           '<li>支持拍照或选择题目图片、答案 / 解析图片（每类最多 ' + UPLOAD_MAX_IMAGES + ' 张，浏览器自动压缩），填写自己的思路、选择章节和关联知识点、加标签后保存到“我的上传题”。</li>' +
           '<li>保存后打开详情页，会根据章节、关联知识点和标签，从现有 ' + questions.length + ' 道题中推荐相似题目、相关知识点笔记和同类题型规律，方便对照解法和思路。</li>' +
+          '<li>保存后的上传题会同步出现在“题库”列表、章节筛选、关键词搜索和左侧目录中，题型显示为“上传题”，未填写章节的归入“未分类”；但不计入内置题的掌握度统计，也不参与随机练习和模拟考试。</li>' +
           '<li>上传的图片和文字只保存在当前浏览器的 IndexedDB 中，不会上传到服务器，也不会自动同步到其他设备；可以在详情页编辑或删除，换设备前请用“一键导出全部学习数据”一并备份。</li>' +
         '</ul>' +
         '<h2>学习进度与收藏怎么用</h2>' +
@@ -3596,6 +3638,30 @@
     };
   }
   function sortUploadItems(a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); }
+  // 把本地上传题转换为“主题库”可用的伪题目对象，便于列表、筛选、搜索和目录统一展示
+  function uploadsAsQuestions() {
+    return uploadItems.map(function (it) {
+      return {
+        id: 'upload:' + it.id,
+        uploadId: it.id,
+        isUpload: true,
+        title: it.title || '未命名错题',
+        chapter: it.chapter || '未分类',
+        type: '上传题',
+        difficulty: '我的上传',
+        difficulty_level: 5,
+        score: 0,
+        tags: it.tags || [],
+        kps: (it.kpId && noteById[it.kpId]) ? [it.kpId] : [],
+        question_html: '',
+        answer_html: '',
+        rule: '',
+        upload: it
+      };
+    });
+  }
+  function bankTotalQuestions() { return questions.length + uploadItems.length; }
+  function bankTotalTypes() { return (DATA.stats.types || []).length + (uploadItems.length ? 1 : 0); }
   function uploadErrText(err) {
     const s = String((err && err.message) || err || '');
     if (/quota|quotaexceeded|disk|空间/i.test(s)) return '浏览器本地存储空间不足，请删除旧的上传题或减少图片后重试';
@@ -3883,7 +3949,8 @@
     if (isNaN(d.getTime())) return '';
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   }
-  function uploadCardHtml(it) {
+  function uploadCardHtml(it, opts) {
+    const inBank = !!(opts && opts.inBank);
     const imgs = [];
     (it.questionImages || []).forEach(function (im) { imgs.push({ im: im, label: '题目' }); });
     (it.answerImages || []).forEach(function (im) { imgs.push({ im: im, label: '答案' }); });
@@ -3894,7 +3961,7 @@
     const thought = String(it.thought || '').replace(/\s+/g, ' ').trim();
     return '<article class="upload-card">' +
       '<div class="upload-card-main">' +
-        '<div class="upload-card-meta"><span class="badge chapter">' + escapeHtml(it.chapter || '未分类') + '</span>' + (it.kpId ? '<span class="badge type">' + escapeHtml(noteTitle(it.kpId)) + '</span>' : '') + '<span class="upload-time">' + escapeHtml(formatUploadTime(it.updatedAt)) + '</span></div>' +
+        '<div class="upload-card-meta">' + (inBank ? '<span class="badge type upload-my-badge">我的上传</span>' : '') + '<span class="badge chapter">' + escapeHtml(it.chapter || '未分类') + '</span>' + (it.kpId ? '<span class="badge type">' + escapeHtml(noteTitle(it.kpId)) + '</span>' : '') + '<span class="upload-time">' + escapeHtml(formatUploadTime(it.updatedAt)) + '</span></div>' +
         '<h3 class="upload-card-title"><a href="#/upload/' + encodeURIComponent(it.id) + '">' + escapeHtml(it.title || '未命名错题') + '</a></h3>' +
         (thought ? '<p class="upload-card-thought">' + escapeHtml(thought.slice(0, 120)) + (thought.length > 120 ? '…' : '') + '</p>' : '<p class="upload-card-thought upload-thought-empty">还没有写思路</p>') +
         (tags ? '<div class="upload-card-tags">' + tags + '</div>' : '') +
@@ -4648,7 +4715,6 @@
     loadActiveExam();
     loadLastView();
     loadReadPositions();
-    ensureUploadsLoaded().then(function () { renderSidebar(parseRoute()); });
     initNotesDrawer();
     initKeyboardShortcuts();
     app.addEventListener('input', handleUploadInput);
@@ -4788,7 +4854,11 @@
     }
     updateNavToggle();
     window.addEventListener('hashchange', render);
-    render();
+    // 等本地上传题就绪后再首次渲染，保证“主题库”首屏就包含已上传的题目
+    ensureUploadsLoaded().then(function () {
+      renderSidebar(parseRoute());
+      render();
+    });
     // 首屏渲染完成后在空闲时预取答案与笔记正文，避免后续点击等待
     setTimeout(function () {
       ensureAnswersLoaded();

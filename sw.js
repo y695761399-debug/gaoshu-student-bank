@@ -1,4 +1,4 @@
-const SW_VERSION = '20261218-upload';
+const SW_VERSION = '20261218-bank-upload';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 

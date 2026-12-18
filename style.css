@@ -778,6 +778,13 @@ details.answer > summary:hover { background: rgba(30, 92, 88, 0.06); }
 .q-status.st-fuzzy { color: #b07a1e; }
 .q-status.st-unknown { color: #c53030; }
 .q-status.st-wrong { color: #c53030; }
+.q-status.st-upload { color: #6f7a83; background: rgba(111, 122, 131, 0.12); }
+.tree-row .q-status.st-upload {
+  flex: 0 0 1.05rem; width: 1.05rem; height: 1.05rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  margin: 0 0.3rem 0 0.45rem; border-radius: 4px;
+  font-size: 0.68rem; line-height: 1; font-weight: 700;
+}
 .tree-qlink .q-lv {
   flex: 0 0 auto;
   width: 0.5rem;
