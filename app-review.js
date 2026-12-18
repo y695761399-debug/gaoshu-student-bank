@@ -3,6 +3,7 @@
 
 // ---------- 学习闭环 / 今日复习 ----------
 let reviewListLimit = 8;
+let wrongViewMode = 'list';
 function reviewDueMeta(info) {
   if (info.mastery === 'unknown') return '不会 · 待巩固';
   if (info.mastery === 'fuzzy') return '不太熟 · 再巩固';
@@ -152,7 +153,8 @@ function renderWrongView() {
     '<div class="practice-entry">' +
       (all.length ? '<a class="btn primary" href="#/wrong/practice" id="start-wrong-practice">重新做一遍错题（' + all.length + ' 题）→</a>' : '') +
       '<a class="btn' + (all.length ? '' : ' primary') + '" href="#/uploads" id="upload-entry-wrong">＋ 上传不会的题</a>' +
-      '<span class="practice-entry-tip">' + (all.length ? '按错题集随机出题，答对后可选择移出错题集；不会的题也可以拍照上传到个人错题本' : '把不会的题拍照上传，写下自己的思路，保存到个人错题本') + '</span>' +
+      '<a class="btn" href="#/favs" id="fav-entry-wrong">★ 我的收藏</a>' +
+      '<span class="practice-entry-tip">' + (all.length ? '按错题集随机出题，答对后可选择移出错题集；收藏、上传题可一键进入对应列表' : '把不会的题拍照上传，写下自己的思路，保存到个人错题本') + '</span>' +
     '</div>' +
     '<section class="toolbar" aria-label="错题筛选">' +
       '<div class="toolbar-row">' +
@@ -161,6 +163,7 @@ function renderWrongView() {
         '<select id="wrong-type" aria-label="错题题型"><option value="">全部题型</option>' + types.map(function (t) { return '<option value="' + escapeHtml(t.name) + '"' + (wrongState.type === t.name ? ' selected' : '') + '>' + escapeHtml(t.name) + '（' + t.count + '）</option>'; }).join('') + '</select>' +
         '<select id="wrong-sort" aria-label="错题复习排序"><option value="weak"' + (wrongState.sort === 'weak' ? ' selected' : '') + '>薄弱优先（不会 → 不太熟）</option><option value="recent"' + (wrongState.sort === 'recent' ? ' selected' : '') + '>最近复习优先</option></select>' +
         '<button type="button" class="btn" id="wrong-reset">重置筛选</button>' +
+        '<button type="button" class="btn' + (wrongViewMode === 'kp' ? ' primary' : '') + '" id="wrong-view-toggle" aria-pressed="' + (wrongViewMode === 'kp' ? 'true' : 'false') + '">' + (wrongViewMode === 'kp' ? '按题目查看' : '按知识点查看') + '</button>' +
       '</div>' +
     '</section>' +
     '<p class="result-bar" id="wrong-result"></p>' +
@@ -178,7 +181,54 @@ function renderWrongView() {
   if (tySel) tySel.addEventListener('change', function () { wrongState.type = tySel.value || ''; updateWrongList(); });
   if (sortSel) sortSel.addEventListener('change', function () { wrongState.sort = sortSel.value || 'weak'; updateWrongList(); });
   if (reset) reset.addEventListener('click', function () { wrongState.search = ''; wrongState.chapter = ''; wrongState.type = ''; wrongState.sort = 'weak'; render(); });
+  const viewToggle = document.getElementById('wrong-view-toggle');
+  if (viewToggle) viewToggle.addEventListener('click', function () { wrongViewMode = wrongViewMode === 'kp' ? 'list' : 'kp'; render(); });
   updateWrongList();
+}
+
+function wrongKnowledgeGroups(items) {
+  const noteRank = {};
+  notes.forEach(function (n, i) { noteRank[n.id] = i; });
+  const map = {};
+  const groups = [];
+  items.forEach(function (q) {
+    let kps = (q.kps || []).filter(function (id) { return noteById[id]; });
+    if (!kps.length) kps = [''];
+    kps.forEach(function (kp) {
+      if (!map[kp]) { map[kp] = { id: kp, items: [] }; groups.push(map[kp]); }
+      map[kp].items.push(q);
+    });
+  });
+  groups.sort(function (a, b) {
+    if (!a.id) return 1;
+    if (!b.id) return -1;
+    const ar = noteRank[a.id] != null ? noteRank[a.id] : 9999;
+    const br = noteRank[b.id] != null ? noteRank[b.id] : 9999;
+    return ar - br;
+  });
+  return groups;
+}
+
+function wrongKnowledgeHtml(items) {
+  const groups = wrongKnowledgeGroups(items);
+  return '<div class="wrong-kp-list">' + groups.map(function (g) {
+    const head = g.id
+      ? '<a class="wrong-kp-title" href="#/note/' + encodeURIComponent(g.id) + '">' + escapeHtml(noteTitle(g.id)) + '</a>'
+      : '<strong class="wrong-kp-title">未关联知识点</strong>';
+    const rows = g.items.map(function (q) {
+      const st = progressStateOf(q.id);
+      const label = masteryLabel(q.id) || '未做';
+      return '<a class="wrong-kp-item" href="#/q/' + encodeURIComponent(q.id) + '">' +
+        '<span class="wrong-kp-item-title">' + escapeHtml(q.title || q.id) + '</span>' +
+        '<span class="progress-label ' + escapeHtml(st) + '">' + escapeHtml(label) + '</span>' +
+        '<span class="wrong-kp-item-meta">' + escapeHtml(q.chapter || '') + (q.type ? ' · ' + escapeHtml(q.type) : '') + '</span>' +
+      '</a>';
+    }).join('');
+    return '<section class="wrong-kp-group">' +
+      '<div class="wrong-kp-head">' + head + '<span class="wrong-kp-count">' + g.items.length + ' 道错题</span></div>' +
+      '<div class="wrong-kp-items">' + rows + '</div>' +
+    '</section>';
+  }).join('') + '</div>';
 }
 
 function updateWrongList() {
@@ -201,6 +251,16 @@ function updateWrongList() {
     const hay = [item.title, item.chapter, item.type, (item.tags || []).join(' '), stripTags(item.question_html), searchExtra('questions', item.id)].join(' ').toLowerCase();
     return hay.indexOf(q) >= 0;
   });
+  if (wrongViewMode === 'kp') {
+    const groupCount = wrongKnowledgeGroups(items).filter(function (g) { return g.id; }).length;
+    if (bar) bar.innerHTML = '共 <strong>' + all.length + '</strong> 道错题，当前显示 <strong>' + items.length + '</strong> 道 · 按 <strong>' + groupCount + '</strong> 个知识点查看';
+    if (!items.length) {
+      list.innerHTML = '<div class="empty-state"><strong>' + (all.length ? '没有匹配的错题' : '错题集还是空的') + '</strong>' + (all.length ? '换一个关键词或筛选条件试试。' : '做题、模拟考试时答错的题目会自动收集到这里。') + '</div>';
+      return;
+    }
+    list.innerHTML = wrongKnowledgeHtml(items);
+    return;
+  }
   if (bar) bar.innerHTML = '共 <strong>' + all.length + '</strong> 道错题，当前显示 <strong>' + items.length + '</strong> 道';
   if (!items.length) {
     list.innerHTML = '<div class="empty-state"><strong>' + (all.length ? '没有匹配的错题' : '错题集还是空的') + '</strong>' + (all.length ? '换一个关键词或筛选条件试试。' : '做题、模拟考试时答错的题目会自动收集到这里。') + '</div>';

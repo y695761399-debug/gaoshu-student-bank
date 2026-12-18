@@ -2222,3 +2222,69 @@ body.zoom-open { overflow: hidden; }
   .review-head-actions { width: 100%; }
   .review-upload-item { align-items: flex-start; }
 }
+
+
+/* 笔记底部相关题目：掌握状态 + 收藏入口 + 错题按知识点查看 */
+.note-related-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.5rem;
+  row-gap: 0.12rem;
+}
+.note-related-link-title { grid-column: 1; }
+.note-related-link-meta { grid-column: 1; }
+.note-related-status {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+.progress-label.new { color: var(--muted); }
+.today-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.today-favs { background: #eef2fa; border-color: #cfd9ec; }
+.today-favs strong { color: #3d5f8a; }
+
+.wrong-kp-list { display: grid; gap: 0.85rem; }
+.wrong-kp-group {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  overflow: hidden;
+}
+.wrong-kp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  background: var(--paper-2);
+  border-bottom: 1px solid var(--line);
+}
+.wrong-kp-title {
+  color: var(--accent);
+  font-family: var(--serif);
+  font-weight: 700;
+  text-decoration: none;
+}
+.wrong-kp-title:hover { text-decoration: underline; }
+.wrong-kp-count { color: var(--muted); font-size: 0.78rem; white-space: nowrap; }
+.wrong-kp-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem 0.6rem;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+  color: var(--ink);
+}
+.wrong-kp-item:last-child { border-bottom: 0; }
+.wrong-kp-item:hover { background: var(--paper-2); text-decoration: none; }
+.wrong-kp-item-title { font-size: 0.9rem; line-height: 1.5; }
+.wrong-kp-item .progress-label { align-self: center; white-space: nowrap; }
+.wrong-kp-item-meta { grid-column: 1 / -1; color: var(--muted); font-size: 0.75rem; }
+
+@media (max-width: 700px) {
+  .today-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wrong-kp-item { padding: 0.55rem 0.75rem; }
+}

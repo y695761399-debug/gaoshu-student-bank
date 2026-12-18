@@ -212,9 +212,10 @@ function todayCardHtml() {
     { key: 'unknown', label: '不会', hint: '先弄懂', count: unknown, href: '#/questions?m=unknown' },
     { key: 'fuzzy', label: '不太熟', hint: '再巩固', count: fuzzy, href: '#/questions?m=fuzzy' },
     { key: 'wrong', label: '错题集', hint: '错题重练', count: wrongSet.length, href: '#/wrong' },
-    { key: 'uploads', label: '我的上传', hint: '拍照错题', count: uploadItems.length, href: '#/uploads' }
+    { key: 'uploads', label: '我的上传', hint: '拍照错题', count: uploadItems.length, href: '#/uploads' },
+    { key: 'favs', label: '我的收藏', hint: '稍后再做', count: favSet.length, href: '#/favs' }
   ];
-  const hasAny = unknown + fuzzy + wrongSet.length + uploadItems.length > 0;
+  const hasAny = unknown + fuzzy + wrongSet.length + uploadItems.length + favSet.length > 0;
   const dueCount = dueReviewItems().length;
   return '<section class="today-card" aria-label="今日先看">' +
     '<div class="today-head">' +
@@ -694,7 +695,7 @@ function noteRelatedQuestions(n) {
     const q = qById[id];
     if (!q || seen[q.id]) return;
     seen[q.id] = true;
-    out.push({ href: '#/q/' + encodeURIComponent(q.id), title: q.title || q.id, meta: q.chapter || '', kind: '内置' });
+    out.push({ href: '#/q/' + encodeURIComponent(q.id), title: q.title || q.id, meta: q.chapter || '', kind: '内置', qid: q.id, isUpload: false });
   }
   (n.related_questions || []).forEach(addBuiltIn);
   questions.forEach(function (q) {
@@ -705,16 +706,23 @@ function noteRelatedQuestions(n) {
     const key = 'upload:' + it.id;
     if (seen[key]) return;
     seen[key] = true;
-    out.push({ href: '#/upload/' + encodeURIComponent(it.id), title: it.title || '未命名错题', meta: '我的上传', kind: '上传' });
+    out.push({ href: '#/upload/' + encodeURIComponent(it.id), title: it.title || '未命名错题', meta: '我的上传', kind: '上传', qid: '', isUpload: true });
   });
   return out;
+}
+function noteRelatedStatus(it) {
+  if (it.isUpload) return { state: 'review', label: '上传题 · 待复习' };
+  const label = masteryLabel(it.qid) || '未做';
+  return { state: progressStateOf(it.qid), label: label };
 }
 function noteRelatedEntryHtml(n) {
   const items = noteRelatedQuestions(n);
   const links = items.slice(0, 6).map(function (it) {
+    const st = noteRelatedStatus(it);
     return '<a class="note-related-link" href="' + escapeHtml(it.href) + '">' +
       '<span class="note-related-link-title">' + escapeHtml(it.title) + '</span>' +
       '<span class="note-related-link-meta">' + escapeHtml(it.meta || it.kind) + '</span>' +
+      '<span class="note-related-status progress-label ' + escapeHtml(st.state) + '">' + escapeHtml(st.label) + '</span>' +
     '</a>';
   }).join('');
   return '<section class="note-related-entry" aria-label="相关题目">' +
@@ -746,10 +754,10 @@ function renderNoteDetail(id) {
     '<h1 class="detail-title">' + escapeHtml(n.title) + '</h1>' +
     '<div class="detail-meta"><span class="badge chapter">' + escapeHtml(n.chapter || n.part || '其他') + '</span>' + (n.section ? '<span class="badge section">' + escapeHtml(n.section) + '</span>' : '') + '<span class="badge cat-' + catClass(n.category) + '">' + escapeHtml(n.category) + '</span>' + tags + '</div>' +
     (n.summary_html ? '<div class="detail-summary">' + n.summary_html + '</div>' : '') +
-    noteRelatedEntryHtml(n) +
     '<div id="note-pilot-graph" class="ig-slot"></div>' +
     '<div class="detail-body" id="note-detail-body">' + bodyHtml + '</div>' +
     relatedPanel(n) +
+    noteRelatedEntryHtml(n) +
     '</div>';
   if (n.body_html == null) {
     ensureNotesBodyLoaded().then(function () {

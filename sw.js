@@ -1,4 +1,4 @@
-const SW_VERSION = '20261219-modules';
+const SW_VERSION = '20261219-p0-integration';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 
