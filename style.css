@@ -1846,6 +1846,15 @@ body.zoom-open { overflow: hidden; }
 .upload-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .upload-form-status { font-size: 0.82rem; color: var(--muted); }
 .upload-form-status.bad, .upload-error { color: #a83e23; }
+.upload-require-hint {
+  padding: 0.55rem 0.75rem; border: 1px solid var(--line); border-left: 4px solid var(--accent);
+  border-radius: 8px; background: var(--paper-2); color: var(--ink-soft);
+  font-size: 0.82rem; line-height: 1.55;
+}
+.upload-require-hint[hidden] { display: none !important; }
+.upload-require-hint.bad { border-color: #e5b7aa; border-left-color: #a83e23; background: #fbebe6; color: #a83e23; }
+.upload-require-hint.ok { border-left-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.upload-form-actions .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .upload-error { background: #fbebe6; border: 1px solid #e5b7aa; border-radius: 10px; padding: 0.6rem 0.85rem; font-size: 0.86rem; }
 .upload-list { display: grid; gap: 0.85rem; }
 .upload-card {

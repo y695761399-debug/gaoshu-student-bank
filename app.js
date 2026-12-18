@@ -2558,7 +2558,7 @@
         '<h2>上传不会的题怎么用</h2>' +
         '<ul class="about-list">' +
           '<li>在左侧目录的“我的上传题”、顶部“错题集”页面里的“＋ 上传不会的题”按钮，或直接打开 <code>#/upload</code>，都可以进入上传页。</li>' +
-          '<li>支持拍照或选择题目图片、答案 / 解析图片（每类最多 ' + UPLOAD_MAX_IMAGES + ' 张，浏览器自动压缩），填写自己的思路、选择章节和关联知识点、加标签后保存到“我的上传题”。</li>' +
+          '<li>支持拍照或选择题目图片、答案 / 解析图片（每类最多 ' + UPLOAD_MAX_IMAGES + ' 张，浏览器自动压缩），填写标题或自己的思路（至少填一项；上传图片时必须填写标题或思路，否则不能保存），选择章节和关联知识点、加标签后保存到“我的上传题”。</li>' +
           '<li>填写标题、标签或思路时，会根据关键词和已有知识点自动匹配章节（优先采用关联知识点所在的章节）；也可以点“自动匹配章节”。手动选择章节后不会被自动覆盖；匹配不明显时保留“未分类”，可在“我的上传题”页对已有未分类题一键自动匹配。</li>' +
           '<li>保存后打开详情页，会根据章节、关联知识点和标签，从现有 ' + questions.length + ' 道题中推荐相似题目、相关知识点笔记和同类题型规律，方便对照解法和思路。</li>' +
           '<li>保存后的上传题会同步出现在“题库”列表、章节筛选、关键词搜索和左侧目录中，题型显示为“上传题”，未填写章节的归入“未分类”；但不计入内置题的掌握度统计，也不参与随机练习和模拟考试。</li>' +
@@ -3871,6 +3871,7 @@
       if (!failed) setUploadStatus(kind, '已添加 ' + take.length + ' 张（已压缩）');
       else setUploadStatus(kind, '已添加 ' + (take.length - failed) + ' 张，失败 ' + failed + ' 张' + (lastError ? '：' + lastError : ''));
       renderUploadImagePreviews();
+      updateUploadImageRequireHint();
     }
     function next() {
       if (draftRef !== uploadDraft) return;
@@ -3911,6 +3912,7 @@
     if (!list || idx < 0 || idx >= list.length) return;
     list.splice(idx, 1);
     renderUploadImagePreviews();
+    updateUploadImageRequireHint();
     setUploadStatus(kind, '已移除图片');
   }
   function uploadChapterOptionsHtml(selected) {
@@ -3948,6 +3950,31 @@
     el.textContent = text || '';
     el.className = 'upload-form-status' + (kind ? ' ' + kind : '');
   }
+  function uploadTitleText() {
+    const t = String((uploadDraft && uploadDraft.title) || '').trim();
+    return t === '未命名错题' ? '' : t;
+  }
+  function uploadDraftHasText() {
+    return !!(uploadTitleText() || String((uploadDraft && uploadDraft.thought) || '').trim());
+  }
+  function uploadDraftHasImages() {
+    return !!(uploadDraft && (((uploadDraft.questionImages || []).length) || ((uploadDraft.answerImages || []).length)));
+  }
+  function updateUploadImageRequireHint() {
+    if (!uploadFormActive) return;
+    const hasImages = uploadDraftHasImages();
+    const hasText = uploadDraftHasText();
+    const saveBtn = document.getElementById('up-save');
+    if (saveBtn) saveBtn.disabled = hasImages && !hasText;
+    const el = document.getElementById('up-image-require');
+    if (!el) return;
+    el.hidden = !hasImages;
+    if (!hasImages) return;
+    el.className = 'upload-require-hint ' + (hasText ? 'ok' : 'bad');
+    el.textContent = hasText
+      ? '已上传图片：已填写' + (uploadTitleText() ? '题目标题' : '我的思路') + '，保存时会用来自动匹配章节。'
+      : '已上传图片：请至少填写「题目标题」或「我的思路」，否则不能保存（图片本身不参与文字匹配）。';
+  }
   function uploadNotFoundHtml(msg) {
     return '<div class="empty-state"><strong>' + escapeHtml(msg) + '</strong><p>回到“我的上传题”查看其他记录。</p><a class="btn primary" href="#/uploads">返回我的上传题</a></div>';
   }
@@ -3957,7 +3984,7 @@
       '<section class="detail upload-form-page">' +
         '<a class="back-link" href="' + (editing ? '#/upload/' + encodeURIComponent(uploadEditingId) : '#/uploads') + '">← 返回</a>' +
         '<form id="upload-form" class="upload-form" autocomplete="off">' +
-          '<label class="upload-field"><span>题目标题 <em>（可选，不填会自动命名）</em></span><input id="up-title" type="text" maxlength="100" placeholder="例如：用等价无穷小求极限" value="' + escapeHtml(uploadDraft.title) + '"></label>' +
+          '<label class="upload-field"><span>题目标题 <em>（标题和思路至少填一项）</em></span><input id="up-title" type="text" maxlength="100" placeholder="例如：用等价无穷小求极限" value="' + escapeHtml(uploadDraft.title) + '"></label>' +
           '<div class="upload-form-row">' +
             '<div class="upload-field upload-chapter-field"><span>所属章节</span><div class="upload-chapter-row"><select id="up-chapter">' + uploadChapterOptionsHtml(uploadDraft.chapter) + '</select><button type="button" class="btn" id="up-auto-chapter">自动匹配章节</button></div><div class="upload-match-hint" id="up-match-hint" aria-live="polite"></div></div>' +
             '<label class="upload-field"><span>关联知识点</span><select id="up-kp">' + uploadKpOptionsHtml(uploadDraft.chapter, uploadDraft.kpId) + '</select></label>' +
@@ -3967,7 +3994,8 @@
             uploadImagePickerHtml('question', '题目图片', uploadDraft.questionImages) +
             uploadImagePickerHtml('answer', '答案 / 解析图片', uploadDraft.answerImages) +
           '</div>' +
-          '<label class="upload-field"><span>我的思路 <em>（自己怎么想的、卡在哪、老师讲的方法等）</em></span><textarea id="up-thought" rows="7" maxlength="20000" placeholder="先写自己的解题思路，再上传答案图片或补充文字…">' + escapeHtml(uploadDraft.thought) + '</textarea></label>' +
+          '<div class="upload-require-hint" id="up-image-require" hidden aria-live="polite"></div>' +
+          '<label class="upload-field"><span>我的思路 <em>（标题和思路至少填一项；上传图片时用标题/思路自动匹配章节）</em></span><textarea id="up-thought" rows="7" maxlength="20000" placeholder="先写自己的解题思路，再上传答案图片或补充文字…">' + escapeHtml(uploadDraft.thought) + '</textarea></label>' +
           '<div class="upload-form-actions">' +
             '<button type="button" class="btn primary" id="up-save">保存到我的上传题</button>' +
             '<a class="btn" href="' + (editing ? '#/upload/' + encodeURIComponent(uploadEditingId) : '#/uploads') + '">取消</a>' +
@@ -3993,7 +4021,7 @@
     }
     uploadEditingId = item ? item.id : '';
     uploadDraft = item ? {
-      title: item.title || '', chapter: item.chapter || '', kpId: item.kpId || '',
+      title: item.title === '未命名错题' ? '' : (item.title || ''), chapter: item.chapter || '', kpId: item.kpId || '',
       tagsText: (item.tags || []).join('，'), thought: item.thought || '',
       questionImages: (item.questionImages || []).slice(0, UPLOAD_MAX_IMAGES),
       answerImages: (item.answerImages || []).slice(0, UPLOAD_MAX_IMAGES)
@@ -4001,6 +4029,7 @@
     uploadChapterTouched = !!(item && item.chapter);
     renderUploadFormBody(!!item);
     updateUploadAutoHint();
+    updateUploadImageRequireHint();
   }
   function uploadMatchForDraft(overrideKp) {
     return autoMatchUploadChapter({
@@ -4054,8 +4083,10 @@
   function saveUploadForm() {
     if (!uploadFormActive) return;
     const draft = uploadDraft;
-    if (!draft.title.trim() && !draft.thought.trim() && !draft.questionImages.length && !draft.answerImages.length) {
-      setUploadFormStatus('请至少填写标题、思路或上传一张图片', 'bad');
+    if (!uploadDraftHasText()) {
+      setUploadFormStatus(uploadDraftHasImages() ? '已上传图片：请至少填写题目标题或我的思路，用于自动匹配章节' : '请至少填写题目标题或我的思路', 'bad');
+      const focusEl = document.getElementById('up-title');
+      if (focusEl) focusEl.focus();
       return;
     }
     if (!uploadAllowedChapter(draft.chapter) && !uploadChapterTouched) {
@@ -4070,7 +4101,7 @@
       questionImages: draft.questionImages, answerImages: draft.answerImages,
       createdAt: existing ? existing.createdAt : Date.now(), updatedAt: Date.now()
     });
-    if (!item) { setUploadFormStatus('请至少填写标题、思路或上传一张图片', 'bad'); return; }
+    if (!item) { setUploadFormStatus('请至少填写题目标题或我的思路', 'bad'); return; }
     setUploadFormStatus('正在保存到本机…');
     idbPutUploads([item]).then(function () {
       if (uploadsError) uploadsError = '';
@@ -4277,9 +4308,9 @@
     if (!uploadFormActive) return;
     const t = e.target;
     if (!t || !t.id) return;
-    if (t.id === 'up-title') { uploadDraft.title = t.value; scheduleUploadAutoHint(); }
+    if (t.id === 'up-title') { uploadDraft.title = t.value; scheduleUploadAutoHint(); updateUploadImageRequireHint(); }
     else if (t.id === 'up-tags') { uploadDraft.tagsText = t.value; scheduleUploadAutoHint(); }
-    else if (t.id === 'up-thought') { uploadDraft.thought = t.value; scheduleUploadAutoHint(); }
+    else if (t.id === 'up-thought') { uploadDraft.thought = t.value; scheduleUploadAutoHint(); updateUploadImageRequireHint(); }
   }
   function handleUploadChange(e) {
     if (!uploadFormActive) return;
