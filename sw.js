@@ -1,4 +1,4 @@
-const SW_VERSION = '20261219-tixia';
+const SW_VERSION = '20261219-tixia-public';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 

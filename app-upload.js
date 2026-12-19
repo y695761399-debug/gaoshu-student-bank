@@ -599,16 +599,9 @@ function autoClassifyUnclassifiedUploads() {
     render();
   });
 }
-function uploadHubTabsHtml(active) {
-  const mine = active === 'mine';
-  return '<nav class="upload-hub-tabs" aria-label="错题上传与投稿">' +
-    '<a class="upload-hub-tab' + (mine ? ' active' : '') + '" href="#/uploads" data-hub-tab="mine">我的错题</a>' +
-    '<a class="upload-hub-tab' + (!mine ? ' active' : '') + '" href="#/submit" data-hub-tab="public">公共投稿</a>' +
-  '</nav>';
-}
 function renderUploadsView() {
   if (!uploadsLoaded) {
-    app.innerHTML = hero('题匣 · 仅保存在当前浏览器', '我的错题', '正在读取我的错题…') + uploadHubTabsHtml('mine') +
+    app.innerHTML = hero('上传错题 · 仅保存在当前浏览器', '我的错题', '正在读取我的错题…') +
       '<div class="empty-state"><strong>正在读取我的错题…</strong></div>';
     ensureUploadsLoaded().then(function () {
       if (parseRoute().name === 'uploads') render();
@@ -616,8 +609,7 @@ function renderUploadsView() {
     return;
   }
   const unclassified = uploadItems.filter(function (it) { return !uploadAllowedChapter(it.chapter); }).length;
-  app.innerHTML = hero('题匣 · 仅保存在当前浏览器', '我的错题', '把不会的题拍照上传、写下自己的思路，保存后会帮你匹配现有题库里的相似题、相关知识点和同类题型规律。共 ' + uploadItems.length + ' 道上传题；也可以切到“公共投稿”，把好题分享给同学。') +
-    uploadHubTabsHtml('mine') +
+  app.innerHTML = hero('上传错题 · 仅保存在当前浏览器', '我的错题', '把不会的题拍照上传、写下自己的思路，保存后会帮你匹配现有题库里的相似题、相关知识点和同类题型规律。共 ' + uploadItems.length + ' 道上传题；有满意的题可以在顶部“题匣”里投稿分享给同学。') +
     '<div class="practice-entry"><a class="btn primary" href="#/upload" id="upload-new">＋ 上传不会的题</a><span class="practice-entry-tip">支持题目图片与答案图片，前端自动压缩；数据只保存在本机浏览器，不会上传到服务器</span></div>' +
     (typeof collectReminderHtml === 'function' ? collectReminderHtml() : '') +
     (typeof collectQuickLinkHtml === 'function' ? collectQuickLinkHtml() : '') +
