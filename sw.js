@@ -1,4 +1,4 @@
-const SW_VERSION = '20261219-perf2';
+const SW_VERSION = '20261219-perf3';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 
@@ -33,15 +33,16 @@ self.addEventListener('fetch', function (event) {
   if (req.mode === 'navigate') {
     event.respondWith((async function () {
       const cache = await caches.open(CACHE);
-      try {
-        const res = await fetch(req, { cache: 'no-store' });
+      // 先给已缓存的页面，再后台拉取最新版本；首屏不用再等 GitHub Pages 的往返
+      const hit = (await cache.match(req)) || (await cache.match('./index.html')) || (await cache.match('./'));
+      const net = fetch(req, { cache: 'no-store' }).then(function (res) {
         if (res && res.ok) cache.put(req, res.clone()).catch(function () {});
         return res;
-      } catch (e) {
-        const hit = (await cache.match(req)) || (await cache.match('./index.html')) || (await cache.match('./'));
-        if (hit) return hit;
-        return Response.error();
-      }
+      }).catch(function () { return null; });
+      event.waitUntil(net);
+      if (hit) return hit;
+      const res = await net;
+      return res || Response.error();
     })());
     return;
   }
