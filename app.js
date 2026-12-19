@@ -930,6 +930,77 @@ function setActiveNav(name) {
     if (a.getAttribute('data-nav') === active) a.classList.add('active');
     else a.classList.remove('active');
   });
+  document.querySelectorAll('#main-nav .nav-group').forEach(function (group) {
+    const toggle = group.querySelector('[data-nav-toggle]');
+    const hasActive = !!group.querySelector('a.active');
+    if (toggle) toggle.classList.toggle('active', hasActive);
+    group.classList.toggle('has-active', hasActive);
+  });
+  closeNavGroups();
+}
+
+function positionNavMenu(group) {
+  const menu = group.querySelector('.nav-group-menu');
+  const toggle = group.querySelector('[data-nav-toggle]');
+  if (!menu || !toggle) return;
+  menu.style.position = '';
+  menu.style.top = '';
+  menu.style.left = '';
+  menu.style.right = '';
+  menu.style.minWidth = '';
+  if (window.innerWidth <= 700) {
+    const r = toggle.getBoundingClientRect();
+    menu.style.position = 'fixed';
+    menu.style.top = Math.round(r.bottom + 8) + 'px';
+    menu.style.left = '12px';
+    menu.style.right = '12px';
+    menu.style.minWidth = '0';
+  }
+}
+
+function closeNavGroups() {
+  document.querySelectorAll('#main-nav .nav-group.open').forEach(function (group) {
+    group.classList.remove('open');
+    const toggle = group.querySelector('[data-nav-toggle]');
+    if (toggle) toggle.setAttribute('aria-expanded', 'false');
+    const menu = group.querySelector('.nav-group-menu');
+    if (menu) {
+      menu.style.position = '';
+      menu.style.top = '';
+      menu.style.left = '';
+      menu.style.right = '';
+      menu.style.minWidth = '';
+    }
+  });
+}
+
+function initNavGroups() {
+  const nav = document.getElementById('main-nav');
+  if (!nav) return;
+  nav.addEventListener('click', function (e) {
+    const toggle = e.target.closest('[data-nav-toggle]');
+    if (toggle) {
+      e.preventDefault();
+      const group = toggle.closest('.nav-group');
+      const open = !group.classList.contains('open');
+      closeNavGroups();
+      if (open) {
+        group.classList.add('open');
+        toggle.setAttribute('aria-expanded', 'true');
+        positionNavMenu(group);
+      }
+      return;
+    }
+    if (e.target.closest('.nav-group-menu a')) closeNavGroups();
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#main-nav .nav-group')) closeNavGroups();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeNavGroups();
+  });
+  window.addEventListener('resize', closeNavGroups);
+  window.addEventListener('scroll', closeNavGroups, { passive: true });
 }
 
 

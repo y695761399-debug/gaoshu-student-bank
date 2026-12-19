@@ -173,6 +173,7 @@ function init() {
   loadLastView();
   loadReadPositions();
   initNotesDrawer();
+  initNavGroups();
   initKeyboardShortcuts();
   app.addEventListener('input', handleUploadInput);
   app.addEventListener('change', handleUploadChange);
