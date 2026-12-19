@@ -1,4 +1,4 @@
-const SW_VERSION = '20261219-nav-groups';
+const SW_VERSION = '20261219-nav-groups2';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 
