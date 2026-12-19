@@ -3161,3 +3161,80 @@ body.collect-drawer-open { overflow: hidden; }
   .nav-group-toggle { flex: 0 0 auto; white-space: nowrap; padding: 0.34rem 0.55rem; font-size: 0.82rem; }
   .nav-group-menu { max-height: 60vh; overflow-y: auto; }
 }
+
+/* ---------- D 方案：左侧目录置顶手册入口 + 大字读本式使用说明 ---------- */
+.side-guide-card {
+  display: flex; align-items: center; gap: 0.55rem; margin: 0.1rem 0.2rem 0.65rem;
+  padding: 0.68rem 0.62rem; border-radius: 12px; color: #fff; text-decoration: none;
+  background: linear-gradient(135deg, #1e5c58, #2f776e);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 16px rgba(30, 92, 88, 0.2);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.side-guide-card:hover { color: #fff; text-decoration: none; transform: translateY(-1px); box-shadow: 0 8px 20px rgba(30, 92, 88, 0.26); }
+.side-guide-card.active { outline: 2px solid rgba(30, 92, 88, 0.35); outline-offset: 2px; }
+.side-guide-mark {
+  flex: 0 0 auto; width: 36px; height: 36px; border-radius: 9px; background: rgba(255, 255, 255, 0.16);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--serif); font-size: 0.76rem; font-weight: 700; letter-spacing: 0.04em;
+}
+.side-guide-text { display: flex; flex-direction: column; gap: 0.05rem; min-width: 0; flex: 1; }
+.side-guide-text strong { font-size: 1.12rem; line-height: 1.25; font-weight: 700; letter-spacing: 0.01em; }
+.side-guide-text small { font-size: 0.7rem; line-height: 1.35; opacity: 0.82; }
+.side-guide-arrow { flex: 0 0 auto; font-size: 0.95rem; opacity: 0.85; }
+
+.guide-page { max-width: 980px; margin: 0 auto 2.5rem; }
+.guide-cover {
+  position: relative; overflow: hidden; padding: 2.2rem 2.4rem 1.9rem;
+  background: linear-gradient(135deg, rgba(255, 253, 248, 0.98), rgba(236, 245, 241, 0.95));
+  border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow);
+}
+.guide-cover::after {
+  content: '手册'; position: absolute; right: -0.4rem; bottom: -1.2rem;
+  font-family: var(--serif); font-size: 8rem; font-weight: 700; letter-spacing: 0.1em;
+  color: rgba(30, 92, 88, 0.06); pointer-events: none;
+}
+.guide-kicker { margin: 0 0 0.4rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.16em; color: var(--accent); }
+.guide-title { margin: 0 0 0.7rem; font-family: var(--serif); font-size: 2.4rem; line-height: 1.18; font-weight: 700; color: var(--ink); letter-spacing: 0.02em; }
+.guide-lead { margin: 0; max-width: 760px; font-size: 1.2rem; line-height: 1.9; font-weight: 600; color: var(--ink); }
+.guide-stats { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-top: 1.15rem; position: relative; z-index: 1; }
+.guide-stats span { display: inline-flex; align-items: baseline; gap: 0.28rem; padding: 0.35rem 0.7rem; border-radius: 999px; background: rgba(255, 255, 255, 0.76); border: 1px solid var(--line); font-size: 0.84rem; color: var(--ink-soft); }
+.guide-stats b { font-family: var(--serif); font-size: 1rem; color: var(--accent); }
+.guide-page strong { font-weight: 700; color: var(--accent); background: linear-gradient(transparent 63%, rgba(243, 217, 155, 0.5) 63%); padding: 0 0.06em; }
+.guide-toc { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 1.4rem; padding: 0.65rem; background: rgba(255, 253, 248, 0.7); border: 1px solid var(--line); border-radius: 14px; }
+.guide-toc-link { appearance: none; border: 1px solid transparent; background: transparent; color: var(--ink-soft); font-family: inherit; font-size: 0.9rem; font-weight: 600; padding: 0.4rem 0.65rem; border-radius: 9px; cursor: pointer; transition: 0.15s ease; }
+.guide-toc-link:hover { background: var(--accent-soft); color: var(--accent); }
+.guide-toc-link span { font-family: var(--serif); font-size: 0.78rem; color: var(--accent); margin-right: 0.3rem; }
+.guide-section {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 1.15rem;
+  padding: 1.5rem 1.6rem; margin: 0 0 1rem; scroll-margin-top: 96px;
+  background: rgba(255, 253, 248, 0.72); border: 1px solid var(--line);
+  border-left: 4px solid var(--accent); border-radius: 4px 14px 14px 4px;
+  box-shadow: 0 3px 14px rgba(45, 35, 20, 0.03);
+}
+.guide-section-num { font-family: var(--serif); font-size: 2.5rem; line-height: 1; font-weight: 700; color: var(--accent); opacity: 0.86; padding-top: 0.18rem; }
+.guide-section-body { min-width: 0; }
+.guide-section h2 { margin: 0 0 0.55rem; font-family: var(--serif); font-size: 1.55rem; line-height: 1.38; color: var(--ink); }
+.guide-intro { margin: 0 0 0.7rem; font-size: 1.2rem; line-height: 1.85; font-weight: 600; color: var(--ink); }
+.guide-points { margin: 0; padding-left: 1.25rem; }
+.guide-points li { margin: 0.52rem 0; font-size: 1.12rem; line-height: 1.9; color: var(--ink-soft); }
+.guide-points li::marker { color: var(--accent); }
+.guide-tip { margin: 1rem 0 0; padding: 0.7rem 0.9rem; border-radius: 10px; background: rgba(243, 233, 212, 0.6); border: 1px solid rgba(199, 187, 170, 0.55); font-size: 0.98rem; line-height: 1.8; color: var(--ink-soft); }
+.guide-tip strong { background: none; color: var(--accent-2); }
+.guide-page kbd { font-size: 0.8rem; }
+.guide-subhead { margin: 1.35rem 0 0.6rem; font-family: var(--serif); font-size: 1.12rem; color: var(--ink); }
+.guide-footnote { margin-top: 1rem; font-size: 0.82rem; color: var(--muted); }
+@media (max-width: 760px) {
+  .guide-cover { padding: 1.35rem 1.05rem 1.2rem; border-radius: 14px; }
+  .guide-title { font-size: 1.85rem; }
+  .guide-lead { font-size: 1rem; }
+  .guide-toc { gap: 0.35rem; padding: 0.5rem; }
+  .guide-toc-link { font-size: 0.82rem; padding: 0.35rem 0.55rem; }
+  .guide-section { grid-template-columns: 1fr; gap: 0.25rem; padding: 1.05rem 0.95rem 1.1rem 1.05rem; }
+  .guide-section-num { font-size: 1.9rem; }
+  .guide-section h2 { font-size: 1.32rem; }
+  .guide-intro { font-size: 1rem; }
+  .guide-points { padding-left: 1.05rem; }
+  .guide-points li { font-size: 0.98rem; line-height: 1.85; }
+  .guide-tip { font-size: 0.93rem; }
+}

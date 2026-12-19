@@ -612,7 +612,7 @@ function renderUploadsView() {
     return;
   }
   const unclassified = uploadItems.filter(function (it) { return !uploadAllowedChapter(it.chapter); }).length;
-  app.innerHTML = hero('上传错题 · 仅保存在当前浏览器', '我的错题', '把不会的题拍照上传、写下自己的思路，保存后会帮你匹配现有题库里的相似题、相关知识点和同类题型规律。共 ' + uploadItems.length + ' 道上传题；有满意的题可以在顶部“题匣”里投稿分享给同学。') +
+  app.innerHTML = hero('上传错题 · 仅保存在当前浏览器', '我的错题', '把不会的题拍照上传、写下自己的思路，保存后会帮你匹配现有题库里的相似题、相关知识点和同类题型规律。共 ' + uploadItems.length + ' 道上传题；有满意的题可以在顶部“我的题匣 → 新题投喂”里投稿分享给同学。') +
     '<div class="practice-entry"><a class="btn primary" href="#/upload" id="upload-new">＋ 上传不会的题</a><span class="practice-entry-tip">支持题目图片与答案图片，前端自动压缩；数据只保存在本机浏览器，不会上传到服务器</span></div>' +
     (typeof collectReminderHtml === 'function' ? collectReminderHtml() : '') +
     (typeof collectQuickLinkHtml === 'function' ? collectQuickLinkHtml() : '') +

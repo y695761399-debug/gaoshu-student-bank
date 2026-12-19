@@ -86,7 +86,7 @@ function render() {
     document.title = '收题箱 · 《高等数学》学生题库';
     renderCollectView();
   } else if (r.name === 'submit') {
-    document.title = '题匣 · 《高等数学》学生题库';
+    document.title = '新题投喂 · 《高等数学》学生题库';
     if (typeof renderSubmitView === 'function') renderSubmitView();
     else app.innerHTML = '<div class="empty-state"><strong>投稿模块尚未加载</strong></div>';
   } else if (r.name === 'uploads') {
@@ -109,7 +109,7 @@ function render() {
     document.title = '随机练习 · 《高等数学》学生题库';
     renderQuizView();
   } else if (r.name === 'about') {
-    document.title = '学习说明 · 《高等数学》学生题库';
+    document.title = '题库使用说明 · 《高等数学》学生题库';
     renderAbout();
   } else if (r.name === 'data') {
     document.title = '数据管理 · 《高等数学》学生题库';
