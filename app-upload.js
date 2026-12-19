@@ -608,6 +608,7 @@ function renderUploadsView() {
   const unclassified = uploadItems.filter(function (it) { return !uploadAllowedChapter(it.chapter); }).length;
   app.innerHTML = hero('个人错题本 · 仅保存在当前浏览器', '我的上传题', '把不会的题拍照上传、写下自己的思路，保存后会帮你匹配现有题库里的相似题、相关知识点和同类题型规律。共 ' + uploadItems.length + ' 道上传题。') +
     '<div class="practice-entry"><a class="btn primary" href="#/upload" id="upload-new">＋ 上传不会的题</a><span class="practice-entry-tip">支持题目图片与答案图片，前端自动压缩；数据只保存在本机浏览器，不会上传到服务器</span></div>' +
+    (typeof submitEntryBannerHtml === 'function' ? submitEntryBannerHtml() : '') +
     (typeof collectReminderHtml === 'function' ? collectReminderHtml() : '') +
     (typeof collectQuickLinkHtml === 'function' ? collectQuickLinkHtml() : '') +
     (unclassified ? '<div class="upload-match-banner"><span>有 <strong>' + unclassified + '</strong> 道未分类的上传题，可按标题、思路、标签和已有知识点自动匹配章节。</span><button type="button" class="btn" id="up-auto-all">自动匹配未分类题</button></div>' : '') +

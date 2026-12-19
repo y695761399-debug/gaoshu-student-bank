@@ -220,6 +220,7 @@ function renderCollectView() {
   }).join('');
   app.innerHTML = hero('收题箱 · 只收题模式', '收题箱', '先把不会的题拍照收进来，不急着处理；攒够一批再统一整理。确认入库后才会进入题库、相关题和今日复习。') +
     '<section class="collect-page" aria-label="收题箱">' +
+      (typeof submitEntryBannerHtml === 'function' ? submitEntryBannerHtml() : '') +
       '<div class="collect-tabs" role="tablist" aria-label="收题箱分类">' + tabs + '</div>' +
       '<p class="result-bar">当前分类共 <strong>' + items.length + '</strong> 道 · 待整理 ' + counts.pending + ' · 待审核 ' + counts.review + ' · 已入库 ' + counts.approved + '</p>' +
       (items.length ? '<div class="collect-list">' + items.map(collectCardHtml).join('') + '</div>' : collectEmptyHtml(tab)) +

@@ -315,6 +315,14 @@ function renderAbout() {
         '<li>左侧目录的“收题箱”会显示待整理数量；首页和“我的上传题”页会提示待整理/待审核情况；待整理达到 10 道或最早一道满 7 天时提醒一次，点“知道了”后同一批不再反复提醒。</li>' +
         '<li>照片收题仍需填写标题或思路至少一项，否则不能保存；所有数据只保存在当前浏览器，阶段 B 的 AI 识题/生成解析接口已预留但当前版本不会联网调用。</li>' +
       '</ul>' +
+      '<h2>收集口（向公共题库投稿）怎么用</h2>' +
+      '<ul class="about-list">' +
+        '<li>点击顶部“收集口”，或从“上传错题 / 收题箱”页的入口横幅进入；也可以直接打开 <code>#/submit</code>。收集口本身不自动上传、不调用 AI。</li>' +
+        '<li>在收集口勾选想分享的上传题（默认全选），可以复制收集口链接发给同学、导出 <code>.zip</code> 提交包（题目信息 + 图片 + 说明）、复制 Markdown 题目信息，或打开已预填的 GitHub 题目提交 Issue。</li>' +
+        '<li>选择“打开 GitHub 提交页”后，请在 Issue 里把 .zip 提交包或题目图片拖入正文/评论作为附件；提交后由维护者审核。</li>' +
+        '<li>维护者在“数据管理 → 公共投稿审核”中导入提交包（.zip / .json），核对图片和思路后点“通过”，再点“导出已通过”得到 JSON，并运行维护工具发布。只有发布并部署后的投稿题才会以“投稿题”题型进入公共题库；审核中的内容不会影响主题库。</li>' +
+        '<li>收集口的本地审核记录保存在当前浏览器，不自动上传；需要把导出的“已通过”JSON 交给维护者。</li>' +
+      '</ul>' +
       '<h2>上传不会的题怎么用</h2>' +
       '<ul class="about-list">' +
         '<li>在左侧目录的“我的上传题”、顶部“错题集”页面里的“＋ 上传不会的题”按钮，或直接打开 <code>#/uploads</code>，都可以进入上传页。</li>' +
@@ -380,7 +388,7 @@ function renderAbout() {
         '<div class="about-box"><h3>' + questions.length + ' 道题</h3><p>含选择题 ' + (qt['选择题'] || 0) + ' 道、计算题 ' + (qt['计算题'] || 0) + ' 道、证明题 ' + (qt['证明题'] || 0) + ' 道；覆盖 ' + DATA.stats.chapters.length + ' 个章节。</p></div>' +
         '<div class="about-box"><h3>' + notes.length + ' 篇知识点笔记</h3><p>概念 ' + (nc['概念'] || 0) + ' 篇、方法 ' + (nc['方法'] || 0) + ' 篇、案例 ' + (nc['案例'] || 0) + ' 篇；源自《高等数学总结》与上学期内容补充。</p></div>' +
         '<div class="about-box"><h3>' + rules.length + ' 条同类题型规律</h3><p>覆盖全部 ' + questions.length + ' 道题，每道题都有对应规律与做题思路，便于按题型集中复习。</p></div>' +
-        '<div class="about-box"><h3>完全离线可用</h3><p>整个网页由静态文件组成，不需要联网或安装软件，双击 index.html 即可打开。</p></div>' +
+        '<div class="about-box"><h3>离线可用</h3><p>整个网页由静态文件组成，核心学习功能不需要联网或安装软件，双击 index.html 即可打开；收集口只有打开 GitHub 提交页时才需要联网。</p></div>' +
       '</div>' +
       '<p class="related-label">注：本页面为学生版，不包含原始 PDF、系统配置与内部索引资料。</p>' +
     '</section>';
@@ -471,10 +479,12 @@ function renderDataView() {
         '<h2>按类别管理</h2>' +
         '<p class="related-label">导出会生成 JSON 文件；导入会与当前数据合并（进度、位置等按较新的记录覆盖，收藏、错题等取并集）；清空只删除这一类，不会影响其他数据。</p>' +
         '<div class="data-section-list">' + rows + '</div>' +
+        '<div id="submission-review-slot"></div>' +
         '<p class="data-version-note">数据版本 v' + info.schemaVersion + ' · 存储模块：storage.js · 备份格式 version 4 · 旧版 v1 数据会在首次打开时自动迁移。后续接入账号/多端同步时，可直接以当前导出快照为同步格式。</p>' +
       '</section>';
     dataPageNotice = '';
     bindDataPage();
+    if (typeof initSubmissionReviewPanel === 'function') initSubmissionReviewPanel();
     typesetMath(app);
   }).catch(function (err) {
     app.innerHTML = hero('本地数据管理', '数据管理', '') +

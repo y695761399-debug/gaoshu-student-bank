@@ -14,16 +14,89 @@ if (window.__GAOSHU_BOOT_ERROR__ && app) {
   app.innerHTML = '<div class="empty-state"><strong>' + window.__GAOSHU_BOOT_ERROR__ + '</strong></div>';
 }
 
-const questions = (DATA && Array.isArray(DATA.questions)) ? DATA.questions : [];
+const questions = (DATA && Array.isArray(DATA.questions)) ? DATA.questions.slice() : [];
 const notes = (DATA && Array.isArray(DATA.notes)) ? DATA.notes : [];
 const rules = (DATA && Array.isArray(DATA.rules)) ? DATA.rules : [];
 
+function publicSubmissionEscape(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+  });
+}
+function publicSubmissionImages(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  list.forEach(function (im) {
+    if (!im || typeof im !== 'object') return;
+    const url = typeof im.dataUrl === 'string' ? im.dataUrl : '';
+    if (!/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(url) || url.length > 4 * 1024 * 1024) return;
+    out.push({ dataUrl: url, name: String(im.name || '投稿图片').slice(0, 80), width: Number(im.width) || 0, height: Number(im.height) || 0 });
+  });
+  return out.slice(0, 4);
+}
+function publicSubmissionToQuestion(raw, idx) {
+  if (!raw || typeof raw !== 'object') return null;
+  const title = String(raw.title == null ? '' : raw.title).trim().slice(0, 100);
+  const thought = String(raw.thought == null ? '' : raw.thought).slice(0, 20000);
+  const qImgs = publicSubmissionImages(raw.questionImages);
+  const aImgs = publicSubmissionImages(raw.answerImages);
+  if (!title && !thought.trim() && !qImgs.length && !aImgs.length) return null;
+  const chapterNames = (DATA.stats.chapters || []).map(function (c) { return c.name; });
+  const chapter = chapterNames.indexOf(raw.chapter) >= 0 ? raw.chapter : '书上没有的知识点';
+  const kpId = (typeof raw.kpId === 'string' && raw.kpId) ? raw.kpId : '';
+  const tags = [];
+  (Array.isArray(raw.tags) ? raw.tags : []).forEach(function (t) {
+    t = String(t == null ? '' : t).trim().slice(0, 24);
+    if (t && tags.indexOf(t) < 0 && tags.length < 12) tags.push(t);
+  });
+  let idBase = String(raw.id || ('pub' + idx)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) || ('pub' + idx);
+  let id = 'pub_' + idBase;
+  let n = 1;
+  while (qById[id]) { n += 1; id = 'pub_' + idBase + '_' + n; }
+  const qHtml = '<div class="public-sub-question">' +
+    qImgs.map(function (im, i) { return '<figure class="public-sub-figure"><img src="' + publicSubmissionEscape(im.dataUrl) + '" alt="投稿题目图片 ' + (i + 1) + '" loading="lazy"></figure>'; }).join('') +
+    (qImgs.length ? '' : '<p>' + publicSubmissionEscape(thought || title) + '</p>') +
+    '</div>';
+  const aHtml = aImgs.map(function (im, i) { return '<figure class="public-sub-figure"><img src="' + publicSubmissionEscape(im.dataUrl) + '" alt="投稿答案图片 ' + (i + 1) + '" loading="lazy"></figure>'; }).join('') +
+    (aImgs.length ? '' : '<p class="public-sub-empty">投稿未附答案图片，欢迎在“我的笔记”补充自己的解法。</p>');
+  return {
+    id: id, title: title || '未命名投稿', chapter: chapter, type: '投稿题',
+    difficulty: '公共投稿', difficulty_level: 5, score: 0, tags: tags, kps: kpId ? [kpId] : [],
+    question_html: qHtml, answer_html: aHtml,
+    explanation_html: '<p class="public-sub-note">本题来自同学投稿，答案与思路仅供参考；如有错误欢迎在 Issue 或笔记中反馈。</p>',
+    think_html: thought.trim() ? publicSubmissionEscape(thought).replace(/\n/g, '<br>') : '',
+    rule: '', correct: '',
+    isPublicSubmission: true, publicSubmissionId: raw.id || '', publicContributor: String(raw.contributor || '').slice(0, 40)
+  };
+}
 const qById = {};
 const noteById = {};
 const ruleById = {};
+(function mergePublicSubmissions() {
+  const list = Array.isArray(window.GAOSHU_PUBLIC_SUBMISSIONS) ? window.GAOSHU_PUBLIC_SUBMISSIONS : [];
+  list.forEach(function (raw, i) {
+    const q = publicSubmissionToQuestion(raw, i);
+    if (q) { questions.push(q); qById[q.id] = q; }
+  });
+  DATA.questions = questions;
+})();
 questions.forEach(function (q) { qById[q.id] = q; });
 notes.forEach(function (n) { noteById[n.id] = n; });
 rules.forEach(function (r) { ruleById[r.id] = r; });
+(function updatePublicStats() {
+  const pub = questions.filter(function (q) { return q.isPublicSubmission; });
+  if (!pub.length) return;
+  pub.forEach(function (q) { q.kps = (q.kps || []).filter(function (id) { return !!noteById[id]; }); });
+  DATA.stats.types = DATA.stats.types || [];
+  let typeEntry = DATA.stats.types.find(function (t) { return t.name === '投稿题'; });
+  if (!typeEntry) { typeEntry = { name: '投稿题', count: 0 }; DATA.stats.types.push(typeEntry); }
+  typeEntry.count += pub.length;
+  pub.forEach(function (q) {
+    const ch = (DATA.stats.chapters || []).find(function (c) { return c.name === q.chapter; });
+    if (ch) ch.count += 1;
+  });
+  DATA.stats.questions = (Number(DATA.stats.questions) || 0) + pub.length;
+})();
 
 const state = {
   q: { search: '', chapter: '', type: '', level: '', mastery: '', sort: '', expanded: false, limit: 24 },
@@ -831,6 +904,7 @@ function parseRoute() {
   if (raw === 'favs' || raw === 'favs/') return { name: 'favs' };
   if (raw === 'about' || raw === 'about/') return { name: 'about' };
   if (raw === 'data' || raw === 'data/') return { name: 'data' };
+  if (raw === 'submit' || raw === 'submit/') return { name: 'submit' };
   if (raw === 'ai' || raw === 'ai/') return { name: 'ai' };
   if (raw.indexOf('q/') === 0) {
     let id = raw.slice(2);
@@ -851,7 +925,7 @@ function parseRoute() {
 }
 
 function setActiveNav(name) {
-  const active = name === 'question' ? 'questions' : (name === 'note' ? 'notes' : (name === 'rule' ? 'rules' : (name === 'examResult' ? 'exam' : (name === 'wrongPractice' ? 'wrong' : ((name === 'upload' || name === 'uploadNew' || name === 'uploadEdit' || name === 'collect') ? 'uploads' : name)))));
+  const active = name === 'submit' ? 'submit' : (name === 'question' ? 'questions' : (name === 'note' ? 'notes' : (name === 'rule' ? 'rules' : (name === 'examResult' ? 'exam' : (name === 'wrongPractice' ? 'wrong' : ((name === 'upload' || name === 'uploadNew' || name === 'uploadEdit' || name === 'collect') ? 'uploads' : name))))));
   document.querySelectorAll('#main-nav a').forEach(function (a) {
     if (a.getAttribute('data-nav') === active) a.classList.add('active');
     else a.classList.remove('active');
