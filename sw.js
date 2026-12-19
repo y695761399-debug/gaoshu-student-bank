@@ -1,4 +1,4 @@
-const SW_VERSION = '20261220-sw-fresh';
+const SW_VERSION = '20261220-sw-fresh2';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 
@@ -25,7 +25,10 @@ self.addEventListener('activate', function (event) {
     // 升级旧版本时，旧缓存页面可能仍在浏览器里运行；让已打开的同源页面重新加载到新版本。
     if (oldKeys.length) {
       const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      await Promise.allSettled(clients.map(function (c) {
+      const scopeClients = clients.filter(function (c) {
+        return c.url.indexOf(self.registration.scope) === 0;
+      });
+      await Promise.allSettled(scopeClients.map(function (c) {
         return c.navigate(c.url).catch(function () {});
       }));
     }
