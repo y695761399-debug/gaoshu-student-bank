@@ -117,8 +117,9 @@ a:hover { text-decoration: underline; }
 .tree-row { display: flex; align-items: center; border-radius: 7px; }
 .tree-chevron { appearance: none; border: none; background: transparent; width: 24px; height: 26px; padding: 0; flex: 0 0 24px; color: var(--muted); font-size: 0.72rem; cursor: pointer; border-radius: 5px; line-height: 1; }
 .tree-chevron:hover { background: rgba(30, 92, 88, 0.08); color: var(--accent); }
-.tree-link { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 0; padding: 0.3rem 0.42rem; border-radius: 7px; color: var(--ink-soft); font-size: 0.95rem; text-decoration: none; }
-.tree-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tree-link { flex: 1; display: flex; align-items: center; justify-content: flex-start; gap: 0.5rem; min-width: 0; padding: 0.3rem 0.42rem; border-radius: 7px; color: var(--ink-soft); font-size: 0.95rem; text-decoration: none; }
+.tree-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; text-align: left; }
+.tree-link .tree-count { margin-left: auto; }
 .tree-link:hover { background: rgba(30, 92, 88, 0.07); color: var(--ink); text-decoration: none; }
 .tree-link.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .tree-count { font-size: 0.7rem; color: var(--muted); background: #f1ede5; border-radius: 999px; padding: 0.02rem 0.42rem; flex: 0 0 auto; }
