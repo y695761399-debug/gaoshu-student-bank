@@ -3349,7 +3349,12 @@ html[data-eye="on"] #theme-shade {
 }
 @media (max-width: 700px) {
   .header-left { gap: 0.4rem; }
-  .theme-toggle { padding: 0.34rem 0.46rem; font-size: 0.78rem; }
-  .theme-toggle-text { display: none; }
+  .theme-toggle {
+    padding: 0.42rem 0.7rem; min-height: 36px; font-size: 0.82rem; font-weight: 700;
+    background: var(--accent-soft); border-color: rgba(31, 101, 88, 0.45); color: var(--accent);
+  }
+  .theme-toggle .theme-toggle-icon { font-size: 1rem; }
+  .theme-toggle-text { display: inline; }
+  .theme-toggle.is-eye { background: var(--accent); border-color: var(--accent); color: #fff; }
   .theme-panel { left: 0.75rem; right: 0.75rem; width: auto; top: calc(100% + 6px); max-height: calc(100vh - 125px); padding: 0.85rem; }
 }

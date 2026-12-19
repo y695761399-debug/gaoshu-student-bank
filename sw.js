@@ -1,4 +1,4 @@
-const SW_VERSION = '20261220-eye-full';
+const SW_VERSION = '20261220-eye-mobile';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 
