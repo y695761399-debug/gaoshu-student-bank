@@ -168,7 +168,7 @@ function collectRunAiStub(kind) {
 function collectEmptyHtml(tab) {
   if (tab === 'pending') {
     return '<div class="empty-state"><strong>收题箱是空的</strong>做题时点题目旁「+」一键收错题，或点题目页底部「拍照收集」，不会的题先收进来。' +
-      '<div class="collect-empty-actions"><a class="btn primary" href="#/uploads">去上传错题</a><a class="btn" href="#/questions">去题库</a></div></div>';
+      '<div class="collect-empty-actions"><a class="btn primary" href="#/uploads">去上传题目</a><a class="btn" href="#/questions">去题库</a></div></div>';
   }
   if (tab === 'review') {
     return '<div class="empty-state"><strong>没有待审核的题</strong>可以从「待整理」里点「移入待审核」，再在这里确认是否入库。</div>';
@@ -206,7 +206,7 @@ function collectCardHtml(it) {
 }
 function renderCollectView() {
   if (!uploadsLoaded) {
-    app.innerHTML = '<div class="empty-state"><strong>正在读取我的上传题…</strong></div>';
+    app.innerHTML = '<div class="empty-state"><strong>正在读取我的错题…</strong></div>';
     ensureUploadsLoaded().then(function () {
       if (parseRoute().name === 'collect') render();
     });

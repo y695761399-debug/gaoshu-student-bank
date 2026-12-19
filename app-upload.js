@@ -1,7 +1,7 @@
-/* 我的上传题/个人错题本模块 */
+/* 我的错题/个人错题本模块 */
 'use strict';
 
-// ---------- 我的上传题 / 个人错题本（通过统一数据层 IndexedDB 保存） ----------
+// ---------- 我的错题 / 个人错题本（通过统一数据层 IndexedDB 保存） ----------
 const UPLOAD_MAX_IMAGES = 4;
 const UPLOAD_MAX_DIM = 1600;
 const UPLOAD_IMAGE_MAX_CHARS = 4 * 1024 * 1024;
@@ -367,7 +367,7 @@ function updateUploadImageRequireHint() {
     : '已上传图片：请至少填写「题目标题」或「我的思路」，否则不能保存（图片本身不参与文字匹配）。';
 }
 function uploadNotFoundHtml(msg) {
-  return '<div class="empty-state"><strong>' + escapeHtml(msg) + '</strong><p>回到“我的上传题”查看其他记录。</p><a class="btn primary" href="#/uploads">返回我的上传题</a></div>';
+  return '<div class="empty-state"><strong>' + escapeHtml(msg) + '</strong><p>回到“我的错题”查看其他记录。</p><a class="btn primary" href="#/uploads">返回我的错题</a></div>';
 }
 function renderUploadFormBody(editing) {
   uploadFormActive = true;
@@ -399,7 +399,7 @@ function renderUploadFormBody(editing) {
 }
 function renderUploadFormView(editingId) {
   if (!uploadsLoaded) {
-    app.innerHTML = '<div class="empty-state"><strong>正在读取我的上传题…</strong></div>';
+    app.innerHTML = '<div class="empty-state"><strong>正在读取我的错题…</strong></div>';
     ensureUploadsLoaded().then(function () {
       const r = parseRoute();
       if (r.name === 'uploadNew' || r.name === 'uploadEdit') render();
@@ -538,7 +538,9 @@ function uploadCardHtml(it, opts) {
     '</div>' +
     '<div class="upload-card-side">' +
       (thumbs ? '<div class="upload-thumb-strip">' + thumbs + (imgs.length > 3 ? '<span class="upload-thumb-more">+' + (imgs.length - 3) + '</span>' : '') + '</div>' : '') +
-      '<div class="upload-card-actions"><a class="btn primary" href="#/upload/' + encodeURIComponent(it.id) + '">查看与相似题</a><a class="btn" href="#/upload/' + encodeURIComponent(it.id) + '/edit">编辑</a><button type="button" class="btn" data-upload-delete="' + escapeHtml(it.id) + '">删除</button></div>' +
+      '<div class="upload-card-actions"><a class="btn primary" href="#/upload/' + encodeURIComponent(it.id) + '">查看与相似题</a>' +
+        (!inBank ? '<button type="button" class="btn" data-upload-submit="' + escapeHtml(it.id) + '">投稿</button>' : '') +
+        '<a class="btn" href="#/upload/' + encodeURIComponent(it.id) + '/edit">编辑</a><button type="button" class="btn" data-upload-delete="' + escapeHtml(it.id) + '">删除</button></div>' +
     '</div>' +
   '</article>';
 }
@@ -597,25 +599,33 @@ function autoClassifyUnclassifiedUploads() {
     render();
   });
 }
+function uploadHubTabsHtml(active) {
+  const mine = active === 'mine';
+  return '<nav class="upload-hub-tabs" aria-label="错题上传与投稿">' +
+    '<a class="upload-hub-tab' + (mine ? ' active' : '') + '" href="#/uploads" data-hub-tab="mine">我的错题</a>' +
+    '<a class="upload-hub-tab' + (!mine ? ' active' : '') + '" href="#/submit" data-hub-tab="public">公共投稿</a>' +
+  '</nav>';
+}
 function renderUploadsView() {
   if (!uploadsLoaded) {
-    app.innerHTML = '<div class="empty-state"><strong>正在读取我的上传题…</strong></div>';
+    app.innerHTML = hero('错题投稿 · 仅保存在当前浏览器', '我的错题', '正在读取我的错题…') + uploadHubTabsHtml('mine') +
+      '<div class="empty-state"><strong>正在读取我的错题…</strong></div>';
     ensureUploadsLoaded().then(function () {
       if (parseRoute().name === 'uploads') render();
     });
     return;
   }
   const unclassified = uploadItems.filter(function (it) { return !uploadAllowedChapter(it.chapter); }).length;
-  app.innerHTML = hero('个人错题本 · 仅保存在当前浏览器', '我的上传题', '把不会的题拍照上传、写下自己的思路，保存后会帮你匹配现有题库里的相似题、相关知识点和同类题型规律。共 ' + uploadItems.length + ' 道上传题。') +
+  app.innerHTML = hero('错题投稿 · 仅保存在当前浏览器', '我的错题', '把不会的题拍照上传、写下自己的思路，保存后会帮你匹配现有题库里的相似题、相关知识点和同类题型规律。共 ' + uploadItems.length + ' 道上传题；也可以切到“公共投稿”，把好题分享给同学。') +
+    uploadHubTabsHtml('mine') +
     '<div class="practice-entry"><a class="btn primary" href="#/upload" id="upload-new">＋ 上传不会的题</a><span class="practice-entry-tip">支持题目图片与答案图片，前端自动压缩；数据只保存在本机浏览器，不会上传到服务器</span></div>' +
-    (typeof submitEntryBannerHtml === 'function' ? submitEntryBannerHtml() : '') +
     (typeof collectReminderHtml === 'function' ? collectReminderHtml() : '') +
     (typeof collectQuickLinkHtml === 'function' ? collectQuickLinkHtml() : '') +
     (unclassified ? '<div class="upload-match-banner"><span>有 <strong>' + unclassified + '</strong> 道未分类的上传题，可按标题、思路、标签和已有知识点自动匹配章节。</span><button type="button" class="btn" id="up-auto-all">自动匹配未分类题</button></div>' : '') +
     (uploadListNotice ? '<p class="upload-match-notice" id="up-match-notice">' + escapeHtml(uploadListNotice) + '</p>' : '') +
     (uploadsError ? '<p class="upload-error">读取本地上传题失败：' + escapeHtml(uploadsError) + '</p>' : '') +
     '<section class="toolbar" aria-label="上传题筛选"><div class="toolbar-row">' +
-      '<div class="search-box"><input id="up-search" type="search" placeholder="搜索我的上传题（标题、思路、标签）…" value="' + escapeHtml(uploadListState.search) + '" aria-label="搜索上传题"></div>' +
+      '<div class="search-box"><input id="up-search" type="search" placeholder="搜索我的错题（标题、思路、标签）…" value="' + escapeHtml(uploadListState.search) + '" aria-label="搜索上传题"></div>' +
       '<select id="up-chapter-filter" aria-label="上传题章节"><option value="">全部章节</option>' + uploadChapterFilterOptionsHtml(uploadListState.chapter) + '</select>' +
       '<button type="button" class="btn" id="up-reset">重置筛选</button>' +
     '</div></section>' +
@@ -652,7 +662,7 @@ function similarUploadQuestions(item, limit) {
 }
 function renderUploadDetailView(id) {
   if (!uploadsLoaded) {
-    app.innerHTML = '<div class="empty-state"><strong>正在读取我的上传题…</strong></div>';
+    app.innerHTML = '<div class="empty-state"><strong>正在读取我的错题…</strong></div>';
     ensureUploadsLoaded().then(function () {
       const r = parseRoute();
       if (r.name === 'upload' && r.id === id) render();
@@ -688,7 +698,7 @@ function renderUploadDetailView(id) {
     (tags ? '<span class="upload-detail-tags">' + tags + '</span>' : '');
   app.innerHTML = hero('个人错题本 · 仅保存在当前浏览器', item.title || '未命名错题', '记录自己的思路，再从现有题库里找到相似题和相关解法。') +
     '<section class="detail upload-detail-page">' +
-      '<div class="upload-detail-nav"><a class="back-link" href="#/uploads">← 返回我的上传题</a><span class="upload-detail-actions">' +
+      '<div class="upload-detail-nav"><a class="back-link" href="#/uploads">← 返回我的错题</a><span class="upload-detail-actions">' +
         (typeof collectDetailActionsHtml === 'function' ? collectDetailActionsHtml(item) : '') +
         '<a class="btn" href="#/upload/' + encodeURIComponent(item.id) + '/edit">编辑</a><button type="button" class="btn" data-upload-delete="' + escapeHtml(item.id) + '">删除</button></span></div>' +
       '<div class="detail-meta upload-detail-meta">' + meta + '</div>' +
@@ -746,6 +756,14 @@ function handleUploadChange(e) {
 }
 function handleUploadClick(e) {
   if (typeof handleAiClick === 'function' && handleAiClick(e)) return true;
+  const submitBtn = e.target.closest('[data-upload-submit]');
+  if (submitBtn) {
+    e.preventDefault();
+    const id = submitBtn.getAttribute('data-upload-submit');
+    if (typeof submitPickItems === 'function') submitPickItems([id]);
+    location.hash = '#/submit';
+    return true;
+  }
   const saveBtn = e.target.closest('#up-save');
   if (saveBtn) {
     e.preventDefault();

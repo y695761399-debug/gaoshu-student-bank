@@ -44,7 +44,7 @@
     { id: 'wrong', label: '错题集', unit: '条', desc: '手动加入或模拟考试、错题重练产生的错题。', local: ['wrong'], dataKeys: ['wrongSet'] },
     { id: 'exams', label: '模拟考试', unit: '条', desc: '模拟考试历史记录和正在进行的考试进度。', local: ['examHistory', 'activeExam'], dataKeys: ['examHistory', 'activeExam'] },
     { id: 'resume', label: '学习位置', unit: '条', desc: '上次学习位置、继续学习卡片，以及题目/笔记/规律的阅读滚动位置。', local: ['lastView', 'readPositions'], dataKeys: ['lastView', 'readPositions'] },
-    { id: 'uploads', label: '我的上传题（含图片）', unit: '道', desc: '个人错题本里的上传题文字、题目图片、答案图片、思路和标签。', idb: true, dataKeys: ['uploads'] }
+    { id: 'uploads', label: '我的错题（含图片）', unit: '道', desc: '个人错题本里的上传题文字、题目图片、答案图片、思路和标签。', idb: true, dataKeys: ['uploads'] }
   ];
   const SECTION_BY_ID = {};
   const SECTION_BY_LOCAL = {};

@@ -2997,7 +2997,7 @@ body.collect-drawer-open { overflow: hidden; }
   .note-related-row .wrong-mini { width: 26px; height: 26px; }
 }
 
-/* ---------- 公共收集口 / 投稿回流 ---------- */
+/* ---------- 公共投稿 / 投稿回流 ---------- */
 .submit-entry-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   margin: 0 0 1rem; padding: 0.85rem 1rem; border: 1px solid rgba(30, 92, 88, 0.28);
@@ -3111,4 +3111,14 @@ body.collect-drawer-open { overflow: hidden; }
   .submit-entry-bar { align-items: flex-start; flex-direction: column; }
   .submit-share-card code { flex-basis: 100%; }
   .submit-toast { bottom: 70px; }
+}
+
+/* 错题投稿：合并“我的错题 / 公共投稿”后的页内标签 */
+.upload-hub-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; margin: 14px 0 18px; width: fit-content; max-width: 100%; background: var(--paper-2); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); }
+.upload-hub-tab { display: inline-flex; align-items: center; justify-content: center; padding: 8px 18px; border-radius: 999px; color: var(--ink-soft); font-size: 0.9rem; font-weight: 600; text-decoration: none; transition: background 0.15s ease, color 0.15s ease; }
+.upload-hub-tab:hover { background: var(--accent-soft); color: var(--accent); }
+.upload-hub-tab.active { background: var(--accent); color: #fff; }
+@media (max-width: 760px) {
+  .upload-hub-tabs { width: 100%; box-sizing: border-box; }
+  .upload-hub-tab { flex: 1; padding: 8px 12px; }
 }

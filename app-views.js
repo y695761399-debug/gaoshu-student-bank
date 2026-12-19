@@ -305,7 +305,7 @@ function renderQuestionsView() {
     progressDashboardHtml() +
     '<section class="toolbar" aria-label="题目筛选">' +
       '<div class="toolbar-row">' +
-        '<div class="search-box"><input id="q-search" type="search" placeholder="搜索题目、答案、解析、知识点、我的上传题…" value="' + escapeHtml(state.q.search) + '" aria-label="搜索题目"></div>' +
+        '<div class="search-box"><input id="q-search" type="search" placeholder="搜索题目、答案、解析、知识点、我的错题…" value="' + escapeHtml(state.q.search) + '" aria-label="搜索题目"></div>' +
         '<select id="q-chapter" aria-label="按章节筛选">' + chapterOptions + '</select>' +
         '<select id="q-level" aria-label="按难度等级筛选">' + levelOptions + '</select>' +
         '<select id="q-mastery" aria-label="按掌握度筛选">' + masteryOptions + '</select>' +
@@ -745,7 +745,7 @@ function noteRelatedEntryHtml(n) {
     (links ? '<div class="note-related-links">' + links + '</div>' : '') +
     '<p class="note-related-desc">' + (items.length
       ? '根据相关知识点、笔记原有关联和你的上传题自动汇总，点开题目可查看答案与解析。'
-      : '这篇笔记暂时没有关联题目。在题目里关联这篇笔记，或上传错题时选择它，这里就会出现。') + '</p>' +
+      : '这篇笔记暂时没有关联题目。在题目里关联这篇笔记，或上传题目时选择它，这里就会出现。') + '</p>' +
   '</section>';
 }
 function renderNoteDetail(id) {

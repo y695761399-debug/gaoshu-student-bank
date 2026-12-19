@@ -1,4 +1,4 @@
-const SW_VERSION = '20261219-submit';
+const SW_VERSION = '20261219-entry-merge';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 

@@ -509,7 +509,7 @@ function renderAiSettings() {
   const configured = aiIsConfigured();
   app.innerHTML = hero('个人本地端 · API Key 只保存在当前浏览器', 'AI 识题设置', '配置任意 OpenAI 兼容的多模态模型接口后，上传题目图片即可让 AI 识别题目、匹配已有知识点与题库，并生成思路和解析。') +
     '<section class="detail upload-form-page">' +
-      '<a class="back-link" href="#/uploads">← 返回我的上传题</a>' +
+      '<a class="back-link" href="#/uploads">← 返回我的错题</a>' +
       '<div class="ai-settings-help">' +
         '<strong>使用说明：</strong>每个学生可在这个页面填写自己的 API Key；配置只保存在当前浏览器，不会上传到题库网站，也不会进入“导出全部学习数据”的备份文件。识题时，图片和文字会由浏览器直接发送到你填写的 AI 接口，请使用支持图片输入（vision）且允许浏览器跨域请求（CORS）的 OpenAI 兼容接口。未配置 AI 时，上传题仍可手动填写和保存。' +
       '</div>' +

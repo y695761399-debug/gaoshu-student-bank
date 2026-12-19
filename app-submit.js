@@ -1,4 +1,4 @@
-/* 公共题库收集口与本地投稿审核
+/* 公共题库投稿与本地投稿审核
  * 全部逻辑在浏览器本地运行：导出提交包、生成 GitHub Issue 预填、导入审核、导出待发布 JSON。
  * 注意：不要在这里直接向 GitHub 上传文件或调用第三方服务。
  */
@@ -57,7 +57,7 @@ function submitEntryBannerHtml() {
   if (!submitSourceCount()) return '';
   return '<div class="submit-entry-bar">' +
     '<div><strong>好题也想让同学做到？</strong><span>把收题箱里的题整理成提交包，发给维护者审核后就能进入公共题库。</span></div>' +
-    '<a class="btn" href="#/submit">打开收集口 →</a>' +
+    '<a class="btn" href="#/submit">打开公共投稿 →</a>' +
   '</div>';
 }
 
@@ -101,7 +101,7 @@ function submissionMarkdownForItems(items, forIssue) {
   lines.push('请维护者审核。' + (forIssue ? '请把导出的提交包 .zip（包含 submission.json、图片和说明）拖入本 Issue 正文或评论中。' : '提交包内包含 submission.json、图片和本说明。'));
   lines.push('');
   if (!items.length) {
-    lines.push('（还没有选择题目。请先在收集口勾选要提交的题，或直接在这里填写题目内容、思路并上传图片。）');
+    lines.push('（还没有选择题目。请先在投稿页勾选要提交的题，或直接在这里填写题目内容、思路并上传图片。）');
     return lines.join('\n');
   }
   const maxThought = forIssue ? 700 : 4000;
@@ -280,7 +280,7 @@ function buildSubmissionFiles(items) {
   });
   const manifest = {
     kind: SUBMIT_BUNDLE_KIND, version: 1, exportedAt: Date.now(),
-    note: '本文件由《高等数学》学生题库收集口生成；审核通过后由维护者导入发布。',
+    note: '本文件由《高等数学》学生题库投稿功能生成；审核通过后由维护者导入发布。',
     items: manifestItems
   };
   files.push({ name: 'submission.json', data: JSON.stringify(manifest, null, 2) });
@@ -332,7 +332,7 @@ async function submitReadZipEntries(bytes) {
     let data;
     if (method === 0) data = comp;
     else if (method === 8) {
-      if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持解压 deflate 格式的 zip，请使用收集口导出的 zip 或直接发送 .json');
+      if (typeof DecompressionStream === 'undefined') throw new Error('当前浏览器不支持解压 deflate 格式的 zip，请使用投稿页导出的 zip 或直接发送 .json');
       const ds = new DecompressionStream('deflate-raw');
       const stream = new Blob([comp]).stream().pipeThrough(ds);
       data = new Uint8Array(await new Response(stream).arrayBuffer());
@@ -538,7 +538,7 @@ function submitDuplicateLabels(rec) {
   return labels;
 }
 
-/* ---------- 收集口页面 ---------- */
+/* ---------- 公共投稿页面 ---------- */
 function submitItemCardHtml(it, checked) {
   const qCount = (it.questionImages || []).length;
   const aCount = (it.answerImages || []).length;
@@ -559,9 +559,10 @@ function submitItemCardHtml(it, checked) {
   '</label>';
 }
 function renderSubmitView() {
+  const tabs = (typeof uploadHubTabsHtml === 'function') ? uploadHubTabsHtml('public') : '';
   if (typeof uploadsLoaded === 'undefined' || !uploadsLoaded) {
-    app.innerHTML = hero('公共题库 · 收集口', '收集口', '正在读取你的收题箱和上传题…') +
-      '<section class="detail"><div class="empty-state"><strong>正在读取我的上传题…</strong></div></section>';
+    app.innerHTML = hero('错题投稿 · 公共投稿', '公共投稿', '正在读取你的收题箱和上传题…') + tabs +
+      '<section class="detail"><div class="empty-state"><strong>正在读取我的错题…</strong></div></section>';
     ensureUploadsLoaded().then(function () { if (parseRoute().name === 'submit') render(); });
     return;
   }
@@ -571,18 +572,18 @@ function renderSubmitView() {
   selected.forEach(function (it) { selectedIds[it.id] = true; });
   const listHtml = all.length
     ? all.map(function (it) { return submitItemCardHtml(it, !!selectedIds[it.id]); }).join('')
-    : '<div class="empty-state"><strong>还没有可以提交的题</strong><p>先在“收题箱”或“我的上传题”里保存题目，再回来生成提交包。</p><div class="empty-actions"><a class="btn primary" href="#/collect">去收题箱</a><a class="btn" href="#/upload">去上传题</a></div></div>';
-  app.innerHTML = hero('公共题库 · 收集口', '收集口', '把不会的题分享给更多同学：先在这里选择题目，生成提交包并附到 GitHub Issue，维护者审核后就会进入公共题库。题目图片只在导出/上传时由你手动发送，本页面不会自动上传。') +
-    '<section class="submit-page" aria-label="公共题库收集口">' +
+    : '<div class="empty-state"><strong>还没有可以提交的题</strong><p>先在“我的错题”或“收题箱”里保存题目，再回来生成提交包。</p><div class="empty-actions"><a class="btn primary" href="#/uploads">去上传题目</a><a class="btn" href="#/collect">去收题箱</a></div></div>';
+  app.innerHTML = hero('错题投稿 · 公共投稿', '公共投稿', '把不会的题分享给更多同学：先在这里选择题目，生成提交包并附到 GitHub Issue，维护者审核后就会进入公共题库。题目图片只在导出/上传时由你手动发送，本页面不会自动上传。') + tabs +
+    '<section class="submit-page" aria-label="公共题库投稿">' +
       '<div class="submit-guide-card">' +
         '<div><span class="submit-step-no">01</span><div><strong>选择题目</strong><p>可提交收题箱、待审核或已入库的上传题；默认全选。</p></div></div>' +
         '<div><span class="submit-step-no">02</span><div><strong>生成提交包</strong><p>导出 .zip（题目 JSON + 图片 + 说明），或复制 Markdown。</p></div></div>' +
         '<div><span class="submit-step-no">03</span><div><strong>发给维护者</strong><p>打开 GitHub 提交页，或把 .zip 通过微信/QQ 发给维护者。</p></div></div>' +
       '</div>' +
       '<div class="submit-share-card">' +
-        '<div><strong>收集口链接</strong><span>把下面的链接发给同学，他们打开就能提交自己的题：</span></div>' +
+        '<div><strong>投稿链接</strong><span>把下面的链接发给同学，他们打开就能提交自己的题：</span></div>' +
         '<code id="submit-share-link">' + submitEscape(submitShareLink()) + '</code>' +
-        '<button type="button" class="btn" data-submit-share="1">复制收集口链接</button>' +
+        '<button type="button" class="btn" data-submit-share="1">复制投稿链接</button>' +
         '<a class="btn" href="' + submitEscape(submissionIssuesUrl()) + '" target="_blank" rel="noopener">查看 GitHub 提交记录</a>' +
       '</div>' +
       '<div class="submit-panel">' +
@@ -659,7 +660,7 @@ function handleSubmitClick(e) {
     e.preventDefault();
     const link = submitShareLink();
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(link).then(function () { showSubmitToast('已复制收集口链接'); }, function () { showSubmitToast('复制失败，请手动复制链接', true); });
+      navigator.clipboard.writeText(link).then(function () { showSubmitToast('已复制投稿链接'); }, function () { showSubmitToast('复制失败，请手动复制链接', true); });
     } else { showSubmitToast('请手动复制：' + link, true); }
     return true;
   }

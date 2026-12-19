@@ -925,7 +925,7 @@ function parseRoute() {
 }
 
 function setActiveNav(name) {
-  const active = name === 'submit' ? 'submit' : (name === 'question' ? 'questions' : (name === 'note' ? 'notes' : (name === 'rule' ? 'rules' : (name === 'examResult' ? 'exam' : (name === 'wrongPractice' ? 'wrong' : ((name === 'upload' || name === 'uploadNew' || name === 'uploadEdit' || name === 'collect') ? 'uploads' : name))))));
+  const active = name === 'submit' ? 'uploads' : (name === 'question' ? 'questions' : (name === 'note' ? 'notes' : (name === 'rule' ? 'rules' : (name === 'examResult' ? 'exam' : (name === 'wrongPractice' ? 'wrong' : ((name === 'upload' || name === 'uploadNew' || name === 'uploadEdit' || name === 'collect') ? 'uploads' : name))))));
   document.querySelectorAll('#main-nav a').forEach(function (a) {
     if (a.getAttribute('data-nav') === active) a.classList.add('active');
     else a.classList.remove('active');

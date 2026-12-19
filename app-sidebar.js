@@ -102,8 +102,8 @@ function renderSidebar(route) {
         if (q.isUpload) {
           const a = route.name === 'upload' && route.id === q.uploadId;
           return '<div class="tree-row tree-qrow">' +
-            '<span class="q-status st-upload" title="我的上传题">上</span>' +
-            '<a class="tree-link tree-qlink' + (a ? ' active' : '') + '" href="#/upload/' + encodeURIComponent(q.uploadId) + '" title="' + escapeHtml(q.title) + ' · 我的上传题">' +
+            '<span class="q-status st-upload" title="我的错题">上</span>' +
+            '<a class="tree-link tree-qlink' + (a ? ' active' : '') + '" href="#/upload/' + encodeURIComponent(q.uploadId) + '" title="' + escapeHtml(q.title) + ' · 我的错题">' +
               '<span class="tree-text">' + escapeHtml(q.title) + '</span>' +
             '</a>' +
           '</div>';
@@ -198,9 +198,8 @@ function renderSidebar(route) {
       '<a class="tree-doc-link' + ((route.name === 'exam' || route.name === 'examResult') ? ' active' : '') + '" href="#/exam"><span class="tree-dot"></span><span class="tree-text">模拟考试</span></a>' +
       '<a class="tree-doc-link' + (route.name === 'quiz' ? ' active' : '') + '" href="#/quiz"><span class="tree-dot"></span><span class="tree-text">随机练习</span></a>' +
       '<a class="tree-doc-link' + ((route.name === 'wrong' || route.name === 'wrongPractice') ? ' active' : '') + '" href="#/wrong"><span class="tree-dot"></span><span class="tree-text">错题集</span><span class="tree-count">' + wrongSet.length + '</span></a>' +
-      '<a class="tree-doc-link' + ((route.name === 'uploads' || route.name === 'upload' || route.name === 'uploadNew' || route.name === 'uploadEdit') ? ' active' : '') + '" href="#/uploads"><span class="tree-dot"></span><span class="tree-text">我的上传题</span><span class="tree-count">' + uploadItems.length + '</span></a>' +
+      '<a class="tree-doc-link' + ((route.name === 'uploads' || route.name === 'upload' || route.name === 'uploadNew' || route.name === 'uploadEdit' || route.name === 'submit') ? ' active' : '') + '" href="#/uploads"><span class="tree-dot"></span><span class="tree-text">题目投稿</span><span class="tree-count">' + uploadItems.length + '</span></a>' +
       '<a class="tree-doc-link' + (route.name === 'collect' ? ' active' : '') + '" href="#/collect" data-side-collect="1"><span class="tree-dot"></span><span class="tree-text">收题箱</span><span class="tree-count">' + (typeof collectPendingCount === 'function' ? collectPendingCount() : 0) + '</span></a>' +
-      '<a class="tree-doc-link' + (route.name === 'submit' ? ' active' : '') + '" href="#/submit" data-side-submit="1"><span class="tree-dot"></span><span class="tree-text">收集口</span></a>' +
       '<a class="tree-doc-link' + (route.name === 'favs' ? ' active' : '') + '" href="#/favs"><span class="tree-dot"></span><span class="tree-text">我的收藏</span><span class="tree-count">' + favSet.length + '</span></a>' +
       '<a class="tree-doc-link' + (route.name === 'about' ? ' active' : '') + '" href="#/about"><span class="tree-dot"></span><span class="tree-text">学习说明</span></a>' +
       '<a class="tree-doc-link' + (route.name === 'ai' ? ' active' : '') + '" href="#/ai" data-side-ai="1"><span class="tree-dot"></span><span class="tree-text">AI 识题设置</span></a>' +

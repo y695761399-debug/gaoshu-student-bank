@@ -99,7 +99,7 @@ function renderReviewView() {
           '<a class="review-kp-more" href="#/note/' + encodeURIComponent(kp.note.id) + '">打开知识点笔记 →</a>' +
         '</article>';
       }).join('') + '</div>'
-    : '<div class="empty-state review-empty"><strong>暂无知识点推荐</strong><p>给题目标记「不会 / 不太熟」，或上传错题并关联知识点后，这里会自动出现相关题推荐。</p></div>';
+    : '<div class="empty-state review-empty"><strong>暂无知识点推荐</strong><p>给题目标记「不会 / 不太熟」，或上传题目并关联知识点后，这里会自动出现相关题推荐。</p></div>';
   app.innerHTML = hero('学习闭环 · 间隔重复', '今日复习',
     filterCh
       ? '当前只看「' + filterCh + '」的待复习题。'
