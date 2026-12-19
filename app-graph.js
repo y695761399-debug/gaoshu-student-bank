@@ -1311,16 +1311,27 @@ function setupGraphCanvas(g) {
       const lxBase = p.x + r + 4;
       const lxLeft = p.x - r - 4 - tw;
       const lx = (lxBase + tw > width - 6) ? lxLeft : lxBase;
-      const ly = p.y;
-      const box = { x1: lx - 3, y1: ly - 9, x2: lx + tw + 3, y2: ly + 9 };
-      if (!isEnd) {
-        let overlaps = false;
-        for (let k = 0; k < labelBoxes.length; k++) {
-          const b = labelBoxes[k];
-          if (!(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)) { overlaps = true; break; }
+      // 展开的案例标签尽量错开上下位置，避免三个案例只显示出一两个标签
+      const offsets = (isRevealedCase && !isEnd) ? [0, 16, -16, 32, -32] : [0];
+      let ly = null;
+      let box = null;
+      for (let oi = 0; oi < offsets.length; oi++) {
+        const ty = p.y + offsets[oi];
+        if (ty < 10 || ty > height - 10) continue;
+        const bo = { x1: lx - 3, y1: ty - 9, x2: lx + tw + 3, y2: ty + 9 };
+        if (!isEnd) {
+          let overlaps = false;
+          for (let k = 0; k < labelBoxes.length; k++) {
+            const b = labelBoxes[k];
+            if (!(bo.x2 < b.x1 || bo.x1 > b.x2 || bo.y2 < b.y1 || bo.y1 > b.y2)) { overlaps = true; break; }
+          }
+          if (overlaps) continue;
         }
-        if (overlaps) continue;
+        ly = ty;
+        box = bo;
+        break;
       }
+      if (ly === null) continue;
       labelBoxes.push(box);
       ctx.fillStyle = 'rgba(253,251,245,0.82)';
       ctx.fillRect(lx - 2, ly - 8, tw + 4, 16);
