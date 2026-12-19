@@ -561,7 +561,7 @@ function submitItemCardHtml(it, checked) {
 function renderSubmitView() {
   const tabs = (typeof uploadHubTabsHtml === 'function') ? uploadHubTabsHtml('public') : '';
   if (typeof uploadsLoaded === 'undefined' || !uploadsLoaded) {
-    app.innerHTML = hero('错题投稿 · 公共投稿', '公共投稿', '正在读取你的收题箱和上传题…') + tabs +
+    app.innerHTML = hero('题匣 · 公共投稿', '公共投稿', '正在读取你的收题箱和上传题…') + tabs +
       '<section class="detail"><div class="empty-state"><strong>正在读取我的错题…</strong></div></section>';
     ensureUploadsLoaded().then(function () { if (parseRoute().name === 'submit') render(); });
     return;
@@ -573,7 +573,7 @@ function renderSubmitView() {
   const listHtml = all.length
     ? all.map(function (it) { return submitItemCardHtml(it, !!selectedIds[it.id]); }).join('')
     : '<div class="empty-state"><strong>还没有可以提交的题</strong><p>先在“我的错题”或“收题箱”里保存题目，再回来生成提交包。</p><div class="empty-actions"><a class="btn primary" href="#/uploads">去上传题目</a><a class="btn" href="#/collect">去收题箱</a></div></div>';
-  app.innerHTML = hero('错题投稿 · 公共投稿', '公共投稿', '把不会的题分享给更多同学：先在这里选择题目，生成提交包并附到 GitHub Issue，维护者审核后就会进入公共题库。题目图片只在导出/上传时由你手动发送，本页面不会自动上传。') + tabs +
+  app.innerHTML = hero('题匣 · 公共投稿', '公共投稿', '把不会的题分享给更多同学：先在这里选择题目，生成提交包并附到 GitHub Issue，维护者审核后就会进入公共题库。题目图片只在导出/上传时由你手动发送，本页面不会自动上传。') + tabs +
     '<section class="submit-page" aria-label="公共题库投稿">' +
       '<div class="submit-guide-card">' +
         '<div><span class="submit-step-no">01</span><div><strong>选择题目</strong><p>可提交收题箱、待审核或已入库的上传题；默认全选。</p></div></div>' +
