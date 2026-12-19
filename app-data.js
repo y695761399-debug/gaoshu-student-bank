@@ -258,6 +258,7 @@ function renderAbout() {
         '<p class="guide-kicker">学生题库 · 使用手册</p>' +
         '<h1 class="guide-title">题库使用说明</h1>' +
         '<p class="guide-lead">第一次用不用全看完。先记住<strong>六个板块</strong>分别放什么，再按自己的节奏刷题、复习、收集新题。每个板块先看摘要和提醒，想深入时再展开。</p>' +
+        '<p class="guide-theme-note"><strong>显示与护眼</strong>：顶部「护眼」按钮可按 19:00–次日 7:00 自动切换，也能手动选择白天 / 护眼、调整色温与夜间亮度，并可在自动模式下跟随系统深色；设置只保存在当前浏览器。</p>' +
       '</header>' +
 
       '<section class="guide-section" id="guide-bank">' +

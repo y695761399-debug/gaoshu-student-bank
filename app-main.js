@@ -174,6 +174,7 @@ function init() {
   loadReadPositions();
   initNotesDrawer();
   initNavGroups();
+  if (typeof initThemeSettings === 'function') initThemeSettings();
   initKeyboardShortcuts();
   app.addEventListener('input', handleUploadInput);
   app.addEventListener('change', handleUploadChange);
