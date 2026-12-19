@@ -288,8 +288,6 @@ function renderChapterMapView() {
 function buildChapterGraph(chapterName) {
   const ns = notes.filter(function (n) { return n.chapter === chapterName; });
   const nodes = [], edges = [], nodeById = {}, edgeSeen = {}, secMap = {};
-  const padX = 16, padTop = 38, padBottom = 12, cellW = 120, cellH = 56, gapX = 8, gapY = 10, boxGap = 14;
-  const maxRowW = chapterName === '书上没有的知识点' ? 1600 : 1100;
   ns.forEach(function (n) {
     const sec = n.section || '综合';
     if (!secMap[sec]) secMap[sec] = { name: sec, order: 99, notes: [] };
@@ -325,45 +323,91 @@ function buildChapterGraph(chapterName) {
   });
   const sorted = Object.keys(secMap).map(function (k) { return secMap[k]; })
     .sort(function (a, b) { return a.order - b.order || a.name.localeCompare(b.name, 'zh'); });
-  let x = 0, y = 0, rowH = 0;
-  const boxes = [];
-  sorted.forEach(function (sec) {
+  const sections = sorted.map(function (sec) {
     sec.notes.sort(function (a, b) {
       const ao = Number(a.ref.section_order) || 99, bo = Number(b.ref.section_order) || 99;
       if (ao !== bo) return ao - bo;
       return a.label.localeCompare(b.label, 'zh');
     });
-    const count = sec.notes.length;
-    const cols = count <= 1 ? 1 : Math.min(5, Math.max(2, Math.ceil(Math.sqrt(count * 1.3))));
-    const rows = Math.ceil(count / cols);
-    const boxW = padX * 2 + cols * cellW + (cols - 1) * gapX;
-    const boxH = padTop + rows * cellH + (rows - 1) * gapY + padBottom;
-    if (x > 0 && x + boxW > maxRowW) { x = 0; y += rowH + boxGap; rowH = 0; }
-    const box = {
-      title: sec.name, count: count, x: x, y: y, w: boxW, h: boxH,
-      cols: cols, cellW: cellW
-    };
-    boxes.push(box);
-    sec.notes.forEach(function (node, i) {
-      const c = i % cols, r = Math.floor(i / cols);
-      node.x = box.x + padX + c * (cellW + gapX) + cellW / 2;
-      node.y = box.y + padTop + r * (cellH + gapY) + 20;
-      node._box = box;
-    });
-    x += boxW + boxGap;
-    if (boxH > rowH) rowH = boxH;
+    return { name: sec.name, count: sec.notes.length, notes: sec.notes };
   });
-  let maxW = 1, maxH = 1;
-  boxes.forEach(function (b) {
-    if (b.x + b.w > maxW) maxW = b.x + b.w;
-    if (b.y + b.h > maxH) maxH = b.y + b.h;
-  });
+
+  // 章节内仍用原来的力导向关系图：圆点 = 知识点，连线 = 关联。
+  // 小节只用于初始方位（同小节先聚在一起）和右侧概览，不再画成方框。
+  let seed = 20261219;
+  function rnd() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
   nodes.forEach(function (n) {
-    n.r = 4.5 + Math.min(5.5, Math.sqrt(n.degree + n.qcount * 0.5) * 1.5);
+    n.r = 4.5 + Math.min(6, Math.sqrt(n.degree + n.qcount * 0.5) * 1.6);
+  });
+  sections.forEach(function (sec, si) {
+    const base = (si / Math.max(1, sections.length)) * Math.PI * 2;
+    const span = Math.min(1.2, (Math.PI * 2 / Math.max(1, sections.length)) * 0.72);
+    sec.notes.forEach(function (node, i) {
+      const ang = base + (sec.notes.length > 1 ? (i / (sec.notes.length - 1) - 0.5) * span : 0) + (rnd() - 0.5) * 0.12;
+      const rad = 42 + Math.sqrt(i + 1) * 24 + (rnd() - 0.5) * 10;
+      node.x = Math.cos(ang) * rad;
+      node.y = Math.sin(ang) * rad;
+      node.vx = 0;
+      node.vy = 0;
+      node._secIndex = si;
+    });
+  });
+  const iterations = 260;
+  for (let t = 0; t < iterations; t++) {
+    const alpha = 0.32 * (1 - t / iterations) + 0.025;
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      for (let j = i + 1; j < nodes.length; j++) {
+        const b = nodes[j];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let d2 = dx * dx + dy * dy;
+        if (d2 < 0.01) {
+          dx = (rnd() - 0.5) * 2;
+          dy = (rnd() - 0.5) * 2;
+          d2 = dx * dx + dy * dy + 0.01;
+        }
+        if (d2 > 160000) continue;
+        const d = Math.sqrt(d2);
+        const f = 3600 / d2;
+        a.vx -= (dx / d) * f;
+        a.vy -= (dy / d) * f;
+        b.vx += (dx / d) * f;
+        b.vy += (dy / d) * f;
+      }
+    }
+    for (let i = 0; i < edges.length; i++) {
+      const e = edges[i], a = nodeById[e.a], b = nodeById[e.b];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+      const f = (d - 78) * 0.024;
+      const fx = (dx / d) * f, fy = (dy / d) * f;
+      a.vx += fx; a.vy += fy;
+      b.vx -= fx; b.vy -= fy;
+    }
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      n.vx -= n.x * 0.011;
+      n.vy -= n.y * 0.011;
+      n.x += n.vx * alpha;
+      n.y += n.vy * alpha;
+      n.vx *= 0.72;
+      n.vy *= 0.72;
+    }
+  }
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  nodes.forEach(function (n) {
+    if (n.x - n.r < minX) minX = n.x - n.r;
+    if (n.x + n.r > maxX) maxX = n.x + n.r;
+    if (n.y - n.r < minY) minY = n.y - n.r;
+    if (n.y + n.r > maxY) maxY = n.y + n.r;
   });
   return {
-    nodes: nodes, edges: edges, nodeById: nodeById, boxes: boxes,
-    bounds: { minX: -16, maxX: maxW + 16, minY: -16, maxY: maxH + 16 },
+    nodes: nodes, edges: edges, nodeById: nodeById,
+    sections: sections.map(function (s) { return { name: s.name, count: s.count }; }),
+    bounds: { minX: minX - 18, maxX: maxX + 18, minY: minY - 18, maxY: maxY + 18 },
     chapterMode: true, chapter: chapterName
   };
 }
@@ -373,7 +417,10 @@ function renderChapterGraphView() {
   const g = buildChapterGraph(chapter);
   const qCount = questions.filter(function (q) { return q.chapter === chapter; }).length;
   const countCat = function (c) { return g.nodes.filter(function (n) { return n.cat === c; }).length; };
-  const sectionCount = g.boxes.length;
+  const sectionCount = (g.sections || []).length;
+  const sectionHtml = (g.sections || []).map(function (s) {
+    return '<span class="graph-section-chip">' + escapeHtml(s.name) + ' <em>' + s.count + '</em></span>';
+  }).join('');
   app.innerHTML =
     hero('知识图谱 · 章节图谱', chapter, '只展示本章知识点，按小节分块排布；题目放在右侧面板，点击节点查看掌握状态、相关题目与相邻知识点。') +
     '<section class="toolbar graph-toolbar">' +
@@ -396,7 +443,7 @@ function renderChapterGraphView() {
       '<div class="graph-stage"><div class="graph-canvas-wrap graph-canvas-chapter">' +
         '<canvas id="graph-canvas" aria-label="章节知识图谱"></canvas>' +
         '<div class="graph-tip" id="graph-tip"></div>' +
-        '<div class="graph-hint">方块 = 小节 · 圆点 = 知识点 · 单击查看相关题目 · 双击打开笔记</div>' +
+        '<div class="graph-hint">圆点 = 知识点 · 连线 = 关联 · 拖动换位置 · 单击查看相关题目 · 双击打开笔记</div>' +
       '</div></div>' +
       '<aside class="graph-side">' +
         '<div class="graph-card" id="g-search-card" style="display:none"><h3>搜索结果</h3><div class="graph-search-results" id="g-search-results"></div></div>' +
@@ -406,7 +453,8 @@ function renderChapterGraphView() {
             '<li><span class="legend-dot method"></span>方法<span class="legend-count">' + countCat('方法') + '</span></li>' +
             '<li><span class="legend-dot case"></span>案例<span class="legend-count">' + countCat('案例') + '</span></li>' +
           '</ul>' +
-          '<p class="graph-note">知识点共 ' + g.nodes.length + ' 个，按 ' + sectionCount + ' 个小节分区。题目不画入主图；点击知识点后，在下方“节点信息”里查看相关题目和相邻知识点。</p>' +
+          '<div class="graph-chapter-sections">' + sectionHtml + '</div>' +
+          '<p class="graph-note">知识点共 ' + g.nodes.length + ' 个，分布在 ' + sectionCount + ' 个小节。圆点大小表示关联多少；题目不画入主图，点击知识点后在下方“节点信息”里查看相关题目和相邻知识点。</p>' +
         '</div>' +
         '<div class="graph-card" id="g-info"></div>' +
       '</aside>' +
@@ -819,25 +867,16 @@ function setupGraphCanvas(g) {
       const r = Math.max(3, n.r * Math.sqrt(view.scale));
       let text = n.label;
       if (g.chapterMode) {
-        const cellW = n._box ? n._box.cellW : 120;
-        const maxW = Math.max(64, (cellW - 8) * view.scale);
-        text = fitLabel(text, maxW);
+        if (text.length > 26) text = text.slice(0, 25) + '…';
       } else {
         if (text.length > 24) text = text.slice(0, 23) + '…';
       }
       const tw = measureText(text);
-      let lx, ly, box;
-      if (g.chapterMode) {
-        lx = p.x - tw / 2;
-        lx = Math.max(4, Math.min(lx, width - 4 - tw));
-        ly = p.y + r + 10;
-        box = { x1: lx - 3, y1: ly - 8, x2: lx + tw + 3, y2: ly + 8 };
-      } else {
-        lx = p.x + r + 4;
-        if (lx + tw > width - 6) lx = p.x - r - 4 - tw;
-        ly = p.y;
-        box = { x1: lx - 3, y1: ly - 9, x2: lx + tw + 3, y2: ly + 9 };
-      }
+      const lxBase = p.x + r + 4;
+      const lxLeft = p.x - r - 4 - tw;
+      const lx = (lxBase + tw > width - 6) ? lxLeft : lxBase;
+      const ly = p.y;
+      const box = { x1: lx - 3, y1: ly - 9, x2: lx + tw + 3, y2: ly + 9 };
       if (!isEnd) {
         let overlaps = false;
         for (let k = 0; k < labelBoxes.length; k++) {
@@ -880,7 +919,7 @@ function setupGraphCanvas(g) {
     const hit = hitNode(p.x, p.y);
     if (hit) {
       const w = toWorld(p.x, p.y);
-      drag = { type: 'node', node: hit, offsetX: w.x - hit.x, offsetY: w.y - hit.y, startX: p.x, startY: p.y, moved: false, fixed: !!g.chapterMode };
+      drag = { type: 'node', node: hit, offsetX: w.x - hit.x, offsetY: w.y - hit.y, startX: p.x, startY: p.y, moved: false, fixed: false };
       graphState.selected = hit.id;
       updateInfo();
       draw();
