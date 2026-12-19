@@ -1,4 +1,4 @@
-const SW_VERSION = '20261219-graph-levels';
+const SW_VERSION = '20261219-graph-back';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 

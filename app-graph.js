@@ -201,6 +201,8 @@ function graphModeBar(active) {
 }
 
 function bindGraphModeButtons() {
+  const backBtn = app.querySelector('#g-back-map');
+  if (backBtn) backBtn.addEventListener('click', graphBackToMap);
   app.querySelectorAll('[data-gmode]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       graphState.mode = btn.getAttribute('data-gmode') === 'all' ? 'all' : 'chapters';
@@ -215,6 +217,17 @@ function bindGraphModeButtons() {
       renderGraphView();
     });
   });
+}
+
+function graphBackToMap() {
+  graphState.mode = 'chapters';
+  graphState.chapter = '';
+  graphState.selected = null;
+  graphState.search = '';
+  graphState.filter = 'all';
+  graphState.view.fitted = false;
+  renderGraphView();
+  window.scrollTo(0, 0);
 }
 
 function graphOpenChapter(chapterName) {
@@ -639,7 +652,9 @@ function renderChapterGraphView() {
   app.innerHTML =
     hero('知识图谱 · 章节图谱', chapter, '只展示本章知识点，按小节分块排布；题目放在右侧面板，点击节点查看掌握状态、相关题目与相邻知识点。') +
     '<section class="toolbar graph-toolbar">' +
-      '<div class="graph-mode-row">' + graphModeBar('chapters') +
+      '<div class="graph-mode-row">' +
+        '<button class="btn graph-back-btn" id="g-back-map" type="button" title="返回章节地图">← 返回章节地图</button>' +
+        graphModeBar('chapters') +
         '<span class="graph-crumb">' + escapeHtml(chapter) + ' · ' + g.nodes.length + ' 个知识点 · ' + qCount + ' 道题 · ' + sectionCount + ' 个小节</span>' +
       '</div>' +
       '<div class="toolbar-row">' +
