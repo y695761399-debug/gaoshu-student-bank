@@ -5,12 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="《高等数学》学生题库：175 道题，含答案、详细解析、做题思路与同类题型规律，配套 163 篇知识点讲解笔记。">
   <title>《高等数学》学生题库</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
   <script>
     (function () {
       var host = location.hostname;
       var online = location.protocol === 'https:' && host === 'y695761399-debug.github.io';
-      var commit = '715f01540b9293bffb0c5bbe07858bea661bfafa';
-      var ver = '20261219-collect-a2';
+      var commit = '@@GAOSHU_COMMIT@@';
+      var ver = '20261219-perf';
       window.__GAOSHU_VER__ = ver;
       window.__GAOSHU_BASE__ = online
         ? 'https://cdn.jsdelivr.net/gh/y695761399-debug/gaoshu-student-bank@' + commit + '/'
@@ -160,27 +162,28 @@
           tryNext();
         });
       }
-      load('data.js?v=' + ver).then(function (ok) {
-        if (!ok) {
+      var coreFiles = ['data.js', 'storage.js'];
+      var parallelFiles = [
+        'app.js', 'app-views.js', 'app-sidebar.js', 'app-notes.js',
+        'app-exam.js', 'app-review.js', 'app-upload.js', 'app-collect.js', 'app-ai.js', 'app-ui.js',
+        'data_qhtml.js'
+      ];
+      Promise.all(coreFiles.map(function (file) { return load(file + '?v=' + ver); })).then(function (coreOk) {
+        if (!coreOk[0]) {
           document.getElementById('app').innerHTML = '<div class="empty-state"><strong>数据加载失败</strong>请检查网络后刷新页面。</div>';
           return;
         }
-        return load('storage.js?v=' + ver).then(function (stored) {
-          if (!stored) {
-            document.getElementById('app').innerHTML = '<div class="empty-state"><strong>存储模块加载失败</strong>请检查网络后刷新页面。</div>';
+        if (!coreOk[1]) {
+          document.getElementById('app').innerHTML = '<div class="empty-state"><strong>存储模块加载失败</strong>请检查网络后刷新页面。</div>';
+          return;
+        }
+        // 模块之间只定义函数、互不立即调用，可以并行下载；主入口最后加载并启动。
+        return Promise.all(parallelFiles.map(function (file) { return load(file + '?v=' + ver); })).then(function (parallelOk) {
+          if (parallelOk.indexOf(false) >= 0) {
+            document.getElementById('app').innerHTML = '<div class="empty-state"><strong>页面模块加载失败</strong>请检查网络后刷新页面重试。</div>';
             return;
           }
-          var appFiles = [
-            'app.js', 'app-views.js', 'app-sidebar.js', 'app-notes.js',
-            'app-exam.js', 'app-review.js', 'app-upload.js', 'app-collect.js', 'app-ai.js', 'app-ui.js', 'app-main.js'
-          ];
-          var chain = Promise.resolve(true);
-          appFiles.forEach(function (file) {
-            chain = chain.then(function (ok) {
-              return ok ? load(file + '?v=' + ver) : false;
-            });
-          });
-          return chain.then(function (ok) {
+          return load('app-main.js?v=' + ver).then(function (ok) {
             if (!ok) {
               document.getElementById('app').innerHTML = '<div class="empty-state"><strong>页面模块加载失败</strong>请检查网络后刷新页面重试。</div>';
             }

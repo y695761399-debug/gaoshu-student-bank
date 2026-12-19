@@ -126,6 +126,8 @@ function render() {
 
 function init() {
   if (window.__GAOSHU_BOOT_ERROR__) return;
+  // 题干 HTML 可能随首屏并行预载，进入应用时合并到题目对象
+  if (window.GAOSHU_QUESTION_HTML && typeof mergeQuestionHtml === 'function') mergeQuestionHtml();
   if (!location.hash) {
     try { history.replaceState(null, '', '#/questions'); } catch (e) { location.hash = '#/questions'; }
   }
@@ -322,11 +324,11 @@ function init() {
     renderSidebar(parseRoute());
     render();
   });
-  // 首屏渲染完成后在空闲时预取答案与笔记正文，避免后续点击等待
+  // 首屏渲染完成并让用户先看到内容后，再预取答案与笔记正文，避免和首屏抢带宽/主线程
   setTimeout(function () {
     ensureAnswersLoaded();
     ensureNotesBodyLoaded();
-  }, 600);
+  }, 1500);
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

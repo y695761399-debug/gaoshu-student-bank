@@ -98,7 +98,7 @@ function renderSidebar(route) {
       const headLink = g.id === '_none'
         ? '<span class="tree-link tree-link-plain">' + headInner + '</span>'
         : '<a class="tree-link' + (ruleActive ? ' active' : '') + '" href="#/rule/' + encodeURIComponent(g.id) + '" title="' + escapeHtml(g.title) + '">' + headInner + '</a>';
-      const items = g.qs.map(function (q) {
+      const items = ropen ? g.qs.map(function (q) {
         if (q.isUpload) {
           const a = route.name === 'upload' && route.id === q.uploadId;
           return '<div class="tree-row tree-qrow">' +
@@ -123,7 +123,7 @@ function renderSidebar(route) {
             '<span class="q-lv levdot-' + lv + '" title="Lv.' + lv + '"></span>' +
           '</a>' +
         '</div>';
-      }).join('');
+      }).join('') : '';
       return '<div class="tree-branch qrule-branch' + (ropen ? ' open' : '') + '">' +
         '<div class="tree-row">' +
           '<button type="button" class="tree-chevron" data-toggle="' + escapeHtml(rkey) + '" aria-expanded="' + ropen + '" aria-label="展开或收起' + escapeHtml(g.title) + '">' + (ropen ? '▾' : '▸') + '</button>' +
@@ -138,7 +138,7 @@ function renderSidebar(route) {
         '<a class="tree-link' + (chActive ? ' active' : '') + '" href="#/questions?ch=' + encodeURIComponent(ch) + '" data-side-chapter="' + escapeHtml(ch) + '" title="' + escapeHtml(label) + '"><span class="tree-text">' + escapeHtml(label) + '</span><span class="tree-count">' + qs.length + (qs.length !== allQs.length ? '/' + allQs.length : '') + '</span></a>' +
       '</div>' +
       '<div class="tree-children">' +
-        groupHtml +
+        (open ? groupHtml : '') +
       '</div>' +
     '</div>';
   });
@@ -155,10 +155,10 @@ function renderSidebar(route) {
         '<a class="tree-link' + (partActive ? ' active' : '') + '" href="#/notes" data-side-part="' + escapeHtml(part) + '" title="' + escapeHtml(part) + '"><span class="tree-text">' + escapeHtml(part) + '</span><span class="tree-count">' + ns.length + '</span></a>' +
       '</div>' +
       '<div class="tree-children">' +
-        ns.map(function (n) {
+        (open ? ns.map(function (n) {
           const a = route.name === 'note' && route.id === n.id;
           return '<a class="tree-link' + (a ? ' active' : '') + '" href="#/note/' + encodeURIComponent(n.id) + '" title="' + escapeHtml(n.title) + '"><span class="tree-text">' + escapeHtml(n.title) + '</span></a>';
-        }).join('') +
+        }).join('') : '') +
       '</div>' +
     '</div>';
   }).join('');
