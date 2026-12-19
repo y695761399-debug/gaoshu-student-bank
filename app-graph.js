@@ -237,12 +237,99 @@ function graphChapterCardHtml(ch) {
     '</button>';
 }
 
+const CHAPTER_ORB_PALETTES = [
+  ['#f7e8c8', '#e9c98f', '#6f4718'],
+  ['#e3f3ee', '#bfe3d8', '#1f5f56'],
+  ['#e6effb', '#c5daf5', '#2a5a92'],
+  ['#fbeee5', '#f0d2bf', '#8a4526'],
+  ['#efe9fa', '#dccff2', '#543a84'],
+  ['#e9f4e1', '#cfe7c1', '#3f6a35'],
+  ['#fdf0e3', '#f3d6b7', '#7e5222'],
+  ['#e4f2f5', '#c2e1e7', '#2d6570'],
+  ['#f4ece7', '#e6d3ca', '#70483c'],
+  ['#eef0f6', '#d6dbea', '#414c70'],
+  ['#f3eaf1', '#e4d0e0', '#6f3f61']
+];
+
+function graphChapterOrbHtml(ch, idx) {
+  const empty = !ch.notes.length;
+  const search = [ch.name, ch.sections.map(function (s) { return s.name; }).join(' '),
+    ch.notes.map(function (n) { return n.title + ' ' + (n.tags || []).join(' '); }).join(' ')].join(' ').toLowerCase();
+  const size = empty ? 108 : Math.round(112 + Math.min(72, Math.sqrt(ch.notes.length) * 8.5));
+  const pal = CHAPTER_ORB_PALETTES[idx % CHAPTER_ORB_PALETTES.length];
+  const offsets = [16, -8, 20, 4, -12, 18, 8, -6, 14, 0, -16];
+  const floats = [6.4, 7.1, 5.8, 6.8, 7.4, 6.1, 6.9, 7.3, 5.9, 6.6, 7.0];
+  const meta = ch.notes.length
+    ? (ch.notes.length + ' 个知识点 · ' + (ch.qCount ? ch.qCount + ' 道题' : '暂无题目'))
+    : '等待补充内容';
+  const sub = ch.notes.length
+    ? ['概念 ' + ch.cats['概念'], '方法 ' + ch.cats['方法'], '案例 ' + ch.cats['案例']]
+        .filter(function (s) { return !/ 0$/.test(s); }).join(' · ')
+    : '';
+  const style = '--size:' + size + 'px;--c1:' + pal[0] + ';--c2:' + pal[1] + ';--orb-ink:' + pal[2] +
+    ';--delay:-' + (idx * 0.62).toFixed(1) + 's;--float:' + floats[idx % floats.length] +
+    's;--offset:' + offsets[idx % offsets.length] + 'px;';
+  return '<div class="chapter-orb-wrap" style="' + style + '">' +
+    '<button type="button" class="chapter-orb' + (empty ? ' empty' : '') + (ch.notes.length >= 12 ? ' has-sub' : '') + '" data-gchapter="' + escapeHtml(ch.name) +
+      '" data-search="' + escapeHtml(search) + '"' + (empty ? ' disabled' : '') +
+      ' aria-label="' + escapeHtml(ch.name + '，' + ch.notes.length + ' 个知识点，' + ch.qCount + ' 道题') + '">' +
+      '<span class="orb-index">' + (ch.index < 10 ? '0' + ch.index : ch.index) + '</span>' +
+      '<span class="orb-name">' + escapeHtml(ch.name) + '</span>' +
+      '<span class="orb-meta">' + escapeHtml(meta) + '</span>' +
+      (sub ? '<span class="orb-sub">' + escapeHtml(sub) + '</span>' : '') +
+    '</button></div>';
+}
+
+function graphChapterPreviewHtml(ch) {
+  const empty = !ch.notes.length;
+  const pal = CHAPTER_ORB_PALETTES[(ch.index - 1) % CHAPTER_ORB_PALETTES.length];
+  const catPills = ['概念', '方法', '案例'].map(function (cat) {
+    if (!ch.cats[cat]) return '';
+    return '<span class="graph-cat-pill cat-' + catClass(cat) + '"><i></i>' + cat + ' ' + ch.cats[cat] + '</span>';
+  }).join('');
+  const sectionHtml = ch.sections.slice(0, 8).map(function (s) {
+    return '<span class="graph-section-chip">' + escapeHtml(s.name) + '<em>' + s.count + '</em></span>';
+  }).join('') + (ch.sections.length > 8 ? '<span class="graph-section-chip more">+' + (ch.sections.length - 8) + ' 个小节</span>' : '');
+  let masteryHtml = '';
+  if (ch.qCount) {
+    const segments = [
+      ['mastered', ch.master.mastered], ['fuzzy', ch.master.fuzzy],
+      ['unknown', ch.master.unknown], ['none', ch.master.none]
+    ].filter(function (x) { return x[1] > 0; }).map(function (x) {
+      return '<i class="' + x[0] + '" style="width:' + (x[1] / ch.qCount * 100) + '%"></i>';
+    }).join('');
+    masteryHtml = '<span class="graph-chapter-mastery-row"><span class="graph-chapter-mastery">' + segments + '</span>' +
+      '<span class="graph-chapter-mastery-text">会了 ' + ch.master.mastered + ' · 不太熟 ' + ch.master.fuzzy +
+      ' · 不会 ' + ch.master.unknown + ' · 未做 ' + ch.master.none + '</span></span>';
+  }
+  return '<div class="chapter-preview-head">' +
+      '<span class="chapter-preview-index" style="background:linear-gradient(145deg,' + pal[0] + ',' + pal[1] + ');color:' + pal[2] + '">' +
+        (ch.index < 10 ? '0' + ch.index : ch.index) + '</span>' +
+      '<div><p class="chapter-preview-eyebrow">章节预览</p><h3 class="chapter-preview-title">' + escapeHtml(ch.name) + '</h3></div>' +
+    '</div>' +
+    '<p class="chapter-preview-desc">' + (empty
+      ? '这一章暂时还没有知识点，可以先在 Obsidian 里补充，再重新构建网站。'
+      : '共 ' + ch.notes.length + ' 个知识点、' + ch.qCount + ' 道题；点击气泡或下方按钮进入本章知识图谱。') + '</p>' +
+    '<div class="chapter-preview-stats">' +
+      '<span><b>' + ch.notes.length + '</b> 个知识点</span>' +
+      '<span><b>' + ch.qCount + '</b> 道题</span>' +
+      '<span><b>' + ch.sections.length + '</b> 个小节</span>' +
+      (ch.weak ? '<span class="chapter-preview-weak">薄弱 ' + ch.weak + ' 道</span>' : '') +
+    '</div>' +
+    '<div class="graph-chapter-pills">' + catPills + '</div>' +
+    (masteryHtml ? '<div class="chapter-preview-mastery">' + masteryHtml + '</div>' : '') +
+    '<p class="graph-info-sub">本章小节</p>' +
+    '<div class="graph-chapter-sections">' + (sectionHtml || '<span class="graph-section-empty">暂无知识点</span>') + '</div>' +
+    '<button type="button" class="btn btn-primary chapter-preview-go" data-gchapter="' + escapeHtml(ch.name) + '"' +
+      (empty ? ' disabled' : '') + '>' + (empty ? '等待补充内容' : '进入本章知识图谱 →') + '</button>';
+}
+
 function renderChapterMapView() {
   const cards = graphChapterCards();
   const noteTotal = cards.reduce(function (s, c) { return s + c.notes.length; }, 0);
   const qTotal = cards.reduce(function (s, c) { return s + c.qCount; }, 0);
   app.innerHTML =
-    hero('知识图谱 · 章节地图', '《高等数学》章节地图', '先选一个章节，再进入这一章的知识图谱。题目和上传题不会混进主图，先看知识结构，再看题目。') +
+    hero('知识图谱 · 章节星图', '《高等数学》章节地图', '每个气泡是一章：悬停预览本章概况，点击进入本章知识图谱。题目和上传题不会混进主图，先看知识结构，再看题目。') +
     '<div class="graph-mode-row">' + graphModeBar('chapters') + '</div>' +
     '<section class="toolbar graph-toolbar">' +
       '<div class="toolbar-row">' +
@@ -250,39 +337,76 @@ function renderChapterMapView() {
         '<span class="graph-map-count" id="g-map-count"></span>' +
       '</div>' +
     '</section>' +
-    '<div class="graph-chapter-grid" id="g-chapter-grid">' + cards.map(graphChapterCardHtml).join('') + '</div>' +
-    '<div class="empty-state" id="g-map-empty" hidden>没有找到匹配的章节或知识点，换个关键词试试。</div>';
+    '<div class="chapter-constellation-layout">' +
+      '<section class="chapter-constellation" aria-label="章节星图">' +
+        '<div class="chapter-orb-cloud" id="g-chapter-grid">' + cards.map(graphChapterOrbHtml).join('') + '</div>' +
+        '<div class="empty-state" id="g-map-empty" hidden>没有找到匹配的章节或知识点，换个关键词试试。</div>' +
+        '<p class="chapter-constellation-hint" id="g-map-hint">把鼠标移到气泡上预览本章概况，点击气泡进入本章知识图谱。</p>' +
+      '</section>' +
+      '<aside class="chapter-preview" id="g-chapter-preview" aria-live="polite"></aside>' +
+    '</div>';
   window.scrollTo(0, 0);
   bindGraphModeButtons();
   const grid = document.getElementById('g-chapter-grid');
+  const previewEl = document.getElementById('g-chapter-preview');
   const searchEl = document.getElementById('g-map-search');
   const countEl = document.getElementById('g-map-count');
   const emptyEl = document.getElementById('g-map-empty');
-  function filterCards() {
+  const hintEl = document.getElementById('g-map-hint');
+  let previewName = '';
+  function setPreview(name) {
+    if (!name || name === previewName) return;
+    const ch = cards.filter(function (c) { return c.name === name; })[0];
+    if (!ch) return;
+    previewName = name;
+    previewEl.innerHTML = graphChapterPreviewHtml(ch);
+  }
+  function filterOrbs() {
     const q = graphState.mapSearch.trim().toLowerCase();
     let shown = 0;
-    Array.prototype.forEach.call(grid.querySelectorAll('.graph-chapter-card'), function (card) {
-      const hit = !q || card.getAttribute('data-search').indexOf(q) >= 0;
-      card.hidden = !hit;
-      if (hit) shown++;
+    let first = '';
+    Array.prototype.forEach.call(grid.querySelectorAll('.chapter-orb-wrap'), function (wrap) {
+      const orb = wrap.querySelector('.chapter-orb');
+      const hit = !q || orb.getAttribute('data-search').indexOf(q) >= 0;
+      wrap.hidden = !hit;
+      if (hit) {
+        shown++;
+        if (!first && !orb.disabled) first = orb.getAttribute('data-gchapter');
+      }
     });
     countEl.textContent = q
       ? ('显示 ' + shown + ' / ' + cards.length + ' 个章节（共 ' + noteTotal + ' 个知识点）')
       : (cards.length + ' 个章节 · ' + noteTotal + ' 个知识点 · ' + qTotal + ' 道题');
     emptyEl.hidden = shown > 0;
+    hintEl.hidden = shown === 0;
+    if (q && first) setPreview(first);
   }
   if (searchEl) {
-    searchEl.addEventListener('input', function () { graphState.mapSearch = searchEl.value; filterCards(); });
+    searchEl.addEventListener('input', function () { graphState.mapSearch = searchEl.value; filterOrbs(); });
     searchEl.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { searchEl.value = ''; graphState.mapSearch = ''; filterCards(); }
+      if (e.key === 'Escape') { searchEl.value = ''; graphState.mapSearch = ''; filterOrbs(); }
     });
   }
-  grid.addEventListener('click', function (e) {
-    const card = e.target.closest ? e.target.closest('[data-gchapter]') : null;
-    if (!card || card.disabled) return;
-    graphOpenChapter(card.getAttribute('data-gchapter'));
+  grid.addEventListener('mouseover', function (e) {
+    const orb = e.target.closest ? e.target.closest('.chapter-orb') : null;
+    if (orb) setPreview(orb.getAttribute('data-gchapter'));
   });
-  filterCards();
+  grid.addEventListener('focusin', function (e) {
+    const orb = e.target.closest ? e.target.closest('.chapter-orb') : null;
+    if (orb) setPreview(orb.getAttribute('data-gchapter'));
+  });
+  grid.addEventListener('click', function (e) {
+    const orb = e.target.closest ? e.target.closest('[data-gchapter]') : null;
+    if (!orb || orb.disabled) return;
+    graphOpenChapter(orb.getAttribute('data-gchapter'));
+  });
+  previewEl.addEventListener('click', function (e) {
+    const go = e.target.closest ? e.target.closest('[data-gchapter]') : null;
+    if (!go || go.disabled) return;
+    graphOpenChapter(go.getAttribute('data-gchapter'));
+  });
+  setPreview((cards.filter(function (c) { return c.notes.length; })[0] || cards[0]).name);
+  filterOrbs();
 }
 
 function buildChapterGraph(chapterName) {

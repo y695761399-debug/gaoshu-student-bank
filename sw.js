@@ -1,4 +1,4 @@
-const SW_VERSION = '20261219-graph-force';
+const SW_VERSION = '20261219-graph-orbs';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 
