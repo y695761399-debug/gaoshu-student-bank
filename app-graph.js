@@ -11,6 +11,7 @@ const graphState = {
   labelsAll: false,
   search: '',
   selected: null,
+  selectedCaseFor: '',
   view: { scale: 1, tx: 0, ty: 0, fitted: false }
 };
 let graphData = null;
@@ -61,6 +62,8 @@ function buildGraphData() {
   function addNode(node) {
     node.degree = 0;
     node.adj = {};
+    node.caseFor = '';
+    node.hasCases = false;
     nodes.push(node);
     nodeById[node.id] = node;
   }
@@ -99,6 +102,8 @@ function buildGraphData() {
     if (!m) return;
     addEdge(n.id, m.id, 'case');
     caseMethod[n.id] = m.id;
+    nodeById[n.id].caseFor = m.id;
+    nodeById[m.id].hasCases = true;
   });
   questions.forEach(function (q) {
     (q.kps || []).forEach(function (id) { addEdge(q.id, id, 'question'); });
@@ -177,16 +182,41 @@ function buildGraphData() {
   return graphData;
 }
 
+function graphCaseRevealAllowed() {
+  return graphState.filter === 'all' || graphState.filter === '方法';
+}
+
+function graphCaseShownFor(n) {
+  if (n.kind !== 'note' || n.cat !== '案例') return true;
+  if (graphState.filter === '案例') return true;
+  if (!graphCaseRevealAllowed()) return false;
+  const owner = graphState.selected ? (graphState.selectedCaseFor || graphState.selected) : '';
+  return !!owner && n.caseFor === owner;
+}
+
 function graphNodeVisible(n) {
   if (graphState.filter !== 'all') {
     if (graphState.filter === 'question') {
       if (n.kind !== 'question') return false;
+    } else if (graphState.filter === '案例') {
+      if (n.kind !== 'note' || (n.cat !== '案例' && n.cat !== '方法')) return false;
+    } else if (graphState.filter === '方法') {
+      if (n.kind !== 'note' || (n.cat !== '方法' && n.cat !== '案例')) return false;
     } else if (n.kind !== 'note' || n.cat !== graphState.filter) {
       return false;
     }
   }
+  if (n.kind === 'note' && n.cat === '案例' && !graphCaseShownFor(n)) return false;
   if (graphState.hideOrphans && n.kind === 'question' && n.degree === 0) return false;
   return true;
+}
+
+// 默认不显示案例，但取景时为它们预留位置，点方法展开时不会跑到画布外
+function graphFitNodeVisible(n) {
+  if (n.kind === 'note' && n.cat === '案例' && graphState.filter !== '概念' && graphState.filter !== 'question') {
+    return true;
+  }
+  return graphNodeVisible(n);
 }
 
 function graphFilterChip(value, label, count) {
@@ -208,6 +238,7 @@ function bindGraphModeButtons() {
       graphState.mode = btn.getAttribute('data-gmode') === 'all' ? 'all' : 'chapters';
       graphState.chapter = '';
       graphState.selected = null;
+      graphState.selectedCaseFor = '';
       graphState.search = '';
       graphState.mapSearch = '';
       graphState.filter = 'all';
@@ -223,6 +254,7 @@ function graphBackToMap() {
   graphState.mode = 'chapters';
   graphState.chapter = '';
   graphState.selected = null;
+  graphState.selectedCaseFor = '';
   graphState.search = '';
   graphState.filter = 'all';
   graphState.view.fitted = false;
@@ -234,6 +266,7 @@ function graphOpenChapter(chapterName) {
   graphState.mode = 'chapter';
   graphState.chapter = chapterName;
   graphState.selected = null;
+  graphState.selectedCaseFor = '';
   graphState.search = '';
   graphState.filter = 'all';
   graphState.view.fitted = false;
@@ -497,7 +530,8 @@ function buildChapterGraph(chapterName) {
     if (!isNaN(o) && o < secMap[sec].order) secMap[sec].order = o;
     const node = {
       id: n.id, label: n.title, kind: 'note', cat: n.category, ref: n,
-      degree: 0, adj: {}, x: 0, y: 0, r: 5, qcount: 0, related: []
+      degree: 0, adj: {}, x: 0, y: 0, r: 5, qcount: 0, related: [],
+      caseFor: '', hasCases: false
     };
     nodes.push(node);
     nodeById[n.id] = node;
@@ -531,6 +565,8 @@ function buildChapterGraph(chapterName) {
     if (!m) return;
     addEdge(n.id, m.id, 'case');
     caseMethod[n.id] = m.id;
+    nodeById[n.id].caseFor = m.id;
+    nodeById[m.id].hasCases = true;
   });
   nodes.forEach(function (node) {
     try {
@@ -673,7 +709,8 @@ function renderChapterGraphView() {
       '<div class="graph-stage"><div class="graph-canvas-wrap graph-canvas-chapter">' +
         '<canvas id="graph-canvas" aria-label="章节知识图谱"></canvas>' +
         '<div class="graph-tip" id="graph-tip"></div>' +
-        '<div class="graph-hint">圆点 = 知识点（概念 &gt; 方法 &gt; 案例） · 虚线 = 案例挂靠方法 · 拖动换位置 · 单击查看 · 双击打开</div>' +
+        '<div class="graph-node-pop" id="graph-node-pop" hidden></div>' +
+        '<div class="graph-hint">圆点 = 知识点（概念 &gt; 方法 &gt; 案例） · 点方法展开案例 · 虚线 = 案例挂靠方法 · 单击查看 · 双击打开</div>' +
       '</div></div>' +
       '<aside class="graph-side">' +
         '<div class="graph-card" id="g-search-card" style="display:none"><h3>搜索结果</h3><div class="graph-search-results" id="g-search-results"></div></div>' +
@@ -684,7 +721,7 @@ function renderChapterGraphView() {
             '<li><span class="legend-dot case"></span>案例<span class="legend-count">' + countCat('案例') + '</span></li>' +
           '</ul>' +
           '<div class="graph-chapter-sections">' + sectionHtml + '</div>' +
-          '<p class="graph-note">知识点共 ' + g.nodes.length + ' 个，分布在 ' + sectionCount + ' 个小节。圆点大小随类型分层：概念最大、方法第二、案例最小；每个案例用小圆点连在对应方法旁。题目不画入主图，点击知识点后在下方“节点信息”里查看相关题目和相邻知识点。</p>' +
+          '<p class="graph-note">知识点共 ' + g.nodes.length + ' 个，分布在 ' + sectionCount + ' 个小节。圆点大小随类型分层：概念最大、方法第二、案例最小；每个案例用小圆点连在对应方法旁，默认隐藏，点方法展开。题目不画入主图，点击知识点后在下方“节点信息”里查看相关题目和相邻知识点。</p>' +
         '</div>' +
         '<div class="graph-card" id="g-info"></div>' +
       '</aside>' +
@@ -733,7 +770,8 @@ function renderAllGraphView() {
       '<div class="graph-stage"><div class="graph-canvas-wrap">' +
         '<canvas id="graph-canvas" aria-label="知识图谱"></canvas>' +
         '<div class="graph-tip" id="graph-tip"></div>' +
-        '<div class="graph-hint">圆点按概念 &gt; 方法 &gt; 案例分层 · 虚线 = 案例挂靠方法 · 拖动平移 · 滚轮缩放 · 单击查看</div>' +
+        '<div class="graph-node-pop" id="graph-node-pop" hidden></div>' +
+        '<div class="graph-hint">圆点按概念 &gt; 方法 &gt; 案例分层 · 点方法展开案例 · 虚线 = 案例挂靠方法 · 拖动平移 · 滚轮缩放 · 单击查看</div>' +
       '</div></div>' +
       '<aside class="graph-side">' +
         '<div class="graph-card" id="g-search-card" style="display:none"><h3>搜索结果</h3><div class="graph-search-results" id="g-search-results"></div></div>' +
@@ -744,7 +782,7 @@ function renderAllGraphView() {
             '<li><span class="legend-dot case"></span>案例<span class="legend-count">' + countCat('案例') + '</span></li>' +
             '<li><span class="legend-dot question"></span>题目<span class="legend-count">' + questions.length + '</span></li>' +
           '</ul>' +
-          '<p class="graph-note">共 ' + g.nodes.length + ' 个节点：' + notes.length + ' 篇知识点笔记 + ' + questions.length + ' 道题。<br>圆点大小：概念最大、方法第二、案例最小，案例用虚线挂靠在对应方法旁。<br>已关联题目 ' + linkedQuestions + ' 道，未关联题目默认隐藏。</p>' +
+          '<p class="graph-note">共 ' + g.nodes.length + ' 个节点：' + notes.length + ' 篇知识点笔记 + ' + questions.length + ' 道题。<br>圆点大小：概念最大、方法第二、案例最小，案例默认隐藏，点方法后在对应方法旁展开。<br>已关联题目 ' + linkedQuestions + ' 道，未关联题目默认隐藏。</p>' +
         '</div>' +
         '<div class="graph-card" id="g-info"></div>' +
       '</aside>' +
@@ -758,6 +796,7 @@ function setupGraphCanvas(g) {
   const canvas = document.getElementById('graph-canvas');
   const wrap = canvas.parentElement;
   const tip = document.getElementById('graph-tip');
+  const pop = document.getElementById('graph-node-pop');
   const infoEl = document.getElementById('g-info');
   const resultsEl = document.getElementById('g-search-results');
   const resultsCard = document.getElementById('g-search-card');
@@ -790,7 +829,7 @@ function setupGraphCanvas(g) {
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
   function fitView() {
-    const vis = g.nodes.filter(graphNodeVisible);
+    const vis = g.nodes.filter(graphFitNodeVisible);
     if (!vis.length) {
       view.scale = 1; view.tx = width / 2; view.ty = height / 2; view.fitted = true;
       return;
@@ -798,7 +837,7 @@ function setupGraphCanvas(g) {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     if (g.boxes) {
       g.boxes.forEach(function (box) {
-        const hasVis = g.nodes.some(function (n) { return n._box === box && graphNodeVisible(n); });
+        const hasVis = g.nodes.some(function (n) { return n._box === box && graphFitNodeVisible(n); });
         if (!hasVis) return;
         if (box.x < minX) minX = box.x;
         if (box.x + box.w > maxX) maxX = box.x + box.w;
@@ -861,6 +900,10 @@ function setupGraphCanvas(g) {
         (n.section ? '<span class="badge section">' + escapeHtml(n.section) + '</span>' : '') + '</div>';
       const plain = String((n && n.plain) || '').replace(/\s+/g, ' ').trim();
       if (plain) html += '<p class="graph-info-text">' + escapeHtml(plain.slice(0, 130)) + (plain.length > 130 ? '…' : '') + '</p>';
+      if (sel.hasCases) {
+        const caseN = g.nodes.filter(function (x) { return x.kind === 'note' && x.cat === '案例' && x.caseFor === sel.id; }).length;
+        html += '<p class="graph-info-text graph-case-expanded">已展开 ' + caseN + ' 个案例，点击旁边的小圆点查看解析。</p>';
+      }
       const rel = sel.related || [];
       html += '<p class="graph-info-sub">相关题目（' + rel.length + '）</p>';
       if (rel.length) {
@@ -941,10 +984,14 @@ function setupGraphCanvas(g) {
     view.ty = height / 2 - n.y * view.scale;
     view.fitted = true;
   }
+  function setGraphSelection(n) {
+    graphState.selected = n ? n.id : null;
+    graphState.selectedCaseFor = (n && n.kind === 'note' && n.cat === '案例' && n.caseFor) ? n.caseFor : '';
+  }
   function selectNode(id, doCenter) {
     const n = g.nodeById[id];
     if (!n) return;
-    graphState.selected = id;
+    setGraphSelection(n);
     if (doCenter) centerNode(n);
     updateInfo();
     draw();
@@ -974,6 +1021,57 @@ function setupGraphCanvas(g) {
     ctx.arcTo(x, y, x + w, y, rr);
     ctx.closePath();
   }
+  function popupQuestions(n) {
+    let rel = n.related;
+    if (!rel || !rel.length) {
+      try { rel = typeof noteRelatedQuestions === 'function' ? noteRelatedQuestions(n.ref) : []; } catch (e) { rel = []; }
+    }
+    return rel || [];
+  }
+  function nodePopHtml(n) {
+    const label = n.cat === '概念' ? '打开概念页' : '打开案例笔记';
+    let html = '<a class="btn btn-primary graph-pop-note" href="#/note/' + encodeURIComponent(n.id) + '">' + label + ' →</a>';
+    const rel = popupQuestions(n);
+    if (rel.length) {
+      html += '<div class="graph-pop-qs"><span class="graph-pop-qs-label">相关题目</span>' + rel.slice(0, 3).map(function (it) {
+        const href = it.href || ('#/q/' + encodeURIComponent(it.id || ''));
+        return '<a class="graph-pop-q" href="' + escapeHtml(href) + '" title="' + escapeHtml(it.title) + '">' + escapeHtml(it.title) + ' →</a>';
+      }).join('') + '</div>';
+    }
+    return html;
+  }
+  function updateNodePop(sel) {
+    if (!pop) return null;
+    const canShow = sel && sel.kind === 'note' && sel._vis && (sel.cat === '概念' || sel.cat === '案例');
+    if (!canShow) {
+      pop.hidden = true;
+      pop._for = '';
+      return null;
+    }
+    if (pop._for !== sel.id) {
+      pop.innerHTML = nodePopHtml(sel);
+      pop._for = sel.id;
+    }
+    pop.hidden = false;
+    const p = toScreen(sel);
+    const r = Math.max(3, sel.r * Math.sqrt(view.scale));
+    const pw = pop.offsetWidth || 196;
+    const ph = pop.offsetHeight || 64;
+    const gap = 32;
+    let left = p.x > width * 0.55 ? (p.x - r - gap - pw) : (p.x + r + gap);
+    if (left < 8) left = p.x + r + gap;
+    if (left + pw > width - 8) left = Math.max(8, p.x - r - gap - pw);
+    if (left < 8) left = Math.max(8, Math.min(width - pw - 8, left));
+    if (left + pw > width - 8) left = Math.max(8, width - pw - 8);
+    let top = p.y - ph / 2;
+    top = Math.max(8, Math.min(height - ph - 8, top));
+    pop.style.left = Math.round(left) + 'px';
+    pop.style.top = Math.round(top) + 'px';
+    return {
+      x: Math.max(left, Math.min(p.x, left + pw)),
+      y: Math.max(top, Math.min(p.y, top + ph))
+    };
+  }
   function paint() {
     if (!canvas.isConnected) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -991,6 +1089,10 @@ function setupGraphCanvas(g) {
     const hover = localHover;
     const vis = {};
     g.nodes.forEach(function (n) { n._vis = graphNodeVisible(n); });
+    const popAnchor = updateNodePop(sel);
+    const caseOwner = sel && sel.kind === 'note'
+      ? (sel.cat === '案例' ? (sel.caseFor || '') : (sel.cat === '方法' ? sel.id : ''))
+      : '';
     // 章节模式：先画小节分区框
     if (g.boxes) {
       g.boxes.forEach(function (box) {
@@ -1062,7 +1164,8 @@ function setupGraphCanvas(g) {
       const r = Math.max(3, n.r * Math.sqrt(view.scale));
       let alpha = 1;
       if (matches && !matches[n.id]) alpha = 0.16;
-      if (sel && n.id !== sel.id && !sel.adj[n.id]) alpha *= 0.45;
+      const siblingCase = caseOwner && n.kind === 'note' && n.cat === '案例' && n.caseFor === caseOwner;
+      if (sel && n.id !== sel.id && !sel.adj[n.id] && !siblingCase) alpha *= 0.45;
       ctx.globalAlpha = alpha;
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
@@ -1088,13 +1191,14 @@ function setupGraphCanvas(g) {
     for (let i = 0; i < order.length; i++) {
       const n = order[i];
       const isEnd = n.id === graphState.selected || (hover && hover.id === n.id);
-      const show = isEnd || (matches && matches[n.id]) || (g.chapterMode
+      const isRevealedCase = caseOwner && n.kind === 'note' && n.cat === '案例' && n.caseFor === caseOwner;
+      const show = isEnd || isRevealedCase || (matches && matches[n.id]) || (g.chapterMode
         ? (graphState.labelsAll || g.nodes.length <= 20 || n.degree >= 4 || view.scale > 1.2)
         : (n.kind === 'note' && (graphState.labelsAll || n.degree >= 7 || view.scale > 1.45)));
       if (!show) continue;
       let nAlpha = 1;
       if (matches && !matches[n.id]) nAlpha = 0.2;
-      if (sel && n.id !== sel.id && !sel.adj[n.id]) nAlpha *= 0.5;
+      if (sel && n.id !== sel.id && !sel.adj[n.id] && !isRevealedCase) nAlpha *= 0.5;
       ctx.globalAlpha = nAlpha;
       const p = toScreen(n);
       const r = Math.max(3, n.r * Math.sqrt(view.scale));
@@ -1125,6 +1229,26 @@ function setupGraphCanvas(g) {
       ctx.fillText(text, lx, ly + 0.5);
       ctx.globalAlpha = 1;
     }
+    // 选中概念/案例时：从节点拉一条线到旁边的操作浮层
+    if (popAnchor && sel && sel._vis) {
+      const p = toScreen(sel);
+      const r = Math.max(3, sel.r * Math.sqrt(view.scale));
+      const dx = popAnchor.x - p.x, dy = popAnchor.y - p.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(p.x + dx / dist * (r + 3), p.y + dy / dist * (r + 3));
+      ctx.lineTo(popAnchor.x, popAnchor.y);
+      ctx.strokeStyle = 'rgba(30,92,88,0.82)';
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([]);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(popAnchor.x, popAnchor.y, 2.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#1e5c58';
+      ctx.fill();
+      ctx.restore();
+    }
   }
   function draw() {
     if (drawQueued) return;
@@ -1153,7 +1277,7 @@ function setupGraphCanvas(g) {
     if (hit) {
       const w = toWorld(p.x, p.y);
       drag = { type: 'node', node: hit, offsetX: w.x - hit.x, offsetY: w.y - hit.y, startX: p.x, startY: p.y, moved: false, fixed: false };
-      graphState.selected = hit.id;
+      setGraphSelection(hit);
       updateInfo();
       draw();
     } else {
@@ -1207,12 +1331,12 @@ function setupGraphCanvas(g) {
     try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
     if (d.type === 'node') {
       if (!d.moved) {
-        graphState.selected = d.node.id;
+        setGraphSelection(d.node);
         updateInfo();
         draw();
       }
     } else if (!d.moved) {
-      graphState.selected = null;
+      setGraphSelection(null);
       updateInfo();
       draw();
     }
