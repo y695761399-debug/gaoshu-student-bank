@@ -159,10 +159,19 @@ function initKeyboardShortcuts() {
     }
   });
   // 触屏左右滑动：左边缘右滑打开侧栏，侧栏打开时左滑关闭
+  // 顶部导航是独立的横向滚动区，从导航/页眉开始的滑动不能触发侧栏
   let touchStart = null;
   document.addEventListener('touchstart', function (e) {
     if (!isMobileNav() || e.touches.length !== 1) { touchStart = null; return; }
-    touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    const target = e.target;
+    const inHeader = !!(target && target.closest && target.closest('.site-header, .main-nav'));
+    touchStart = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      at: Date.now(),
+      edge: e.touches[0].clientX <= 32,
+      inHeader: inHeader
+    };
   }, { passive: true });
   document.addEventListener('touchend', function (e) {
     if (!touchStart) return;
@@ -170,10 +179,13 @@ function initKeyboardShortcuts() {
     if (!t) { touchStart = null; return; }
     const dx = t.clientX - touchStart.x;
     const dy = t.clientY - touchStart.y;
-    const startX = touchStart.x;
+    const start = touchStart;
     touchStart = null;
+    if (start.inHeader && !document.body.classList.contains('nav-open')) return;
+    if (Math.abs(dy) > 70) return;
     if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
-    if (dx > 0 && startX < 45 && !document.body.classList.contains('note-open') && !document.getElementById('zoom-overlay') && !examCardOpen && !document.body.classList.contains('nav-open')) {
+    if (Date.now() - start.at > 800) return;
+    if (dx > 0 && start.edge && !document.body.classList.contains('note-open') && !document.getElementById('zoom-overlay') && !examCardOpen && !document.body.classList.contains('nav-open')) {
       document.body.classList.add('nav-open');
       updateNavToggle();
     } else if (dx < 0 && document.body.classList.contains('nav-open')) {
