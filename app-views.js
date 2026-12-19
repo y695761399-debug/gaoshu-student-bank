@@ -2,12 +2,12 @@
 'use strict';
 
 function statPills() {
-  return '<div class="hero-stats">' +
-    '<span class="stat-pill"><strong>' + bankTotalQuestions() + '</strong> 道题</span>' +
-    '<span class="stat-pill"><strong>' + notes.length + '</strong> 篇知识点笔记</span>' +
-    (rules.length ? '<span class="stat-pill"><strong>' + rules.length + '</strong> 条题型规律</span>' : '') +
-    '<span class="stat-pill"><strong>' + DATA.stats.chapters.length + '</strong> 个章节</span>' +
-    '<span class="stat-pill"><strong>' + bankTotalTypes() + '</strong> 种题型</span>' +
+  return '<div class="hero-stats">内容概览：' +
+    bankTotalQuestions() + ' 道题 · ' +
+    notes.length + ' 篇笔记' +
+    (rules.length ? ' · ' + rules.length + ' 条规律' : '') +
+    ' · ' + DATA.stats.chapters.length + ' 个章节' +
+    ' · ' + bankTotalTypes() + ' 种题型' +
     '</div>';
 }
 

@@ -252,32 +252,13 @@ function importSectionDataFile(file, sectionId) {
 function renderAbout() {
   const qt = {}; DATA.questions.forEach(function (q) { qt[q.type] = (qt[q.type] || 0) + 1; });
   const nc = {}; DATA.notes.forEach(function (n) { nc[n.category] = (nc[n.category] || 0) + 1; });
-  const guideToc = [
-    ['guide-bank', '01', '题库'],
-    ['guide-review', '02', '今日复习'],
-    ['guide-study', '03', '知识梳理'],
-    ['guide-practice', '04', '练一练'],
-    ['guide-books', '05', '我的题匣'],
-    ['guide-data', '06', '数据备份']
-  ];
   app.innerHTML =
     '<article class="guide-page">' +
       '<header class="guide-cover">' +
         '<p class="guide-kicker">学生题库 · 使用手册</p>' +
         '<h1 class="guide-title">题库使用说明</h1>' +
-        '<p class="guide-lead">第一次用不用全看完。先记住<strong>六个板块</strong>分别放什么，再按自己的节奏刷题、复习、收集新题。</p>' +
-        '<div class="guide-stats">' +
-          '<span><b>' + questions.length + '</b> 道题</span>' +
-          '<span><b>' + DATA.notes.length + '</b> 篇知识点笔记</span>' +
-          '<span><b>' + rules.length + '</b> 条题型规律</span>' +
-          '<span><b>' + DATA.stats.chapters.length + '</b> 个章节</span>' +
-        '</div>' +
+        '<p class="guide-lead">第一次用不用全看完。先记住<strong>六个板块</strong>分别放什么，再按自己的节奏刷题、复习、收集新题。每个板块先看摘要和提醒，想深入时再展开。</p>' +
       '</header>' +
-      '<nav class="guide-toc" aria-label="题库使用说明目录">' +
-        guideToc.map(function (x) {
-          return '<button type="button" class="guide-toc-link" data-guide-jump="' + x[0] + '"><span>' + x[1] + '</span>' + escapeHtml(x[2]) + '</button>';
-        }).join('') +
-      '</nav>' +
 
       '<section class="guide-section" id="guide-bank">' +
         '<div class="guide-section-num" aria-hidden="true">01</div>' +
@@ -396,13 +377,67 @@ function renderAbout() {
       if (f) importAllLearningDataFile(f);
     });
   }
-  app.querySelectorAll('[data-guide-jump]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      const target = document.getElementById(btn.getAttribute('data-guide-jump'));
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  initGuideAccordion();
+  window.scrollTo(0, 0);
+}
+
+function initGuideAccordion() {
+  const reminders = {
+    'guide-bank': '不确定从哪开始，就先选一个章节做 5–10 道题看看状态。',
+    'guide-review': '每天先花 10 分钟清掉「不会」和「不太熟」，再去练一练。',
+    'guide-study': '先看本章图谱了解结构，再读笔记和规律，最后回题库刷题。',
+    'guide-practice': '模拟考中途离开，回来会接着做；错题会自动进错题集。',
+    'guide-books': '上传题和收题箱只存在当前浏览器，换设备前先导出备份。',
+    'guide-data': '换设备或清理浏览器缓存前，先导出全部学习数据。'
+  };
+  const sections = Array.prototype.slice.call(document.querySelectorAll('.guide-section'));
+  sections.forEach(function (section) {
+    const body = section.querySelector('.guide-section-body');
+    if (!body) return;
+    const numEl = section.querySelector('.guide-section-num');
+    const h2El = body.querySelector('h2');
+    const introEl = body.querySelector('.guide-intro');
+    const tipEl = body.querySelector('.guide-tip');
+    const num = numEl ? numEl.textContent.trim() : '';
+    const title = h2El ? h2El.textContent.trim() : '';
+    const summaryHtml = introEl ? introEl.innerHTML : '';
+    const reminder = reminders[section.id] || (tipEl ? tipEl.textContent.replace(/^[^：:]*[：:]\s*/, '') : '');
+    body.id = section.id + '-body';
+    const head = document.createElement('button');
+    head.type = 'button';
+    head.className = 'guide-section-head';
+    head.setAttribute('data-guide-toggle', '');
+    head.setAttribute('aria-expanded', 'false');
+    head.setAttribute('aria-controls', body.id);
+    head.innerHTML =
+      '<span class="guide-section-num" aria-hidden="true">' + escapeHtml(num) + '</span>' +
+      '<span class="guide-section-main">' +
+        '<span class="guide-section-name">' + escapeHtml(title) + '</span>' +
+        '<span class="guide-intro">' + summaryHtml + '</span>' +
+        '<span class="guide-remind"><strong>提醒</strong>：' + escapeHtml(reminder) + '</span>' +
+      '</span>' +
+      '<span class="guide-section-action"><span class="guide-toggle-text">展开详情</span><span class="guide-chevron" aria-hidden="true"></span></span>';
+    if (numEl) numEl.remove();
+    if (h2El) h2El.remove();
+    if (introEl) introEl.remove();
+    if (tipEl) tipEl.remove();
+    section.insertBefore(head, body);
+    body.hidden = true;
+    head.addEventListener('click', function () {
+      const isOpen = head.getAttribute('aria-expanded') === 'true';
+      sections.forEach(function (other) {
+        const otherHead = other.querySelector('.guide-section-head');
+        const otherBody = other.querySelector('.guide-section-body');
+        const open = !isOpen && other === section;
+        if (otherHead) {
+          otherHead.setAttribute('aria-expanded', open ? 'true' : 'false');
+          const label = otherHead.querySelector('.guide-toggle-text');
+          if (label) label.textContent = open ? '收起详情' : '展开详情';
+        }
+        if (otherBody) otherBody.hidden = !open;
+      });
     });
   });
-  window.scrollTo(0, 0);
 }
 
 // ---------- 数据管理（统一本地数据层） ----------
