@@ -62,7 +62,9 @@ const UPLOAD_CHAPTER_RULES = (function () {
   list.sort(function (a, b) { return b.term.length - a.term.length; });
   return list;
 })();
-const UPLOAD_NOTE_TITLE_RULES = (function () {
+let UPLOAD_NOTE_TITLE_RULES = null;
+function uploadNoteTitleRules() {
+  if (UPLOAD_NOTE_TITLE_RULES) return UPLOAD_NOTE_TITLE_RULES;
   const seen = {};
   const list = [];
   (DATA.notes || []).forEach(function (n) {
@@ -74,8 +76,9 @@ const UPLOAD_NOTE_TITLE_RULES = (function () {
     list.push({ term: norm, label: n.title, chapter: n.chapter, weight: Math.min(6, Math.max(2, norm.length)) });
   });
   list.sort(function (a, b) { return b.term.length - a.term.length; });
-  return list;
-})();
+  UPLOAD_NOTE_TITLE_RULES = list;
+  return UPLOAD_NOTE_TITLE_RULES;
+}
 function collectUploadChapterScores(text, rules) {
   let work = text;
   const scores = {}, reasons = {};
@@ -97,7 +100,7 @@ function autoMatchUploadChapter(opts) {
   const text = normalizeUploadText([o.title || '', (o.tags || []).join(' '), o.thought || ''].join(' '));
   if (!text) return { chapter: '', score: 0, reasons: [] };
   const kw = collectUploadChapterScores(text, UPLOAD_CHAPTER_RULES);
-  const nt = collectUploadChapterScores(text, UPLOAD_NOTE_TITLE_RULES);
+  const nt = collectUploadChapterScores(text, uploadNoteTitleRules());
   const scores = {}, reasons = {};
   [kw, nt].forEach(function (res) {
     Object.keys(res.scores).forEach(function (ch) {
