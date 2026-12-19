@@ -1,4 +1,4 @@
-const SW_VERSION = '20261219-graph-interact';
+const SW_VERSION = '20261219-graph-cases';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 
