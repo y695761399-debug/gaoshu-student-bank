@@ -1,4 +1,4 @@
-const SW_VERSION = '20261219-p0-integration';
+const SW_VERSION = '20261219-graph-map';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 

@@ -830,6 +830,7 @@ function parseRoute() {
   if (raw === 'favs' || raw === 'favs/') return { name: 'favs' };
   if (raw === 'about' || raw === 'about/') return { name: 'about' };
   if (raw === 'data' || raw === 'data/') return { name: 'data' };
+  if (raw === 'ai' || raw === 'ai/') return { name: 'ai' };
   if (raw.indexOf('q/') === 0) {
     let id = raw.slice(2);
     try { id = decodeURIComponent(id); } catch (e) {}

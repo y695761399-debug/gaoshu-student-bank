@@ -3,6 +3,9 @@
 
 // ---------- 知识图谱 ----------
 const graphState = {
+  mode: 'chapters',
+  chapter: '',
+  mapSearch: '',
   filter: 'all',
   hideOrphans: true,
   labelsAll: false,
@@ -125,16 +128,315 @@ function graphFilterChip(value, label, count) {
   return '<button type="button" class="chip' + (graphState.filter === value ? ' active' : '') + '" data-gfilter="' + value + '">' + label + '<span class="count">' + count + '</span></button>';
 }
 
+function graphModeBar(active) {
+  return '<div class="graph-mode-bar">' +
+    '<button type="button" class="graph-mode-btn' + (active === 'chapters' ? ' active' : '') + '" data-gmode="chapters">章节地图</button>' +
+    '<button type="button" class="graph-mode-btn' + (active === 'all' ? ' active' : '') + '" data-gmode="all">全部关系</button>' +
+    '</div>';
+}
+
+function bindGraphModeButtons() {
+  app.querySelectorAll('[data-gmode]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      graphState.mode = btn.getAttribute('data-gmode') === 'all' ? 'all' : 'chapters';
+      graphState.chapter = '';
+      graphState.selected = null;
+      graphState.search = '';
+      graphState.mapSearch = '';
+      graphState.filter = 'all';
+      graphState.hideOrphans = true;
+      graphState.labelsAll = false;
+      graphState.view.fitted = false;
+      renderGraphView();
+    });
+  });
+}
+
+function graphOpenChapter(chapterName) {
+  graphState.mode = 'chapter';
+  graphState.chapter = chapterName;
+  graphState.selected = null;
+  graphState.search = '';
+  graphState.filter = 'all';
+  graphState.view.fitted = false;
+  renderGraphView();
+}
+
+function graphChapterCards() {
+  const order = (typeof DATA !== 'undefined' && DATA.stats && DATA.stats.chapters)
+    ? DATA.stats.chapters.map(function (c) { return c.name; }) : [];
+  const weakMap = {};
+  if (typeof weakChapterList === 'function') {
+    try {
+      weakChapterList(30).forEach(function (w) { weakMap[w.name] = w.count; });
+    } catch (e) {}
+  }
+  return order.map(function (name, idx) {
+    const ns = notes.filter(function (n) { return n.chapter === name; });
+    const qs = questions.filter(function (q) { return q.chapter === name; });
+    const cats = { '概念': 0, '方法': 0, '案例': 0 };
+    ns.forEach(function (n) { if (cats[n.category] !== undefined) cats[n.category]++; });
+    const secBucket = {};
+    ns.forEach(function (n) {
+      const s = n.section || '综合';
+      if (!secBucket[s]) secBucket[s] = { name: s, count: 0, order: 99 };
+      secBucket[s].count++;
+      const o = Number(n.section_order);
+      if (!isNaN(o) && o < secBucket[s].order) secBucket[s].order = o;
+    });
+    const sections = Object.keys(secBucket).map(function (k) { return secBucket[k]; })
+      .sort(function (a, b) { return a.order - b.order || a.name.localeCompare(b.name, 'zh'); });
+    const master = { mastered: 0, fuzzy: 0, unknown: 0, none: 0 };
+    qs.forEach(function (q) {
+      const m = (typeof masteryOf === 'function') ? masteryOf(q.id) : '';
+      if (m === 'mastered') master.mastered++;
+      else if (m === 'fuzzy') master.fuzzy++;
+      else if (m === 'unknown') master.unknown++;
+      else master.none++;
+    });
+    return {
+      name: name, index: idx + 1, notes: ns, qCount: qs.length,
+      cats: cats, sections: sections, weak: weakMap[name] || 0, master: master
+    };
+  });
+}
+
+function graphChapterCardHtml(ch) {
+  const empty = !ch.notes.length;
+  const search = [ch.name, ch.sections.map(function (s) { return s.name; }).join(' '),
+    ch.notes.map(function (n) { return n.title + ' ' + (n.tags || []).join(' '); }).join(' ')].join(' ').toLowerCase();
+  const catPills = ['概念', '方法', '案例'].map(function (cat) {
+    if (!ch.cats[cat]) return '';
+    return '<span class="graph-cat-pill cat-' + catClass(cat) + '"><i></i>' + cat + ' ' + ch.cats[cat] + '</span>';
+  }).join('');
+  const sectionHtml = ch.sections.slice(0, 5).map(function (s) {
+    return '<span class="graph-section-chip">' + escapeHtml(s.name) + '<em>' + s.count + '</em></span>';
+  }).join('') + (ch.sections.length > 5 ? '<span class="graph-section-chip more">+' + (ch.sections.length - 5) + ' 个小节</span>' : '');
+  let masteryHtml = '';
+  if (ch.qCount) {
+    const segments = [
+      ['mastered', ch.master.mastered], ['fuzzy', ch.master.fuzzy],
+      ['unknown', ch.master.unknown], ['none', ch.master.none]
+    ].filter(function (x) { return x[1] > 0; }).map(function (x) {
+      return '<i class="' + x[0] + '" style="width:' + (x[1] / ch.qCount * 100) + '%"></i>';
+    }).join('');
+    masteryHtml = '<span class="graph-chapter-mastery-row"><span class="graph-chapter-mastery">' + segments + '</span>' +
+      '<span class="graph-chapter-mastery-text">会了 ' + ch.master.mastered + ' · 不太熟 ' + ch.master.fuzzy +
+      ' · 不会 ' + ch.master.unknown + ' · 未做 ' + ch.master.none + '</span></span>';
+  }
+  const weak = ch.weak > 0 ? '<span class="graph-chapter-weak">薄弱 ' + ch.weak + ' 道待复习</span>' : '';
+  return '<button type="button" class="graph-chapter-card' + (empty ? ' empty' : '') + (ch.notes.length > 40 ? ' wide' : '') +
+    '" data-gchapter="' + escapeHtml(ch.name) + '" data-search="' + escapeHtml(search) + '"' + (empty ? ' disabled' : '') + '>' +
+    '<span class="graph-chapter-head"><span class="graph-chapter-index">' + (ch.index < 10 ? '0' + ch.index : ch.index) + '</span>' +
+    '<span class="graph-chapter-name">' + escapeHtml(ch.name) + '</span>' +
+    '<span class="graph-chapter-count">' + ch.notes.length + ' 个知识点 · ' + (ch.qCount ? ch.qCount + ' 道题' : '暂无题目') + '</span></span>' +
+    '<span class="graph-chapter-pills">' + catPills + weak + '</span>' +
+    masteryHtml +
+    '<span class="graph-chapter-sections">' + (sectionHtml || '<span class="graph-section-empty">暂无知识点</span>') + '</span>' +
+    '<span class="graph-chapter-foot"><span>' + (empty ? '等待补充内容' : '点击查看本章图谱') + '</span><span class="graph-chapter-go">' + (empty ? '' : '进入 →') + '</span></span>' +
+    '</button>';
+}
+
+function renderChapterMapView() {
+  const cards = graphChapterCards();
+  const noteTotal = cards.reduce(function (s, c) { return s + c.notes.length; }, 0);
+  const qTotal = cards.reduce(function (s, c) { return s + c.qCount; }, 0);
+  app.innerHTML =
+    hero('知识图谱 · 章节地图', '《高等数学》章节地图', '先选一个章节，再进入这一章的知识图谱。题目和上传题不会混进主图，先看知识结构，再看题目。') +
+    '<div class="graph-mode-row">' + graphModeBar('chapters') + '</div>' +
+    '<section class="toolbar graph-toolbar">' +
+      '<div class="toolbar-row">' +
+        '<div class="search-box"><input id="g-map-search" type="search" value="' + escapeHtml(graphState.mapSearch) + '" placeholder="搜索章节、小节或知识点…"></div>' +
+        '<span class="graph-map-count" id="g-map-count"></span>' +
+      '</div>' +
+    '</section>' +
+    '<div class="graph-chapter-grid" id="g-chapter-grid">' + cards.map(graphChapterCardHtml).join('') + '</div>' +
+    '<div class="empty-state" id="g-map-empty" hidden>没有找到匹配的章节或知识点，换个关键词试试。</div>';
+  window.scrollTo(0, 0);
+  bindGraphModeButtons();
+  const grid = document.getElementById('g-chapter-grid');
+  const searchEl = document.getElementById('g-map-search');
+  const countEl = document.getElementById('g-map-count');
+  const emptyEl = document.getElementById('g-map-empty');
+  function filterCards() {
+    const q = graphState.mapSearch.trim().toLowerCase();
+    let shown = 0;
+    Array.prototype.forEach.call(grid.querySelectorAll('.graph-chapter-card'), function (card) {
+      const hit = !q || card.getAttribute('data-search').indexOf(q) >= 0;
+      card.hidden = !hit;
+      if (hit) shown++;
+    });
+    countEl.textContent = q
+      ? ('显示 ' + shown + ' / ' + cards.length + ' 个章节（共 ' + noteTotal + ' 个知识点）')
+      : (cards.length + ' 个章节 · ' + noteTotal + ' 个知识点 · ' + qTotal + ' 道题');
+    emptyEl.hidden = shown > 0;
+  }
+  if (searchEl) {
+    searchEl.addEventListener('input', function () { graphState.mapSearch = searchEl.value; filterCards(); });
+    searchEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { searchEl.value = ''; graphState.mapSearch = ''; filterCards(); }
+    });
+  }
+  grid.addEventListener('click', function (e) {
+    const card = e.target.closest ? e.target.closest('[data-gchapter]') : null;
+    if (!card || card.disabled) return;
+    graphOpenChapter(card.getAttribute('data-gchapter'));
+  });
+  filterCards();
+}
+
+function buildChapterGraph(chapterName) {
+  const ns = notes.filter(function (n) { return n.chapter === chapterName; });
+  const nodes = [], edges = [], nodeById = {}, edgeSeen = {}, secMap = {};
+  const padX = 16, padTop = 38, padBottom = 12, cellW = 120, cellH = 56, gapX = 8, gapY = 10, boxGap = 14;
+  const maxRowW = chapterName === '书上没有的知识点' ? 1600 : 1100;
+  ns.forEach(function (n) {
+    const sec = n.section || '综合';
+    if (!secMap[sec]) secMap[sec] = { name: sec, order: 99, notes: [] };
+    const o = Number(n.section_order);
+    if (!isNaN(o) && o < secMap[sec].order) secMap[sec].order = o;
+    const node = {
+      id: n.id, label: n.title, kind: 'note', cat: n.category, ref: n,
+      degree: 0, adj: {}, x: 0, y: 0, r: 5, qcount: 0, related: []
+    };
+    nodes.push(node);
+    nodeById[n.id] = node;
+    secMap[sec].notes.push(node);
+  });
+  function addEdge(a, b, kind) {
+    if (!a || !b || a === b || !nodeById[a] || !nodeById[b]) return;
+    const key = a < b ? (a + '\u0000' + b) : (b + '\u0000' + a);
+    if (edgeSeen[key]) return;
+    edgeSeen[key] = true;
+    edges.push({ a: a, b: b, kind: kind || 'note' });
+    nodeById[a].degree++;
+    nodeById[b].degree++;
+    nodeById[a].adj[b] = true;
+    nodeById[b].adj[a] = true;
+  }
+  ns.forEach(function (n) {
+    (n.related_notes || []).forEach(function (id) { addEdge(n.id, id, 'note'); });
+  });
+  nodes.forEach(function (node) {
+    try {
+      node.related = (typeof noteRelatedQuestions === 'function' ? noteRelatedQuestions(node.ref) : []) || [];
+    } catch (e) { node.related = []; }
+    node.qcount = node.related.length;
+  });
+  const sorted = Object.keys(secMap).map(function (k) { return secMap[k]; })
+    .sort(function (a, b) { return a.order - b.order || a.name.localeCompare(b.name, 'zh'); });
+  let x = 0, y = 0, rowH = 0;
+  const boxes = [];
+  sorted.forEach(function (sec) {
+    sec.notes.sort(function (a, b) {
+      const ao = Number(a.ref.section_order) || 99, bo = Number(b.ref.section_order) || 99;
+      if (ao !== bo) return ao - bo;
+      return a.label.localeCompare(b.label, 'zh');
+    });
+    const count = sec.notes.length;
+    const cols = count <= 1 ? 1 : Math.min(5, Math.max(2, Math.ceil(Math.sqrt(count * 1.3))));
+    const rows = Math.ceil(count / cols);
+    const boxW = padX * 2 + cols * cellW + (cols - 1) * gapX;
+    const boxH = padTop + rows * cellH + (rows - 1) * gapY + padBottom;
+    if (x > 0 && x + boxW > maxRowW) { x = 0; y += rowH + boxGap; rowH = 0; }
+    const box = {
+      title: sec.name, count: count, x: x, y: y, w: boxW, h: boxH,
+      cols: cols, cellW: cellW
+    };
+    boxes.push(box);
+    sec.notes.forEach(function (node, i) {
+      const c = i % cols, r = Math.floor(i / cols);
+      node.x = box.x + padX + c * (cellW + gapX) + cellW / 2;
+      node.y = box.y + padTop + r * (cellH + gapY) + 20;
+      node._box = box;
+    });
+    x += boxW + boxGap;
+    if (boxH > rowH) rowH = boxH;
+  });
+  let maxW = 1, maxH = 1;
+  boxes.forEach(function (b) {
+    if (b.x + b.w > maxW) maxW = b.x + b.w;
+    if (b.y + b.h > maxH) maxH = b.y + b.h;
+  });
+  nodes.forEach(function (n) {
+    n.r = 4.5 + Math.min(5.5, Math.sqrt(n.degree + n.qcount * 0.5) * 1.5);
+  });
+  return {
+    nodes: nodes, edges: edges, nodeById: nodeById, boxes: boxes,
+    bounds: { minX: -16, maxX: maxW + 16, minY: -16, maxY: maxH + 16 },
+    chapterMode: true, chapter: chapterName
+  };
+}
+
+function renderChapterGraphView() {
+  const chapter = graphState.chapter;
+  const g = buildChapterGraph(chapter);
+  const qCount = questions.filter(function (q) { return q.chapter === chapter; }).length;
+  const countCat = function (c) { return g.nodes.filter(function (n) { return n.cat === c; }).length; };
+  const sectionCount = g.boxes.length;
+  app.innerHTML =
+    hero('知识图谱 · 章节图谱', chapter, '只展示本章知识点，按小节分块排布；题目放在右侧面板，点击节点查看掌握状态、相关题目与相邻知识点。') +
+    '<section class="toolbar graph-toolbar">' +
+      '<div class="graph-mode-row">' + graphModeBar('chapters') +
+        '<span class="graph-crumb">' + escapeHtml(chapter) + ' · ' + g.nodes.length + ' 个知识点 · ' + qCount + ' 道题 · ' + sectionCount + ' 个小节</span>' +
+      '</div>' +
+      '<div class="toolbar-row">' +
+        '<div class="search-box"><input id="g-search" type="search" value="' + escapeHtml(graphState.search) + '" placeholder="搜索本章知识点…"></div>' +
+        '<button class="btn" id="g-reset" type="button">重置视图</button>' +
+        '<button class="btn' + (graphState.labelsAll ? ' active' : '') + '" id="g-labels" type="button">显示全部标签</button>' +
+      '</div>' +
+      '<div class="chips" id="g-filters">' +
+        graphFilterChip('all', '全部', g.nodes.length) +
+        graphFilterChip('概念', '概念', countCat('概念')) +
+        graphFilterChip('方法', '方法', countCat('方法')) +
+        graphFilterChip('案例', '案例', countCat('案例')) +
+      '</div>' +
+    '</section>' +
+    '<div class="graph-layout chapter-graph-layout">' +
+      '<div class="graph-stage"><div class="graph-canvas-wrap graph-canvas-chapter">' +
+        '<canvas id="graph-canvas" aria-label="章节知识图谱"></canvas>' +
+        '<div class="graph-tip" id="graph-tip"></div>' +
+        '<div class="graph-hint">方块 = 小节 · 圆点 = 知识点 · 单击查看相关题目 · 双击打开笔记</div>' +
+      '</div></div>' +
+      '<aside class="graph-side">' +
+        '<div class="graph-card" id="g-search-card" style="display:none"><h3>搜索结果</h3><div class="graph-search-results" id="g-search-results"></div></div>' +
+        '<div class="graph-card"><h3>本章概览</h3>' +
+          '<ul class="graph-legend">' +
+            '<li><span class="legend-dot concept"></span>概念<span class="legend-count">' + countCat('概念') + '</span></li>' +
+            '<li><span class="legend-dot method"></span>方法<span class="legend-count">' + countCat('方法') + '</span></li>' +
+            '<li><span class="legend-dot case"></span>案例<span class="legend-count">' + countCat('案例') + '</span></li>' +
+          '</ul>' +
+          '<p class="graph-note">知识点共 ' + g.nodes.length + ' 个，按 ' + sectionCount + ' 个小节分区。题目不画入主图；点击知识点后，在下方“节点信息”里查看相关题目和相邻知识点。</p>' +
+        '</div>' +
+        '<div class="graph-card" id="g-info"></div>' +
+      '</aside>' +
+    '</div>';
+  window.scrollTo(0, 0);
+  bindGraphModeButtons();
+  setupGraphCanvas(g);
+}
+
 function renderGraphView() {
   graphCleanup && graphCleanup();
   graphCleanup = null;
   graphState.view.fitted = false;
+  if (graphState.mode === 'chapter') {
+    const exists = notes.some(function (n) { return n.chapter === graphState.chapter; });
+    if (!exists) graphState.mode = 'chapters';
+  }
+  if (graphState.mode === 'chapters') { renderChapterMapView(); return; }
+  if (graphState.mode === 'chapter') { renderChapterGraphView(); return; }
+  renderAllGraphView();
+}
+
+function renderAllGraphView() {
   const g = buildGraphData();
   const countCat = function (c) { return notes.filter(function (n) { return n.category === c; }).length; };
   const linkedQuestions = g.nodes.filter(function (n) { return n.kind === 'question' && n.degree > 0; }).length;
   app.innerHTML =
-    hero('知识图谱', '《高等数学》知识图谱', '用节点和连线查看知识点之间、题目与知识点之间的关系；拖动平移、滚轮缩放、单击节点看信息，双击打开笔记或题目。') +
+    hero('知识图谱 · 全部关系', '《高等数学》全部关系', '这是原来的全量力导向图：知识点与题目混在一起。章节地图模式更清晰；这里保留全部关系供对照和查找。') +
     '<section class="toolbar graph-toolbar">' +
+      '<div class="graph-mode-row">' + graphModeBar('all') + '</div>' +
       '<div class="toolbar-row">' +
         '<div class="search-box"><input id="g-search" type="search" value="' + escapeHtml(graphState.search) + '" placeholder="搜索知识点或题目…"></div>' +
         '<button class="btn" id="g-reset" type="button">重置视图</button>' +
@@ -170,6 +472,7 @@ function renderGraphView() {
       '</aside>' +
     '</div>';
   window.scrollTo(0, 0);
+  bindGraphModeButtons();
   setupGraphCanvas(g);
 }
 
@@ -215,19 +518,41 @@ function setupGraphCanvas(g) {
       return;
     }
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    vis.forEach(function (n) {
-      if (n.x < minX) minX = n.x;
-      if (n.x > maxX) maxX = n.x;
-      if (n.y < minY) minY = n.y;
-      if (n.y > maxY) maxY = n.y;
-    });
-    const pad = 54;
+    if (g.boxes) {
+      g.boxes.forEach(function (box) {
+        const hasVis = g.nodes.some(function (n) { return n._box === box && graphNodeVisible(n); });
+        if (!hasVis) return;
+        if (box.x < minX) minX = box.x;
+        if (box.x + box.w > maxX) maxX = box.x + box.w;
+        if (box.y < minY) minY = box.y;
+        if (box.y + box.h > maxY) maxY = box.y + box.h;
+      });
+    }
+    if (!isFinite(minX)) {
+      vis.forEach(function (n) {
+        if (n.x < minX) minX = n.x;
+        if (n.x > maxX) maxX = n.x;
+        if (n.y < minY) minY = n.y;
+        if (n.y > maxY) maxY = n.y;
+      });
+    }
+    const pad = g.chapterMode ? 26 : 54;
     const sx = (width - pad * 2) / Math.max(1, maxX - minX);
     const sy = (height - pad * 2) / Math.max(1, maxY - minY);
-    const s = Math.max(0.15, Math.min(1.6, Math.min(sx, sy)));
+    const small = width < 600;
+    const fit = Math.min(sx, sy);
+    const s = g.chapterMode
+      ? Math.max(small ? 0.68 : 0.28, Math.min(1.15, fit))
+      : Math.max(0.15, Math.min(1.6, fit));
     view.scale = s;
-    view.tx = width / 2 - ((minX + maxX) / 2) * s;
-    view.ty = height / 2 - ((minY + maxY) / 2) * s;
+    if (g.chapterMode && small && s > fit + 0.001) {
+      // 窄屏不再把整章硬塞进 360px：保持可读字号，允许拖动查看，从左上开始。
+      view.tx = pad - minX * s;
+      view.ty = pad - minY * s;
+    } else {
+      view.tx = width / 2 - ((minX + maxX) / 2) * s;
+      view.ty = height / 2 - ((minY + maxY) / 2) * s;
+    }
     view.fitted = true;
   }
   function hitNode(sx, sy) {
@@ -244,7 +569,47 @@ function setupGraphCanvas(g) {
   function updateInfo() {
     const sel = graphState.selected ? g.nodeById[graphState.selected] : null;
     if (!sel) {
-      infoEl.innerHTML = '<h3>节点信息</h3><p class="graph-info-text">点击图中任一节点查看信息；双击节点直接打开对应笔记或题目。</p>';
+      infoEl.innerHTML = '<h3>节点信息</h3><p class="graph-info-text">' +
+        (g.chapterMode
+          ? '点击图中任一知识点查看相关题目和相邻知识点；双击知识点直接打开笔记。'
+          : '点击图中任一节点查看信息；双击节点直接打开对应笔记或题目。') + '</p>';
+      return;
+    }
+    if (g.chapterMode && sel.kind === 'note') {
+      const n = sel.ref;
+      let html = '<h3>节点信息</h3><p class="graph-info-title">' + escapeHtml(n.title) + '</p><div class="graph-info-meta">' +
+        '<span class="badge cat-' + catClass(n.category) + '">' + escapeHtml(n.category) + '</span>' +
+        '<span class="badge chapter">' + escapeHtml(n.chapter) + '</span>' +
+        (n.section ? '<span class="badge section">' + escapeHtml(n.section) + '</span>' : '') + '</div>';
+      const plain = String((n && n.plain) || '').replace(/\s+/g, ' ').trim();
+      if (plain) html += '<p class="graph-info-text">' + escapeHtml(plain.slice(0, 130)) + (plain.length > 130 ? '…' : '') + '</p>';
+      const rel = sel.related || [];
+      html += '<p class="graph-info-sub">相关题目（' + rel.length + '）</p>';
+      if (rel.length) {
+        html += '<div class="graph-related-list">' + rel.slice(0, 8).map(function (it) {
+          let st = { state: it.isUpload ? 'review' : 'todo', label: it.isUpload ? '上传题 · 待复习' : '未做' };
+          try { if (typeof noteRelatedStatus === 'function') st = noteRelatedStatus(it); } catch (e) {}
+          return '<a class="graph-related-q" href="' + escapeHtml(it.href || '#') + '"><span>' + escapeHtml(it.title) + '</span><em class="' + escapeHtml(st.state) + '">' + escapeHtml(st.label) + '</em></a>';
+        }).join('') + (rel.length > 8 ? '<p class="graph-info-text">还有 ' + (rel.length - 8) + ' 道，打开笔记查看全部。</p>' : '') + '</div>';
+      } else {
+        html += '<p class="graph-info-text">这个知识点暂时没有关联题目。</p>';
+      }
+      const relatedNotes = (n.related_notes || []).map(function (id) {
+        const nn = noteById[id];
+        if (!nn) return null;
+        return { note: nn, inChapter: !!g.nodeById[id] };
+      }).filter(Boolean);
+      if (relatedNotes.length) {
+        html += '<p class="graph-info-sub">相关知识点（' + relatedNotes.length + '）</p><div class="graph-neighbors">' + relatedNotes.slice(0, 12).map(function (r) {
+          if (r.inChapter) return '<button type="button" class="graph-neighbor" data-gnode="' + escapeHtml(r.note.id) + '">' + escapeHtml(r.note.title) + '</button>';
+          return '<a class="graph-neighbor" href="#/note/' + encodeURIComponent(r.note.id) + '">' + escapeHtml(r.note.title) + ' ↗</a>';
+        }).join('') + (relatedNotes.length > 12 ? '<span class="no-kp">…</span>' : '') + '</div>';
+      }
+      if (Array.isArray(n.tags) && n.tags.length) {
+        html += '<div class="graph-info-tags">' + n.tags.map(function (t) { return '<span class="tag">' + escapeHtml(t) + '</span>'; }).join('') + '</div>';
+      }
+      html += '<a class="btn graph-open-link" href="#/note/' + encodeURIComponent(sel.id) + '">打开知识点笔记 →</a>';
+      infoEl.innerHTML = html;
       return;
     }
     let html = '<h3>节点信息</h3><p class="graph-info-title">' + escapeHtml(sel.label) + '</p><div class="graph-info-meta">';
@@ -312,6 +677,25 @@ function setupGraphCanvas(g) {
   function measureText(txt) {
     return ctx.measureText(txt).width;
   }
+  function fitLabel(label, maxW) {
+    if (measureText(label) <= maxW) return label;
+    let t = label;
+    while (t.length > 2) {
+      t = t.slice(0, -1);
+      if (measureText(t + '…') <= maxW) return t + '…';
+    }
+    return '…';
+  }
+  function roundRectPath(x, y, w, h, r) {
+    const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
   function paint() {
     if (!canvas.isConnected) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -329,6 +713,39 @@ function setupGraphCanvas(g) {
     const hover = localHover;
     const vis = {};
     g.nodes.forEach(function (n) { n._vis = graphNodeVisible(n); });
+    // 章节模式：先画小节分区框
+    if (g.boxes) {
+      g.boxes.forEach(function (box) {
+        const hasVis = g.nodes.some(function (n) { return n._box === box && n._vis; });
+        if (!hasVis) return;
+        const bx = box.x * view.scale + view.tx;
+        const by = box.y * view.scale + view.ty;
+        const bw = box.w * view.scale;
+        const bh = box.h * view.scale;
+        ctx.save();
+        roundRectPath(bx, by, bw, bh, 12 * Math.min(1, view.scale));
+        ctx.fillStyle = 'rgba(246, 242, 232, 0.74)';
+        ctx.fill();
+        const isSelBox = sel && sel._box === box;
+        ctx.strokeStyle = isSelBox ? 'rgba(30, 92, 88, 0.62)' : 'rgba(166, 151, 128, 0.42)';
+        ctx.lineWidth = isSelBox ? 1.5 : 1;
+        ctx.stroke();
+        const hpad = 14 * Math.min(1, view.scale);
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#1e5c58';
+        ctx.font = '600 ' + Math.max(10, Math.min(13, 12 * Math.sqrt(view.scale))) + 'px -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif';
+        let title = box.title;
+        if (measureText(title) > bw - hpad * 2 - 72) title = fitLabel(title, Math.max(40, bw - hpad * 2 - 72));
+        ctx.fillText(title, bx + hpad, by + 19 * Math.min(1, view.scale));
+        ctx.fillStyle = '#6b7473';
+        ctx.font = '11px -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(box.count + ' 个知识点', bx + bw - hpad, by + 19 * Math.min(1, view.scale));
+        ctx.restore();
+      });
+      ctx.textAlign = 'left';
+    }
     // 画线
     for (let i = 0; i < g.edges.length; i++) {
       const e = g.edges[i];
@@ -384,12 +801,15 @@ function setupGraphCanvas(g) {
     }
     // 标签
     ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
     ctx.font = '11px -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif';
     const labelBoxes = [];
     for (let i = 0; i < order.length; i++) {
       const n = order[i];
       const isEnd = n.id === graphState.selected || (hover && hover.id === n.id);
-      const show = isEnd || (matches && matches[n.id]) || (n.kind === 'note' && (graphState.labelsAll || n.degree >= 7 || view.scale > 1.45));
+      const show = isEnd || (matches && matches[n.id]) || (g.chapterMode
+        ? (graphState.labelsAll || g.nodes.length <= 20 || n.degree >= 4 || view.scale > 1.2)
+        : (n.kind === 'note' && (graphState.labelsAll || n.degree >= 7 || view.scale > 1.45)));
       if (!show) continue;
       let nAlpha = 1;
       if (matches && !matches[n.id]) nAlpha = 0.2;
@@ -398,12 +818,26 @@ function setupGraphCanvas(g) {
       const p = toScreen(n);
       const r = Math.max(3, n.r * Math.sqrt(view.scale));
       let text = n.label;
-      if (text.length > 24) text = text.slice(0, 23) + '…';
+      if (g.chapterMode) {
+        const cellW = n._box ? n._box.cellW : 120;
+        const maxW = Math.max(64, (cellW - 8) * view.scale);
+        text = fitLabel(text, maxW);
+      } else {
+        if (text.length > 24) text = text.slice(0, 23) + '…';
+      }
       const tw = measureText(text);
-      let lx = p.x + r + 4;
-      if (lx + tw > width - 6) lx = p.x - r - 4 - tw;
-      const ly = p.y;
-      const box = { x1: lx - 3, y1: ly - 9, x2: lx + tw + 3, y2: ly + 9 };
+      let lx, ly, box;
+      if (g.chapterMode) {
+        lx = p.x - tw / 2;
+        lx = Math.max(4, Math.min(lx, width - 4 - tw));
+        ly = p.y + r + 10;
+        box = { x1: lx - 3, y1: ly - 8, x2: lx + tw + 3, y2: ly + 8 };
+      } else {
+        lx = p.x + r + 4;
+        if (lx + tw > width - 6) lx = p.x - r - 4 - tw;
+        ly = p.y;
+        box = { x1: lx - 3, y1: ly - 9, x2: lx + tw + 3, y2: ly + 9 };
+      }
       if (!isEnd) {
         let overlaps = false;
         for (let k = 0; k < labelBoxes.length; k++) {
@@ -413,7 +847,7 @@ function setupGraphCanvas(g) {
         if (overlaps) continue;
       }
       labelBoxes.push(box);
-      ctx.fillStyle = 'rgba(253,251,245,0.8)';
+      ctx.fillStyle = 'rgba(253,251,245,0.82)';
       ctx.fillRect(lx - 2, ly - 8, tw + 4, 16);
       ctx.fillStyle = n.kind === 'question' ? '#7a5c20' : '#26363a';
       ctx.fillText(text, lx, ly + 0.5);
@@ -446,7 +880,7 @@ function setupGraphCanvas(g) {
     const hit = hitNode(p.x, p.y);
     if (hit) {
       const w = toWorld(p.x, p.y);
-      drag = { type: 'node', node: hit, offsetX: w.x - hit.x, offsetY: w.y - hit.y, startX: p.x, startY: p.y, moved: false };
+      drag = { type: 'node', node: hit, offsetX: w.x - hit.x, offsetY: w.y - hit.y, startX: p.x, startY: p.y, moved: false, fixed: !!g.chapterMode };
       graphState.selected = hit.id;
       updateInfo();
       draw();
@@ -463,9 +897,11 @@ function setupGraphCanvas(g) {
         view.ty = drag.ty + (p.y - drag.startY);
         if (Math.hypot(p.x - drag.startX, p.y - drag.startY) > 3) drag.moved = true;
       } else {
-        const w = toWorld(p.x, p.y);
-        drag.node.x = w.x - drag.offsetX;
-        drag.node.y = w.y - drag.offsetY;
+        if (!drag.fixed) {
+          const w = toWorld(p.x, p.y);
+          drag.node.x = w.x - drag.offsetX;
+          drag.node.y = w.y - drag.offsetY;
+        }
         if (Math.hypot(p.x - drag.startX, p.y - drag.startY) > 3) drag.moved = true;
       }
       view.fitted = true;
@@ -568,11 +1004,14 @@ function setupGraphCanvas(g) {
     e.currentTarget.classList.toggle('active', graphState.labelsAll);
     draw();
   });
-  document.getElementById('g-orphans').addEventListener('change', function (e) {
-    graphState.hideOrphans = !!e.target.checked;
-    fitView();
-    draw();
-  });
+  const orphanEl = document.getElementById('g-orphans');
+  if (orphanEl) {
+    orphanEl.addEventListener('change', function (e) {
+      graphState.hideOrphans = !!e.target.checked;
+      fitView();
+      draw();
+    });
+  }
   updateInfo();
   updateSearchUI();
   const ro = new ResizeObserver(function () { resizeCanvas(); });

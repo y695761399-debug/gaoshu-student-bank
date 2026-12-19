@@ -107,6 +107,10 @@ function render() {
   } else if (r.name === 'data') {
     document.title = '数据管理 · 《高等数学》学生题库';
     renderDataView();
+  } else if (r.name === 'ai') {
+    document.title = 'AI 识题设置 · 《高等数学》学生题库';
+    renderAiSettings();
+    setActiveNav(r.name);
   } else {
     document.title = '《高等数学》学生题库';
     applyQuestionQueryFromHash();

@@ -201,6 +201,7 @@ function renderSidebar(route) {
       '<a class="tree-doc-link' + ((route.name === 'uploads' || route.name === 'upload' || route.name === 'uploadNew' || route.name === 'uploadEdit') ? ' active' : '') + '" href="#/uploads"><span class="tree-dot"></span><span class="tree-text">我的上传题</span><span class="tree-count">' + uploadItems.length + '</span></a>' +
       '<a class="tree-doc-link' + (route.name === 'favs' ? ' active' : '') + '" href="#/favs"><span class="tree-dot"></span><span class="tree-text">我的收藏</span><span class="tree-count">' + favSet.length + '</span></a>' +
       '<a class="tree-doc-link' + (route.name === 'about' ? ' active' : '') + '" href="#/about"><span class="tree-dot"></span><span class="tree-text">学习说明</span></a>' +
+      '<a class="tree-doc-link' + (route.name === 'ai' ? ' active' : '') + '" href="#/ai" data-side-ai="1"><span class="tree-dot"></span><span class="tree-text">AI 识题设置</span></a>' +
       '<a class="tree-doc-link' + (route.name === 'data' ? ' active' : '') + '" href="#/data" data-side-data="1"><span class="tree-dot"></span><span class="tree-text">数据管理</span></a>' +
     '</div>';
 }
