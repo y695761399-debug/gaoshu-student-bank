@@ -102,11 +102,14 @@ function questionCard(q, opts) {
   return '<article class="q-card' + focusClass + '" id="q-' + escapeHtml(q.id) + '" tabindex="0" aria-label="' + escapeHtml(q.title) + '，按回车展开答案">' +
     '<div class="q-head">' +
       '<h3 class="q-title">' + escapeHtml(q.title) + '</h3>' +
-      '<div class="badges">' +
-        '<span class="badge chapter">' + escapeHtml(q.chapter) + '</span>' +
-        '<span class="badge type">' + escapeHtml(q.type) + '</span>' +
-        difficultyBadge(q) +
-        '<span class="badge score">' + escapeHtml(q.score) + ' 分</span>' +
+      '<div class="q-head-tools">' +
+        (q.isUpload ? '' : '<button type="button" class="wrong-mini' + (isWrong(q.id) ? ' active' : '') + '" data-wrong-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isWrong(q.id) ? 'true' : 'false') + '" title="' + (isWrong(q.id) ? '移出错题集' : '加入错题集') + '" aria-label="' + (isWrong(q.id) ? '移出错题集' : '加入错题集') + '">' + (isWrong(q.id) ? '✓' : '+') + '</button>') +
+        '<div class="badges">' +
+          '<span class="badge chapter">' + escapeHtml(q.chapter) + '</span>' +
+          '<span class="badge type">' + escapeHtml(q.type) + '</span>' +
+          difficultyBadge(q) +
+          '<span class="badge score">' + escapeHtml(q.score) + ' 分</span>' +
+        '</div>' +
       '</div>' +
     '</div>' +
     '<div class="q-body">' + ((q.type === '选择题' && !(opts && opts.noChoice)) ? choiceOptionsHtml(q) : (q.question_html || '')) + '</div>' +
@@ -124,6 +127,7 @@ function questionCard(q, opts) {
         '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'unknown' ? ' active' : '') + '" data-progress="unknown" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为不会">✗ 不会</button>' +
         '<button type="button" class="wrong-toggle' + (isWrong(q.id) ? ' active' : '') + '" data-wrong-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isWrong(q.id) ? 'true' : 'false') + '">' + (isWrong(q.id) ? '★ 已在错题集' : '☆ 加入错题集') + '</button>' +
         '<button type="button" class="wrong-toggle fav-toggle' + (isFav(q.id) ? ' active' : '') + '" data-fav-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isFav(q.id) ? 'true' : 'false') + '">' + (isFav(q.id) ? '★ 已收藏' : '☆ 收藏') + '</button>' +
+        '<button type="button" class="wrong-toggle collect-mini-link" data-collect-open="1" data-collect-qid="' + escapeHtml(q.id) + '" title="拍照收进收题箱">拍照收集</button>' +
         '<span class="q-id">编号：' + escapeHtml(q.id) + '</span>' +
       '</div>' +
     '</div>' +
@@ -182,6 +186,7 @@ function progressDashboardHtml() {
     .sort(function (a, b) { return b.count - a.count; }).slice(0, 3);
   const untouched = Math.max(0, total - mastered - fuzzy - unknown);
   const dueCount = dueReviewItems().length;
+  const uploadBankCount = uploadsAsQuestions().length;
   const weakHtml = weakList.length
     ? weakList.map(function (w) {
         return '<a class="weak-chip" href="#/review?ch=' + encodeURIComponent(w.name) + '">' +
@@ -189,7 +194,7 @@ function progressDashboardHtml() {
       }).join('')
     : '<span class="weak-none">暂无错题记录，继续做题后会显示薄弱章节</span>';
   return '<section class="progress-dash" aria-label="学习进度">' +
-    '<div class="progress-head"><h2>学习进度</h2><span class="progress-total">内置题库共 ' + total + ' 题' + (uploadItems.length ? ' · 另有我的上传 ' + uploadItems.length + ' 道' : '') + '</span><a class="progress-more" href="#/review">今日复习' + (dueCount ? ' · ' + dueCount + ' 道 →' : ' →') + '</a></div>' +
+    '<div class="progress-head"><h2>学习进度</h2><span class="progress-total">内置题库共 ' + total + ' 题' + (uploadBankCount ? ' · 另有我的上传 ' + uploadBankCount + ' 道' : '') + '</span><a class="progress-more" href="#/review">今日复习' + (dueCount ? ' · ' + dueCount + ' 道 →' : ' →') + '</a></div>' +
     '<div class="progress-stats">' +
       '<div class="progress-stat mastered"><strong>' + mastered + '</strong><span>已掌握</span></div>' +
       '<div class="progress-stat fuzzy"><strong>' + fuzzy + '</strong><span>不太熟</span></div>' +
@@ -208,14 +213,15 @@ function todayCardHtml() {
     else if (m === 'fuzzy') fuzzy += 1;
     else if (m === 'mastered') mastered += 1;
   });
+  const uploadBankCount = uploadsAsQuestions().length;
   const items = [
     { key: 'unknown', label: '不会', hint: '先弄懂', count: unknown, href: '#/questions?m=unknown' },
     { key: 'fuzzy', label: '不太熟', hint: '再巩固', count: fuzzy, href: '#/questions?m=fuzzy' },
     { key: 'wrong', label: '错题集', hint: '错题重练', count: wrongSet.length, href: '#/wrong' },
-    { key: 'uploads', label: '我的上传', hint: '拍照错题', count: uploadItems.length, href: '#/uploads' },
+    { key: 'uploads', label: '我的上传', hint: '拍照错题', count: uploadBankCount, href: '#/uploads' },
     { key: 'favs', label: '我的收藏', hint: '稍后再做', count: favSet.length, href: '#/favs' }
   ];
-  const hasAny = unknown + fuzzy + wrongSet.length + uploadItems.length + favSet.length > 0;
+  const hasAny = unknown + fuzzy + wrongSet.length + uploadBankCount + favSet.length > 0;
   const dueCount = dueReviewItems().length;
   return '<section class="today-card" aria-label="今日先看">' +
     '<div class="today-head">' +
@@ -293,6 +299,8 @@ function renderQuestionsView() {
     '<option value="desc"' + (state.q.sort === 'desc' ? ' selected' : '') + '>由难到易</option>';
   app.innerHTML = hero('高职高专 / 专升本 · 高等数学', '《高等数学》学生题库', totalQuestions + ' 道题' + (uploadCount ? '（内置 ' + questions.length + ' 道 + 我的上传 ' + uploadCount + ' 道）' : '') + '，内置题答案与详细解析点击展开；配套 ' + DATA.notes.length + ' 篇知识点讲解笔记。') +
     continueCardHtml() +
+    (typeof collectReminderHtml === 'function' ? collectReminderHtml() : '') +
+    (typeof collectQuickLinkHtml === 'function' ? collectQuickLinkHtml() : '') +
     todayCardHtml() +
     progressDashboardHtml() +
     '<section class="toolbar" aria-label="题目筛选">' +
@@ -447,7 +455,8 @@ function updateQuestionList() {
   if (state.q.sort === 'asc') filters.push('排序：由易到难');
   if (state.q.sort === 'desc') filters.push('排序：由难到易');
   if (state.q.search.trim()) filters.push('关键词：「' + state.q.search.trim() + '」');
-  bar.innerHTML = '共 <strong>' + bankTotalQuestions() + '</strong> 道题' + (uploadItems.length ? '（内置 ' + questions.length + ' + 我的上传 ' + uploadItems.length + '）' : '') + '，当前显示 <strong>' + shown.length + '</strong> / ' + items.length + ' 道' +
+  const bankUploadCount = uploadsAsQuestions().length;
+  bar.innerHTML = '共 <strong>' + bankTotalQuestions() + '</strong> 道题' + (bankUploadCount ? '（内置 ' + questions.length + ' + 我的上传 ' + bankUploadCount + '）' : '') + '，当前显示 <strong>' + shown.length + '</strong> / ' + items.length + ' 道' +
     (filters.length ? ' · ' + escapeHtml(filters.join(' / ')) : '');
   if (!items.length) {
     list.innerHTML = '<div class="empty-state"><strong>没有找到匹配的题目</strong>试试换一个关键词，或点击「重置筛选」查看全部题目。</div>';
@@ -702,7 +711,7 @@ function noteRelatedQuestions(n) {
     if ((q.kps || []).indexOf(n.id) !== -1) addBuiltIn(q.id);
   });
   uploadItems.forEach(function (it) {
-    if (!it || it.kpId !== n.id) return;
+    if (!it || it.kpId !== n.id || !uploadIsApproved(it)) return;
     const key = 'upload:' + it.id;
     if (seen[key]) return;
     seen[key] = true;
@@ -719,11 +728,14 @@ function noteRelatedEntryHtml(n) {
   const items = noteRelatedQuestions(n);
   const links = items.slice(0, 6).map(function (it) {
     const st = noteRelatedStatus(it);
-    return '<a class="note-related-link" href="' + escapeHtml(it.href) + '">' +
-      '<span class="note-related-link-title">' + escapeHtml(it.title) + '</span>' +
-      '<span class="note-related-link-meta">' + escapeHtml(it.meta || it.kind) + '</span>' +
-      '<span class="note-related-status progress-label ' + escapeHtml(st.state) + '">' + escapeHtml(st.label) + '</span>' +
-    '</a>';
+    const mini = it.isUpload ? '' : '<button type="button" class="wrong-mini note-related-wrong' + (isWrong(it.qid) ? ' active' : '') + '" data-wrong-toggle="' + escapeHtml(it.qid) + '" aria-pressed="' + (isWrong(it.qid) ? 'true' : 'false') + '" title="' + (isWrong(it.qid) ? '移出错题集' : '加入错题集') + '" aria-label="' + (isWrong(it.qid) ? '移出错题集' : '加入错题集') + '">' + (isWrong(it.qid) ? '✓' : '+') + '</button>';
+    return '<div class="note-related-row">' +
+      '<a class="note-related-link" href="' + escapeHtml(it.href) + '">' +
+        '<span class="note-related-link-title">' + escapeHtml(it.title) + '</span>' +
+        '<span class="note-related-link-meta">' + escapeHtml(it.meta || it.kind) + '</span>' +
+        '<span class="note-related-status progress-label ' + escapeHtml(st.state) + '">' + escapeHtml(st.label) + '</span>' +
+      '</a>' + mini +
+    '</div>';
   }).join('');
   return '<section class="note-related-entry" aria-label="相关题目">' +
     '<div class="note-related-head">' +

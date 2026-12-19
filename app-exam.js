@@ -21,20 +21,30 @@ function updateWrongButtons() {
   document.querySelectorAll('[data-wrong-toggle]').forEach(function (btn) {
     const id = btn.getAttribute('data-wrong-toggle');
     const on = isWrong(id);
+    const mini = btn.classList.contains('wrong-mini');
+    const label = on ? (mini ? '移出错题集' : '★ 已在错题集') : (mini ? '加入错题集' : '☆ 加入错题集');
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    btn.textContent = on ? '★ 已在错题集' : '☆ 加入错题集';
+    btn.textContent = mini ? (on ? '✓' : '+') : label;
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
   });
 }
-function toggleWrong(id) {
+function toggleWrong(id, opts) {
   if (!qById[id]) return;
+  const was = isWrong(id);
   const i = wrongSet.indexOf(id);
   if (i >= 0) wrongSet.splice(i, 1); else wrongSet.push(id);
   saveWrongSet();
   const r = parseRoute();
-  if (r.name === 'wrong' || r.name === 'wrongPractice') { render(); return; }
-  updateWrongButtons();
-  renderSidebar(r);
+  if (r.name === 'wrong' || r.name === 'wrongPractice') render();
+  else {
+    updateWrongButtons();
+    renderSidebar(r);
+  }
+  if (!(opts && opts.silent) && typeof showCollectToast === 'function') {
+    showCollectToast(was ? '已移出错题集' : '已加入错题集', '撤销', function () { toggleWrong(id, { silent: true }); });
+  }
 }
 
 function loadExamHistory() {

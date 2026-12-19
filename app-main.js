@@ -82,6 +82,9 @@ function render() {
   } else if (r.name === 'wrongPractice') {
     document.title = '错题重练 · 《高等数学》学生题库';
     renderWrongPractice();
+  } else if (r.name === 'collect') {
+    document.title = '收题箱 · 《高等数学》学生题库';
+    renderCollectView();
   } else if (r.name === 'uploads') {
     document.title = '我的上传题 · 《高等数学》学生题库';
     renderUploadsView();
@@ -172,6 +175,7 @@ function init() {
   });
   app.addEventListener('click', function (e) {
     if (handleUploadClick(e)) return;
+    if (typeof handleCollectClick === 'function' && handleCollectClick(e)) return;
     const reviewMore = e.target.closest('[data-review-more]');
     if (reviewMore) {
       e.preventDefault();

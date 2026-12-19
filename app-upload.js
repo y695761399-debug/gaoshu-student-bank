@@ -131,6 +131,9 @@ function sanitizeUploadImages(list) {
   });
   return out.slice(0, UPLOAD_MAX_IMAGES);
 }
+function uploadIsApproved(it) {
+  return !it || (it.status !== 'pending' && it.status !== 'review');
+}
 function sanitizeUploadItem(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const title = String(raw.title == null ? '' : raw.title).trim().slice(0, 100);
@@ -149,16 +152,21 @@ function sanitizeUploadItem(raw) {
   const created = Number(raw.createdAt) || Date.now();
   const id = (typeof raw.id === 'string' && /^[A-Za-z0-9_-]{6,80}$/.test(raw.id)) ? raw.id : newUploadId();
   const ai = (typeof sanitizeUploadAi === 'function') ? sanitizeUploadAi(raw.ai) : null;
+  const rawStatus = raw.status;
+  const status = (rawStatus === 'pending' || rawStatus === 'review' || rawStatus === 'approved') ? rawStatus : 'approved';
+  const statusAt = Number(raw.statusAt) || created;
+  const sourceQuestionId = (typeof raw.sourceQuestionId === 'string' && raw.sourceQuestionId && qById[raw.sourceQuestionId]) ? raw.sourceQuestionId : '';
   return {
     id: id, title: title || '未命名错题', chapter: chapter, kpId: kpId, kpTitle: kpId ? noteTitle(kpId) : '',
     tags: tags, thought: thought, questionImages: q, answerImages: a, ai: ai,
+    status: status, statusAt: statusAt, sourceQuestionId: sourceQuestionId,
     createdAt: created, updatedAt: Number(raw.updatedAt) || created
   };
 }
 function sortUploadItems(a, b) { return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0); }
 // 把本地上传题转换为“主题库”可用的伪题目对象，便于列表、筛选、搜索和目录统一展示
 function uploadsAsQuestions() {
-  return uploadItems.map(function (it) {
+  return uploadItems.filter(uploadIsApproved).map(function (it) {
     return {
       id: 'upload:' + it.id,
       uploadId: it.id,
@@ -178,8 +186,8 @@ function uploadsAsQuestions() {
     };
   });
 }
-function bankTotalQuestions() { return questions.length + uploadItems.length; }
-function bankTotalTypes() { return (DATA.stats.types || []).length + (uploadItems.length ? 1 : 0); }
+function bankTotalQuestions() { return questions.length + uploadItems.filter(uploadIsApproved).length; }
+function bankTotalTypes() { return (DATA.stats.types || []).length + (uploadItems.filter(uploadIsApproved).length ? 1 : 0); }
 function uploadErrText(err) {
   const s = String((err && err.message) || err || '');
   if (/quota|quotaexceeded|disk|空间/i.test(s)) return '浏览器本地存储空间不足，请删除旧的上传题或减少图片后重试';
@@ -363,7 +371,7 @@ function uploadNotFoundHtml(msg) {
 }
 function renderUploadFormBody(editing) {
   uploadFormActive = true;
-  app.innerHTML = hero('上传不会的题 · 个人错题本', editing ? '编辑上传题' : '上传不会的题', '把题目和答案拍照上传，写下自己的思路；保存后会从现有题库里推荐相似题、相关知识点和同类题型规律。数据只保存在当前浏览器。') +
+  app.innerHTML = hero('上传不会的题 · 个人错题本', editing ? '编辑上传题' : '上传不会的题', '把题目和答案拍照上传，写下自己的思路；保存后先进入收题箱，确认入库后再进入题库、相关题和今日复习。数据只保存在当前浏览器。') +
     '<section class="detail upload-form-page">' +
       '<a class="back-link" href="' + (editing ? '#/upload/' + encodeURIComponent(uploadEditingId) : '#/uploads') + '">← 返回</a>' +
       '<form id="upload-form" class="upload-form" autocomplete="off">' +
@@ -381,7 +389,7 @@ function renderUploadFormBody(editing) {
         '<label class="upload-field"><span>我的思路 <em>（标题和思路至少填一项；上传图片时用标题/思路自动匹配章节）</em></span><textarea id="up-thought" rows="7" maxlength="20000" placeholder="先写自己的解题思路，再上传答案图片或补充文字…">' + escapeHtml(uploadDraft.thought) + '</textarea></label>' +
         (typeof uploadAiPanelHtml === 'function' ? uploadAiPanelHtml() : '') +
         '<div class="upload-form-actions">' +
-          '<button type="button" class="btn primary" id="up-save">保存到我的上传题</button>' +
+          '<button type="button" class="btn primary" id="up-save">保存到收题箱</button>' +
           '<a class="btn" href="' + (editing ? '#/upload/' + encodeURIComponent(uploadEditingId) : '#/uploads') + '">取消</a>' +
           '<span class="upload-form-status" id="up-form-status" aria-live="polite"></span>' +
         '</div>' +
@@ -479,12 +487,16 @@ function saveUploadForm() {
     if (auto.chapter) draft.chapter = auto.chapter;
   }
   const existing = uploadEditingId ? uploadItems.find(function (it) { return it.id === uploadEditingId; }) : null;
+  const now = Date.now();
   const item = sanitizeUploadItem({
     id: existing ? existing.id : undefined,
     title: draft.title, chapter: draft.chapter, kpId: draft.kpId,
     tags: splitUploadTags(draft.tagsText), thought: draft.thought,
     questionImages: draft.questionImages, answerImages: draft.answerImages, ai: draft.ai || null,
-    createdAt: existing ? existing.createdAt : Date.now(), updatedAt: Date.now()
+    status: existing ? (existing.status || 'approved') : 'pending',
+    statusAt: existing ? (Number(existing.statusAt) || existing.createdAt || now) : now,
+    sourceQuestionId: existing ? (existing.sourceQuestionId || '') : '',
+    createdAt: existing ? existing.createdAt : now, updatedAt: now
   });
   if (!item) { setUploadFormStatus('请至少填写题目标题或我的思路', 'bad'); return; }
   setUploadFormStatus('正在保存到本机…');
@@ -515,9 +527,11 @@ function uploadCardHtml(it, opts) {
   }).join('');
   const tags = (it.tags || []).slice(0, 8).map(function (t) { return '<span class="upload-tag">#' + escapeHtml(t) + '</span>'; }).join('');
   const thought = String(it.thought || '').replace(/\s+/g, ' ').trim();
+  const collectSt = (typeof collectStatusOf === 'function') ? collectStatusOf(it) : (uploadIsApproved(it) ? 'approved' : (it.status || 'pending'));
+  const statusBadge = (collectSt !== 'approved') ? '<span class="badge collect-status collect-st-' + collectSt + '">' + (typeof collectStatusText === 'function' ? collectStatusText(collectSt) : collectSt) + '</span>' : '';
   return '<article class="upload-card">' +
     '<div class="upload-card-main">' +
-      '<div class="upload-card-meta">' + (inBank ? '<span class="badge type upload-my-badge">我的上传</span>' : '') + (it.ai ? '<span class="badge type upload-ai-badge">AI 解析</span>' : '') + '<span class="badge chapter">' + escapeHtml(it.chapter || '未分类') + '</span>' + (it.kpId ? '<span class="badge type">' + escapeHtml(noteTitle(it.kpId)) + '</span>' : '') + '<span class="upload-time">' + escapeHtml(formatUploadTime(it.updatedAt)) + '</span></div>' +
+      '<div class="upload-card-meta">' + (inBank ? '<span class="badge type upload-my-badge">我的上传</span>' : '') + (it.ai ? '<span class="badge type upload-ai-badge">AI 解析</span>' : '') + statusBadge + '<span class="badge chapter">' + escapeHtml(it.chapter || '未分类') + '</span>' + (it.kpId ? '<span class="badge type">' + escapeHtml(noteTitle(it.kpId)) + '</span>' : '') + '<span class="upload-time">' + escapeHtml(formatUploadTime(it.updatedAt)) + '</span></div>' +
       '<h3 class="upload-card-title"><a href="#/upload/' + encodeURIComponent(it.id) + '">' + escapeHtml(it.title || '未命名错题') + '</a></h3>' +
       (thought ? '<p class="upload-card-thought">' + escapeHtml(thought.slice(0, 120)) + (thought.length > 120 ? '…' : '') + '</p>' : '<p class="upload-card-thought upload-thought-empty">还没有写思路</p>') +
       (tags ? '<div class="upload-card-tags">' + tags + '</div>' : '') +
@@ -594,6 +608,8 @@ function renderUploadsView() {
   const unclassified = uploadItems.filter(function (it) { return !uploadAllowedChapter(it.chapter); }).length;
   app.innerHTML = hero('个人错题本 · 仅保存在当前浏览器', '我的上传题', '把不会的题拍照上传、写下自己的思路，保存后会帮你匹配现有题库里的相似题、相关知识点和同类题型规律。共 ' + uploadItems.length + ' 道上传题。') +
     '<div class="practice-entry"><a class="btn primary" href="#/upload" id="upload-new">＋ 上传不会的题</a><span class="practice-entry-tip">支持题目图片与答案图片，前端自动压缩；数据只保存在本机浏览器，不会上传到服务器</span></div>' +
+    (typeof collectReminderHtml === 'function' ? collectReminderHtml() : '') +
+    (typeof collectQuickLinkHtml === 'function' ? collectQuickLinkHtml() : '') +
     (unclassified ? '<div class="upload-match-banner"><span>有 <strong>' + unclassified + '</strong> 道未分类的上传题，可按标题、思路、标签和已有知识点自动匹配章节。</span><button type="button" class="btn" id="up-auto-all">自动匹配未分类题</button></div>' : '') +
     (uploadListNotice ? '<p class="upload-match-notice" id="up-match-notice">' + escapeHtml(uploadListNotice) + '</p>' : '') +
     (uploadsError ? '<p class="upload-error">读取本地上传题失败：' + escapeHtml(uploadsError) + '</p>' : '') +
@@ -664,14 +680,18 @@ function renderUploadDetailView(id) {
   }).join('');
   const tags = (item.tags || []).map(function (t) { return '<span class="upload-tag">#' + escapeHtml(t) + '</span>'; }).join('');
   const thought = String(item.thought || '');
-  const meta = '<span class="badge chapter">' + escapeHtml(item.chapter || '未分类') + '</span>' +
+  const meta = (typeof collectStatusBadgeHtml === 'function' ? collectStatusBadgeHtml(item) : '') +
+    '<span class="badge chapter">' + escapeHtml(item.chapter || '未分类') + '</span>' +
     (item.kpId ? '<span class="badge type">' + escapeHtml(noteTitle(item.kpId)) + '</span>' : '') +
     '<span class="upload-time">保存于 ' + escapeHtml(formatUploadTime(item.updatedAt)) + '</span>' +
     (tags ? '<span class="upload-detail-tags">' + tags + '</span>' : '');
   app.innerHTML = hero('个人错题本 · 仅保存在当前浏览器', item.title || '未命名错题', '记录自己的思路，再从现有题库里找到相似题和相关解法。') +
     '<section class="detail upload-detail-page">' +
-      '<div class="upload-detail-nav"><a class="back-link" href="#/uploads">← 返回我的上传题</a><span class="upload-detail-actions"><a class="btn" href="#/upload/' + encodeURIComponent(item.id) + '/edit">编辑</a><button type="button" class="btn" data-upload-delete="' + escapeHtml(item.id) + '">删除</button></span></div>' +
+      '<div class="upload-detail-nav"><a class="back-link" href="#/uploads">← 返回我的上传题</a><span class="upload-detail-actions">' +
+        (typeof collectDetailActionsHtml === 'function' ? collectDetailActionsHtml(item) : '') +
+        '<a class="btn" href="#/upload/' + encodeURIComponent(item.id) + '/edit">编辑</a><button type="button" class="btn" data-upload-delete="' + escapeHtml(item.id) + '">删除</button></span></div>' +
       '<div class="detail-meta upload-detail-meta">' + meta + '</div>' +
+      (typeof collectDetailHintHtml === 'function' ? collectDetailHintHtml(item) : '') +
       (qImgs ? '<section class="upload-figures"><h2>题目图片</h2><div class="upload-figure-grid">' + qImgs + '</div></section>' : '') +
       (aImgs ? '<section class="upload-figures"><h2>答案 / 解析图片</h2><div class="upload-figure-grid">' + aImgs + '</div></section>' : '') +
       '<section class="upload-thought-box"><h2>我的思路</h2>' + (thought.trim() ? '<p>' + escapeHtml(thought).replace(/\n/g, '<br>') + '</p>' : '<p class="upload-thought-empty">还没有写思路，点击“编辑”补充。</p>') + '</section>' +

@@ -96,7 +96,7 @@ function renderWrongPractice() {
   let html = hero('错题重练', '把错题重新做一遍', '第 ' + (st.index + 1) + ' / ' + total + ' 题；做完后会自动记录进度，答对后可以将该题移出错题集。') +
     '<div class="detail practice-card">' +
       '<a class="back-link" href="#/wrong">← 返回错题集</a>' +
-      '<div class="practice-progress">第 ' + (st.index + 1) + ' / ' + total + ' 题</div>' +
+      '<div class="practice-progress">第 ' + (st.index + 1) + ' / ' + total + ' 题' + (q.isUpload ? '' : '<button type="button" class="wrong-mini' + (isWrong(q.id) ? ' active' : '') + '" data-wrong-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isWrong(q.id) ? 'true' : 'false') + '" title="' + (isWrong(q.id) ? '移出错题集' : '加入错题集') + '" aria-label="' + (isWrong(q.id) ? '移出错题集' : '加入错题集') + '">' + (isWrong(q.id) ? '✓' : '+') + '</button>') + '</div>' +
       '<h1 class="detail-title">' + escapeHtml(q.title) + '</h1>' +
       '<div class="detail-meta">' +
         '<span class="badge chapter">' + escapeHtml(q.chapter) + '</span>' +
@@ -132,6 +132,7 @@ function renderWrongPractice() {
       '<button type="button" class="btn primary" id="practice-next">' + (st.index + 1 >= total ? '完成重练' : '下一题 →') + '</button>' +
     '</div>';
   }
+  html += '<div class="collect-practice-footer"><button type="button" class="btn primary" data-collect-open="1" data-collect-qid="' + escapeHtml(q.id) + '">拍照收集</button><span>把不会的题先收进收题箱，稍后再统一整理；当前不会立即调用 AI。</span></div>';
   html += '</div>';
   app.innerHTML = html;
   typesetMath(app);

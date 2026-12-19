@@ -813,6 +813,7 @@ function parseRoute() {
   if (raw === 'review' || raw === 'review/') return { name: 'review' };
   if (raw === 'wrong' || raw === 'wrong/') return { name: 'wrong' };
   if (raw === 'wrong/practice' || raw === 'wrong/practice/') return { name: 'wrongPractice' };
+  if (raw === 'collect' || raw === 'collect/') return { name: 'collect' };
   if (raw === 'uploads' || raw === 'uploads/') return { name: 'uploads' };
   if (raw === 'upload' || raw === 'upload/') return { name: 'uploadNew' };
   if (raw.indexOf('upload/') === 0) {
@@ -850,7 +851,7 @@ function parseRoute() {
 }
 
 function setActiveNav(name) {
-  const active = name === 'question' ? 'questions' : (name === 'note' ? 'notes' : (name === 'rule' ? 'rules' : (name === 'examResult' ? 'exam' : (name === 'wrongPractice' ? 'wrong' : ((name === 'upload' || name === 'uploadNew' || name === 'uploadEdit') ? 'uploads' : name)))));
+  const active = name === 'question' ? 'questions' : (name === 'note' ? 'notes' : (name === 'rule' ? 'rules' : (name === 'examResult' ? 'exam' : (name === 'wrongPractice' ? 'wrong' : ((name === 'upload' || name === 'uploadNew' || name === 'uploadEdit' || name === 'collect') ? 'uploads' : name)))));
   document.querySelectorAll('#main-nav a').forEach(function (a) {
     if (a.getAttribute('data-nav') === active) a.classList.add('active');
     else a.classList.remove('active');
@@ -887,7 +888,7 @@ function initStorageToast() {
 
 /* ---------- 按需数据与按需模块 ---------- */
 function routeNeedsQuestionHtml(route) {
-  return ['questions', 'question', 'review', 'wrong', 'wrongPractice', 'exam', 'examResult', 'quiz', 'favs', 'uploads', 'upload', 'uploadNew', 'uploadEdit'].indexOf(route.name) >= 0;
+  return ['questions', 'question', 'review', 'wrong', 'wrongPractice', 'exam', 'examResult', 'quiz', 'favs', 'uploads', 'upload', 'uploadNew', 'uploadEdit', 'collect'].indexOf(route.name) >= 0;
 }
 function routeNeedsNotesSummary(route) {
   return route.name === 'notes' || route.name === 'note';
