@@ -65,7 +65,7 @@ function renderReviewView() {
   });
   const weakChMap = {};
   weak.forEach(function (w) { weakChMap[w.name] = 1; });
-  const uploads = uploadItems.slice().sort(function (a, b) {
+  const uploads = uploadItems.filter(function (it) { return uploadIsApproved(it); }).slice().sort(function (a, b) {
     const ar = ((a.kpId && weakNotes[a.kpId]) ? 1 : 0) + (weakChMap[a.chapter] ? 1 : 0);
     const br = ((b.kpId && weakNotes[b.kpId]) ? 1 : 0) + (weakChMap[b.chapter] ? 1 : 0);
     if (ar !== br) return br - ar;
@@ -79,7 +79,7 @@ function renderReviewView() {
           '<span class="review-upload-go">看题 →</span>' +
         '</a>';
       }).join('') + '</div>'
-    : '<p class="review-empty-tip">还没有上传题。做错的题可以拍照上传，关联知识点后会在这里回看并串起相关题。</p>';
+    : '<p class="review-empty-tip">还没有已入库的上传题。拍照收进收题箱并确认入库后，会在这里回看并串起相关题。</p>';
   const kpHtml = kps.length
     ? '<div class="review-kp-grid">' + kps.map(function (kp) {
         return '<article class="review-kp-card">' +

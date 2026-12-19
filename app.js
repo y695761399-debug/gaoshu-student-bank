@@ -337,7 +337,7 @@ function reviewKnowledgePoints(items, limit) {
     const recs = pool.filter(function (q) {
       return masteryOf(q.id) !== 'mastered' && !reviewInfo(q.id).due;
     });
-    const uploads = uploadItems.filter(function (it) { return it.kpId === id; });
+    const uploads = uploadItems.filter(function (it) { return uploadIsApproved(it) && it.kpId === id; });
     const dueCount = pool.filter(function (q) { return reviewInfo(q.id).due; }).length;
     return { note: note, weakCount: score[id] || 0, questions: recs.slice(0, 3), uploadCount: uploads.length, dueCount: dueCount };
   });
