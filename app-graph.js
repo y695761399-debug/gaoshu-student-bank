@@ -16,6 +16,23 @@ const graphState = {
 };
 let graphData = null;
 
+// 知识点笔记的 part 是「函数基础 / 极限 / 导数…」这类知识模块名，
+// 而章节图谱的 5 个章节来自题库章节；把笔记模块归回对应章节，避免图谱为空。
+const NOTE_PART_CHAPTER = {
+  '预备知识': '函数、极限与连续',
+  '函数基础': '函数、极限与连续',
+  '极限': '函数、极限与连续',
+  '导数': '导数与微分',
+  '微分中值定理': '导数的应用',
+  '导数的应用': '导数的应用',
+  '不定积分': '不定积分'
+};
+if (typeof notes !== 'undefined' && Array.isArray(notes)) {
+  notes.forEach(function (n) {
+    if (!n.chapter) n.chapter = NOTE_PART_CHAPTER[n.part] || '书上没有的知识点';
+  });
+}
+
 // 知识点圆点层级：概念最大，方法第二，案例最小（层级不随关联数反转）
 function graphNoteRadius(n, includeQcount) {
   const load = Math.sqrt((n.degree || 0) + (includeQcount ? (n.qcount || 0) * 0.5 : 0));
