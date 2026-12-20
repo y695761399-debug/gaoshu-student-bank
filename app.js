@@ -642,7 +642,7 @@ function continueCardHtml() {
           '</svg>' +
         '</span>' +
       '</a>' +
-      '<button type="button" class="btn resume-clear resume-eraser" id="resume-clear" title="清除上次学习记录" aria-label="用橡皮擦掉上次学习记录">' +
+      '<button type="button" class="btn resume-clear resume-eraser" id="resume-clear" title="清除上次学习记录" aria-label="清除上次学习记录">' +
         '<span class="eraser-ico" aria-hidden="true">' +
           '<svg viewBox="0 0 36 30" focusable="false">' +
             '<g transform="rotate(-18 18 15)">' +
@@ -655,7 +655,7 @@ function continueCardHtml() {
             '<path d="M10 26h17" stroke="#c9b08a" stroke-width="1.1" stroke-dasharray="1 3" stroke-linecap="round"/>' +
           '</svg>' +
         '</span>' +
-        '<span class="eraser-label">橡皮擦</span>' +
+        '<span class="eraser-label">清除记录</span>' +
       '</button>' +
     '</div>' +
   '</section>';
