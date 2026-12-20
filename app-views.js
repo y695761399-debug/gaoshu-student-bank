@@ -166,6 +166,35 @@ function levelLabel(value) {
   if (value === '7-10') return '较难（Lv.7-10）';
   return 'Lv.' + value;
 }
+var progressBattleLastPct = null;
+function progressBattleHtml(mastered, total) {
+  const pct = total ? Math.min(100, Math.round(mastered / total * 100)) : 0;
+  const ultraLeft = (7 + pct * 0.40).toFixed(1);
+  const bubble = pct >= 100 ? '啊——！' : pct >= 50 ? '有点本事……' : pct >= 1 ? '还差得远呢！' : '放马过来！';
+  const caption = pct >= 100 ? 'KO！已全部通关' : pct >= 50 ? '奥特曼快逼近怪兽了，继续掌握更多题' : pct >= 1 ? '奥特曼跟着进度条走向怪兽' : '奥特曼在起点待命，标记“会了”让他出发';
+  return '<div class="progress-battle" data-progress-battle data-pct="' + pct + '" style="--battle-ultra-left:' + ultraLeft + '%">' +
+    '<div class="battle-head"><span class="battle-title">奥特曼出击进度 <b>' + pct + '%</b></span><span class="battle-count">已掌握 ' + mastered + ' / ' + total + ' 题</span></div>' +
+    '<div class="battle-scene">' +
+      '<div class="battle-track"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="battle-ultra">' +
+        '<img class="battle-img battle-hero-idle is-on" src="AI角色/q-hero-idle.png" alt="Q版奥特曼待机">' +
+        '<img class="battle-img battle-hero-beam" src="AI角色/q-hero-beam.png" alt="Q版奥特曼发射光线">' +
+        '<img class="battle-img battle-hero-win" src="AI角色/q-hero-win.png" alt="Q版奥特曼胜利">' +
+      '</div>' +
+      '<div class="battle-beam" aria-hidden="true"></div>' +
+      '<div class="battle-monster">' +
+        '<div class="battle-name">★ 高等数学</div>' +
+        '<img class="battle-img battle-monster-idle is-on" src="AI角色/q-monster-idle.png" alt="高等数学小怪兽">' +
+        '<img class="battle-img battle-monster-down" src="AI角色/q-monster-down.png" alt="被打倒的高等数学小怪兽">' +
+      '</div>' +
+      '<div class="battle-bubble">' + bubble + '</div>' +
+      '<div class="battle-ko">KO!</div>' +
+      '<div class="battle-ribbon">✦ 已全部通关 ✦</div>' +
+      '<div class="battle-confetti" aria-hidden="true"></div>' +
+    '</div>' +
+    '<div class="battle-caption"><span class="battle-caption-text">' + caption + '</span><span class="battle-hint">25% / 50% / 75% 里程碑 · 100% 光束击倒</span></div>' +
+  '</div>';
+}
 function progressDashboardHtml() {
   const total = questions.length;
   let mastered = 0, fuzzy = 0, unknown = 0;
@@ -201,8 +230,92 @@ function progressDashboardHtml() {
       '<div class="progress-stat review"><strong>' + unknown + '</strong><span>不会</span></div>' +
       '<div class="progress-stat untouched"><strong>' + untouched + '</strong><span>未做</span></div>' +
     '</div>' +
+    progressBattleHtml(mastered, total) +
     '<div class="progress-weak"><span class="progress-weak-title">薄弱章节</span>' + weakHtml + '</div>' +
   '</section>';
+}
+
+function setBattleImage(battle, className, on) {
+  battle.querySelectorAll('.' + className).forEach(function (img) {
+    img.classList.toggle('is-on', !!on);
+  });
+}
+function setBattlePhaseText(battle, phase, pct) {
+  const bubble = battle.querySelector('.battle-bubble');
+  const caption = battle.querySelector('.battle-caption-text');
+  let b = '', c = '';
+  if (phase === 'charge') { b = '看我的！'; c = '蓄力瞄准…'; }
+  else if (phase === 'beam') { b = '啊——！'; c = '斯派修姆光线！'; }
+  else if (phase === 'down') { b = ''; c = '小怪兽被击倒！'; }
+  else if (phase === 'won') { b = ''; c = 'KO！已全部通关'; }
+  else {
+    b = pct >= 100 ? '啊——！' : pct >= 50 ? '有点本事……' : pct >= 1 ? '还差得远呢！' : '放马过来！';
+    c = pct >= 100 ? 'KO！已全部通关' : pct >= 50 ? '奥特曼快逼近怪兽了，继续掌握更多题' : pct >= 1 ? '奥特曼跟着进度条走向怪兽' : '奥特曼在起点待命，标记“会了”让他出发';
+  }
+  if (bubble) bubble.textContent = b;
+  if (caption) caption.textContent = c;
+}
+function paintBattlePhase(battle, phase, pct) {
+  battle.classList.remove('is-firing', 'is-hit', 'is-won');
+  setBattleImage(battle, 'battle-hero-idle', phase === 'idle' || phase === 'charge');
+  setBattleImage(battle, 'battle-hero-beam', phase === 'beam' || phase === 'down');
+  setBattleImage(battle, 'battle-hero-win', phase === 'won');
+  setBattleImage(battle, 'battle-monster-idle', phase !== 'won' && phase !== 'down');
+  setBattleImage(battle, 'battle-monster-down', phase === 'down' || phase === 'won');
+  if (phase === 'beam') battle.classList.add('is-firing');
+  if (phase === 'won') battle.classList.add('is-won');
+  battle.setAttribute('data-phase', phase);
+  setBattlePhaseText(battle, phase, pct);
+}
+function initProgressBattle() {
+  const battle = document.querySelector('[data-progress-battle]');
+  if (!battle) { progressBattleLastPct = null; return; }
+  if (battle.__battleTimers) {
+    battle.__battleTimers.forEach(clearTimeout);
+    battle.__battleTimers = [];
+  }
+  const pct = Number(battle.getAttribute('data-pct')) || 0;
+  const prev = progressBattleLastPct;
+  progressBattleLastPct = pct;
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const confettiBox = battle.querySelector('.battle-confetti');
+  if (confettiBox && !confettiBox.children.length) {
+    const colors = ['#3f6f9b', '#d9a62c', '#e06b52', '#6bbf7a', '#9a74c9', '#e8b537'];
+    for (let i = 0; i < 24; i++) {
+      const s = document.createElement('span');
+      s.style.left = ((i * 37) % 94 + 3) + '%';
+      s.style.background = colors[i % colors.length];
+      s.style.animationDelay = ((i % 7) * 0.07) + 's';
+      s.style.transform = 'rotate(' + ((i * 47) % 180) + 'deg)';
+      confettiBox.appendChild(s);
+    }
+  }
+  if (reduced) {
+    paintBattlePhase(battle, pct >= 100 ? 'won' : 'idle', pct);
+    return;
+  }
+  if (pct < 100) {
+    paintBattlePhase(battle, 'idle', pct);
+    return;
+  }
+  const shouldPlay = prev !== null && prev < 100;
+  if (!shouldPlay) {
+    paintBattlePhase(battle, 'won', pct);
+    return;
+  }
+  paintBattlePhase(battle, 'charge', pct);
+  const timers = [];
+  const after = function (fn, ms) { timers.push(setTimeout(fn, ms)); };
+  after(function () { paintBattlePhase(battle, 'beam', pct); }, 420);
+  after(function () {
+    battle.classList.remove('is-firing');
+    battle.classList.add('is-hit');
+    battle.setAttribute('data-phase', 'hit');
+    setBattlePhaseText(battle, 'beam', pct);
+  }, 1060);
+  after(function () { paintBattlePhase(battle, 'down', pct); }, 1360);
+  after(function () { paintBattlePhase(battle, 'won', pct); }, 1580);
+  battle.__battleTimers = timers;
 }
 
 function todayCardHtml() {

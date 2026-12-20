@@ -240,6 +240,7 @@ function syncMasteryUI(qid) {
     tmp.innerHTML = progressDashboardHtml();
     if (tmp.firstElementChild) dash.replaceWith(tmp.firstElementChild);
   }
+  if (typeof initProgressBattle === 'function') initProgressBattle();
   renderSidebar(parseRoute());
   if (parseRoute().name === 'wrong') {
     try { updateWrongList(); } catch (e) {}

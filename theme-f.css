@@ -664,3 +664,293 @@ details.answer > summary::before { color: var(--accent-2); }
   border-bottom-color: transparent;
   font-weight: 700;
 }
+
+/* ---------- 学习进度：Q 版奥特曼出击贴纸 ---------- */
+.progress-battle {
+  position: relative;
+  margin: 0.85rem 0 0.2rem;
+  padding: 0.65rem 0.75rem 0.55rem;
+  background: linear-gradient(180deg, rgba(231, 241, 251, 0.72), rgba(255, 253, 246, 0.4));
+  border: 1px dashed #bdd3e8;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.battle-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.35rem;
+}
+.battle-title {
+  font-family: var(--display);
+  font-size: 0.96rem;
+  color: #1d3a52;
+  letter-spacing: 0.02em;
+}
+.battle-title b { color: #2f5f8c; font-size: 1.08em; }
+.battle-count { font-size: 0.72rem; color: #6b8298; white-space: nowrap; }
+.battle-scene {
+  position: relative;
+  height: 186px;
+  border-radius: 2px;
+  background:
+    radial-gradient(circle at 22% 22%, rgba(63, 111, 155, 0.11), transparent 46%),
+    linear-gradient(180deg, rgba(240, 247, 253, 0.82), rgba(255, 253, 246, 0.15));
+  overflow: hidden;
+}
+.battle-track {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 12px;
+  height: 9px;
+  border-radius: 999px;
+  background: #ebe9de;
+  border: 1px solid #d3ccb8;
+  overflow: hidden;
+  z-index: 1;
+}
+.battle-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3f6f9b, #8ec0ef);
+  transition: width 0.75s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.battle-ultra {
+  position: absolute;
+  left: var(--battle-ultra-left, 7%);
+  bottom: 22px;
+  width: 15%;
+  min-width: 70px;
+  max-width: 110px;
+  height: 110px;
+  z-index: 4;
+  transition: left 0.75s cubic-bezier(0.2, 0.7, 0.2, 1);
+  pointer-events: none;
+}
+.battle-monster {
+  position: absolute;
+  right: 4%;
+  bottom: 18px;
+  width: 21%;
+  min-width: 88px;
+  max-width: 150px;
+  height: 115px;
+  z-index: 4;
+  pointer-events: none;
+}
+.battle-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  filter: drop-shadow(0 3px 5px rgba(40, 50, 60, 0.14));
+}
+.battle-img.is-on { opacity: 1; }
+.battle-name {
+  position: absolute;
+  left: 50%;
+  top: -27px;
+  transform: translateX(-50%) rotate(-1.5deg);
+  background: #fff2c8;
+  border: 1px solid #d9a62c;
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-family: var(--display);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #7a5b17;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(150, 110, 40, 0.12);
+  z-index: 6;
+}
+.battle-name::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  background: #fff2c8;
+  border-right: 1px solid #d9a62c;
+  border-bottom: 1px solid #d9a62c;
+  transform: translateX(-50%) rotate(45deg);
+}
+.battle-bubble {
+  position: absolute;
+  right: 24%;
+  top: 30px;
+  max-width: 34%;
+  background: #fff;
+  border: 1px solid #bfd1e2;
+  border-radius: 12px 12px 2px 12px;
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: #31536f;
+  transform: rotate(2deg);
+  box-shadow: 1px 2px 0 rgba(140, 120, 80, 0.1);
+  z-index: 5;
+}
+.battle-bubble::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  background: #fff;
+  border-right: 1px solid #bfd1e2;
+  border-bottom: 1px solid #bfd1e2;
+  transform: rotate(45deg);
+}
+.battle-beam {
+  position: absolute;
+  left: calc(var(--battle-ultra-left, 7%) + 8.5%);
+  top: 42%;
+  width: 28%;
+  height: 15px;
+  transform-origin: left center;
+  transform: scaleX(0) rotate(2deg);
+  opacity: 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.98), rgba(168, 232, 255, 0.98) 24%, rgba(96, 197, 255, 0.95) 60%, rgba(255, 190, 125, 0.92));
+  clip-path: polygon(0 39%, 100% 0, 100% 100%, 0 61%);
+  filter: drop-shadow(0 0 8px rgba(107, 205, 255, 0.95));
+  transition: transform 0.3s ease, opacity 0.18s ease;
+  z-index: 3;
+}
+.battle-beam::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 44%;
+  height: 12%;
+  background: rgba(255, 255, 255, 0.9);
+}
+.progress-battle.is-firing .battle-beam {
+  transform: scaleX(1) rotate(2deg);
+  opacity: 1;
+}
+.progress-battle.is-hit .battle-monster {
+  animation: battleShake 0.4s linear;
+}
+.battle-ko {
+  position: absolute;
+  right: 0.5%;
+  top: 32px;
+  font-family: var(--display);
+  font-size: 38px;
+  line-height: 1;
+  color: #c6472f;
+  opacity: 0;
+  transform: rotate(-8deg) scale(0.2);
+  transform-origin: 50% 50%;
+  transition: opacity 0.18s ease, transform 0.35s cubic-bezier(0.2, 1.5, 0.4, 1);
+  z-index: 8;
+  pointer-events: none;
+}
+.progress-battle.is-won .battle-ko { opacity: 1; transform: rotate(-8deg) scale(1); }
+.battle-ribbon {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  transform: translateX(-50%) translateY(-10px) scale(0.86);
+  background: #fff2c8;
+  border: 1px solid #d9a62c;
+  border-radius: 999px;
+  padding: 2px 14px;
+  font-family: var(--display);
+  font-size: 17px;
+  line-height: 1.5;
+  color: #7a5b17;
+  white-space: nowrap;
+  opacity: 0;
+  box-shadow: 0 2px 0 rgba(150, 110, 40, 0.12);
+  transition: opacity 0.2s ease, transform 0.32s cubic-bezier(0.2, 1.4, 0.4, 1);
+  z-index: 7;
+  pointer-events: none;
+}
+.progress-battle.is-won .battle-ribbon {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+.progress-battle.is-won .battle-bubble { opacity: 0; }
+.battle-confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 6;
+}
+.battle-confetti span {
+  position: absolute;
+  top: -14px;
+  width: 5px;
+  height: 8px;
+  border-radius: 1px;
+  opacity: 0;
+  animation: battleConfetti 1.75s ease-out both;
+  animation-play-state: paused;
+}
+.progress-battle.is-won .battle-confetti span { opacity: 1; animation-play-state: running; }
+.battle-caption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.7rem;
+  margin-top: 0.35rem;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: #51677c;
+}
+.battle-hint { font-size: 0.68rem; color: #9a8a6b; white-space: nowrap; }
+@keyframes battleShake {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  20% { transform: translate(-5px, -2px) rotate(-2deg); }
+  40% { transform: translate(5px, 1px) rotate(2deg); }
+  60% { transform: translate(-4px, 0) rotate(-1.5deg); }
+  80% { transform: translate(3px, -1px) rotate(1deg); }
+}
+@keyframes battleConfetti {
+  0% { transform: translateY(0) rotate(0); opacity: 0; }
+  8% { opacity: 1; }
+  100% { transform: translateY(190px) rotate(520deg); opacity: 0; }
+}
+@media (max-width: 760px) {
+  .progress-battle { padding: 0.55rem 0.55rem 0.45rem; }
+  .battle-scene { height: 152px; }
+  .battle-ultra {
+    width: 24%;
+    min-width: 64px;
+    max-width: 82px;
+    height: 82px;
+    bottom: 18px;
+  }
+  .battle-monster {
+    right: 2%;
+    bottom: 14px;
+    width: 30%;
+    min-width: 82px;
+    max-width: 110px;
+    height: 88px;
+  }
+  .battle-name { top: -23px; font-size: 0.72rem; padding: 0 8px; }
+  .battle-bubble { top: 24px; right: 25%; max-width: 42%; font-size: 0.65rem; padding: 2px 7px; }
+  .battle-ko { top: 24px; font-size: 34px; }
+  .battle-ribbon { top: 2px; font-size: 14px; padding: 1px 10px; }
+  .battle-track { bottom: 9px; height: 7px; }
+  .battle-caption { font-size: 0.68rem; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
+  .battle-hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-battle *, .progress-battle *::before, .progress-battle *::after {
+    animation-duration: 0.001s !important;
+    transition-duration: 0.001s !important;
+  }
+}

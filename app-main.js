@@ -125,6 +125,7 @@ function render() {
   }
   refreshNoteDrawer(false);
   typesetMath(app);
+  if (typeof initProgressBattle === 'function') initProgressBattle();
   updateMobileResumeBar();
 }
 
