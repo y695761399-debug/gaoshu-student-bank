@@ -4,16 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="《高等数学》学生题库：175 道题，含答案、详细解析、做题思路与同类题型规律，配套 163 篇知识点讲解笔记。">
-  <meta name="theme-color" id="theme-color-meta" content="#f6f2e9">
   <title>《高等数学》学生题库</title>
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
   <script>
     (function () {
       var host = location.hostname;
       var online = location.protocol === 'https:' && host === 'y695761399-debug.github.io';
-      var commit = '0b942c02fcfb1c1bc23805a071ff623d005716e4';
-      var ver = '20261220-eye-mobile';
+      var commit = '@@GAOSHU_COMMIT@@';
+      var ver = '202612201815';
       window.__GAOSHU_VER__ = ver;
       window.__GAOSHU_BASE__ = online
         ? 'https://cdn.jsdelivr.net/gh/y695761399-debug/gaoshu-student-bank@' + commit + '/'
@@ -43,43 +40,7 @@
       };
       window.__addCss('vendor/katex/katex.min.css?v=' + ver);
       window.__addCss('style.css?v=' + ver);
-      // 首屏脚本提前预载，避免加载器串行等待造成的多轮往返
-      (function () {
-        var base = window.__GAOSHU_BASE__ || '';
-        [
-          'data.js', 'public_data.js', 'storage.js', 'app.js', 'app-views.js', 'app-sidebar.js', 'app-notes.js',
-          'app-exam.js', 'app-review.js', 'app-upload.js', 'app-collect.js', 'app-submit.js', 'app-theme.js', 'app-ai.js', 'app-ui.js',
-          'data_qhtml.js', 'app-main.js'
-        ].forEach(function (file) {
-          var l = document.createElement('link');
-          l.rel = 'preload';
-          l.as = 'script';
-          l.href = base + file + '?v=' + ver;
-          document.head.appendChild(l);
-        });
-      })();
-    })();
-  </script>
-  <script>
-    (function () {
-      try {
-        var raw = localStorage.getItem('gaoshu_theme_prefs_v1');
-        var p = raw ? JSON.parse(raw) : null;
-        p = (p && typeof p === 'object') ? p : {};
-        var mode = (p.mode === 'auto' || p.mode === 'day' || p.mode === 'eye') ? p.mode : 'auto';
-        var warmth = (p.warmth === 'soft' || p.warmth === 'warm' || p.warmth === 'deep') ? p.warmth : 'warm';
-        var dim = (p.dim === 'standard' || p.dim === 'dark' || p.dim === 'darker') ? p.dim : 'standard';
-        var systemDark = p.systemDark !== false;
-        var h = new Date().getHours();
-        var night = h >= 19 || h < 7;
-        var sys = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        var eye = mode === 'eye' || (mode === 'auto' && (night || (systemDark && sys)));
-        var root = document.documentElement;
-        root.setAttribute('data-theme-mode', mode);
-        root.setAttribute('data-eye', eye ? 'on' : 'off');
-        root.setAttribute('data-eye-warmth', warmth);
-        root.setAttribute('data-eye-dim', dim);
-      } catch (e) {}
+      window.__addCss('theme-f.css?v=' + ver);
     })();
   </script>
 </head>
@@ -91,83 +52,21 @@
         <a class="brand" href="#/questions" aria-label="高等数学学生题库首页">
           高等数学 <span>学生题库</span>
         </a>
-        <button type="button" class="theme-toggle" id="theme-settings-toggle" aria-label="打开护眼与外观设置" aria-expanded="false" aria-controls="theme-panel" title="护眼与外观">
-          <span class="theme-toggle-icon" id="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-text">护眼</span>
-        </button>
       </div>
       <nav class="main-nav" id="main-nav" aria-label="主导航">
         <a href="#/questions" data-nav="questions">题库</a>
-        <a href="#/review" data-nav="review">今日复习</a>
-        <div class="nav-group" data-nav-group="knowledge">
-          <button type="button" class="nav-group-toggle" data-nav-toggle="knowledge" aria-haspopup="true" aria-expanded="false">知识梳理<span class="nav-chevron" aria-hidden="true">▾</span></button>
-          <div class="nav-group-menu" role="menu" aria-label="知识梳理">
-            <a href="#/notes" data-nav="notes" role="menuitem">知识点笔记</a>
-            <a href="#/rules" data-nav="rules" role="menuitem">同类题型规律</a>
-            <a href="#/graph" data-nav="graph" role="menuitem">知识图谱</a>
-          </div>
-        </div>
-        <div class="nav-group" data-nav-group="practice">
-          <button type="button" class="nav-group-toggle" data-nav-toggle="practice" aria-haspopup="true" aria-expanded="false">练一练<span class="nav-chevron" aria-hidden="true">▾</span></button>
-          <div class="nav-group-menu" role="menu" aria-label="练一练">
-            <a href="#/exam" data-nav="exam" role="menuitem">模拟考试</a>
-            <a href="#/quiz" data-nav="quiz" role="menuitem">随机练习</a>
-          </div>
-        </div>
-        <div class="nav-group" data-nav-group="question">
-          <button type="button" class="nav-group-toggle" data-nav-toggle="question" aria-haspopup="true" aria-expanded="false">我的题匣<span class="nav-chevron" aria-hidden="true">▾</span></button>
-          <div class="nav-group-menu" role="menu" aria-label="我的题匣">
-            <a href="#/wrong" data-nav="wrong" role="menuitem">错题集</a>
-            <a href="#/favs" data-nav="favs" role="menuitem">收藏</a>
-            <a href="#/uploads" data-nav="uploads" role="menuitem">上传错题</a>
-            <a href="#/submit" data-nav="submit" role="menuitem">新题投喂</a>
-          </div>
-        </div>
+        <a href="#/notes" data-nav="notes">知识点笔记</a>
+        <a href="#/rules" data-nav="rules">同类题型规律</a>
+        <a href="#/graph" data-nav="graph">知识图谱</a>
+        <a href="#/exam" data-nav="exam">模拟考试</a>
+        <a href="#/quiz" data-nav="quiz">随机练习</a>
+        <a href="#/wrong" data-nav="wrong">错题集</a>
+        <a href="#/favs" data-nav="favs">收藏</a>
+        <a href="#/about" data-nav="about">学习说明</a>
         <button type="button" class="note-toggle" id="note-drawer-toggle" aria-label="打开我的笔记" aria-expanded="false">✎ 我的笔记<span class="note-count" id="note-count">0</span></button>
       </nav>
     </div>
-    <div class="theme-panel" id="theme-panel" hidden tabindex="-1" role="dialog" aria-label="护眼与外观设置">
-      <div class="theme-panel-head">
-        <div>
-          <strong class="theme-panel-title">护眼与外观</strong>
-          <div class="theme-panel-sub">自动按时间切换，也可以手动选择；设置保存在本机浏览器。</div>
-        </div>
-        <button type="button" class="theme-panel-close" id="theme-panel-close" aria-label="关闭护眼设置">×</button>
-      </div>
-      <div class="theme-field">
-        <div class="theme-field-label"><span>显示模式</span><span class="theme-field-note">自动 / 白天 / 护眼</span></div>
-        <div class="theme-options" role="group" aria-label="显示模式">
-          <button type="button" class="theme-option" data-theme-mode="auto" aria-pressed="true">自动</button>
-          <button type="button" class="theme-option" data-theme-mode="day" aria-pressed="false">白天</button>
-          <button type="button" class="theme-option" data-theme-mode="eye" aria-pressed="false">护眼</button>
-        </div>
-      </div>
-      <label class="theme-switch" for="theme-system-dark">
-        <input type="checkbox" id="theme-system-dark" checked>
-        <span>自动模式下跟随系统深色模式</span>
-      </label>
-      <div class="theme-field">
-        <div class="theme-field-label"><span>护眼色温</span><span class="theme-field-note">护眼生效时应用</span></div>
-        <div class="theme-options" role="group" aria-label="护眼色温">
-          <button type="button" class="theme-option" data-theme-warmth="soft" aria-pressed="false">柔和</button>
-          <button type="button" class="theme-option" data-theme-warmth="warm" aria-pressed="true">暖黄</button>
-          <button type="button" class="theme-option" data-theme-warmth="deep" aria-pressed="false">深暖</button>
-        </div>
-      </div>
-      <div class="theme-field">
-        <div class="theme-field-label"><span>夜间亮度</span><span class="theme-field-note">按需调暗</span></div>
-        <div class="theme-options" role="group" aria-label="夜间亮度">
-          <button type="button" class="theme-option" data-theme-dim="standard" aria-pressed="true">标准</button>
-          <button type="button" class="theme-option" data-theme-dim="dark" aria-pressed="false">稍暗</button>
-          <button type="button" class="theme-option" data-theme-dim="darker" aria-pressed="false">更暗</button>
-        </div>
-      </div>
-      <div class="theme-status" id="theme-status-text">自动 · 当前为白天，正常显示</div>
-      <p class="theme-hint">自动时段：19:00–次日 7:00。护眼色温与亮度只在护眼生效时应用；设置保存在本机浏览器。</p>
-      <button type="button" class="btn theme-reset" id="theme-reset">恢复默认设置</button>
-    </div>
   </header>
-
-  <div id="theme-shade" aria-hidden="true"></div>
 
   <div class="site-body">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
@@ -176,8 +75,6 @@
       <div class="empty-state"><strong>正在加载题库…</strong>首次打开需要下载题目数据，请稍候片刻。</div>
     </main>
   </div>
-
-  <div class="mobile-resume-bar" id="mobile-resume-bar" hidden></div>
 
   <div class="note-overlay" id="note-overlay"></div>
   <aside class="note-drawer" id="note-drawer" aria-label="我的笔记" aria-hidden="true">
@@ -260,37 +157,16 @@
           tryNext();
         });
       }
-      var coreFiles = ['data.js', 'public_data.js', 'storage.js'];
-      var parallelFiles = [
-        'app.js', 'app-views.js', 'app-sidebar.js', 'app-notes.js',
-        'app-exam.js', 'app-review.js', 'app-upload.js', 'app-collect.js', 'app-submit.js', 'app-theme.js', 'app-ai.js', 'app-ui.js',
-        'data_qhtml.js'
-      ];
-      Promise.all(coreFiles.map(function (file) { return load(file + '?v=' + ver); })).then(function (coreOk) {
-        if (!coreOk[0]) {
+      load('data.js?v=' + ver).then(function (ok) {
+        if (!ok) {
           document.getElementById('app').innerHTML = '<div class="empty-state"><strong>数据加载失败</strong>请检查网络后刷新页面。</div>';
           return;
         }
-        if (!coreOk[1]) {
-          document.getElementById('app').innerHTML = '<div class="empty-state"><strong>存储模块加载失败</strong>请检查网络后刷新页面。</div>';
-          return;
-        }
-        // 模块之间只定义函数、互不立即调用，可以并行下载；主入口最后加载并启动。
-        return Promise.all(parallelFiles.map(function (file) { return load(file + '?v=' + ver); })).then(function (parallelOk) {
-          if (parallelOk.indexOf(false) >= 0) {
-            document.getElementById('app').innerHTML = '<div class="empty-state"><strong>页面模块加载失败</strong>请检查网络后刷新页面重试。</div>';
-            return;
-          }
-          return load('app-main.js?v=' + ver).then(function (ok) {
-            if (!ok) {
-              document.getElementById('app').innerHTML = '<div class="empty-state"><strong>页面模块加载失败</strong>请检查网络后刷新页面重试。</div>';
-            }
-          });
-        });
+        return load('app.js?v=' + ver);
       });
       if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname === 'y695761399-debug.github.io') {
         window.addEventListener('load', function () {
-          navigator.serviceWorker.register('sw.js?v=' + ver, { updateViaCache: 'none' }).catch(function () {});
+          navigator.serviceWorker.register('sw.js?v=' + ver).catch(function () {});
         });
       }
     })();
