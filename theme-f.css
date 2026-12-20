@@ -1555,3 +1555,152 @@ details.answer > summary::before { color: var(--accent-2); }
     padding: 0.3rem 0.58rem;
   }
 }
+
+/* ---------- 继续学习双剑动画 & 橡皮擦清除动画（2026-12-20） ---------- */
+.resume-actions { gap: 0.6rem; }
+.resume-go {
+  position: relative;
+  overflow: visible;
+  white-space: nowrap;
+}
+.resume-go .sword-clash {
+  position: absolute;
+  top: -27px;
+  right: -14px;
+  width: 68px;
+  height: 54px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 2px 2px rgba(40, 60, 80, 0.2));
+}
+.resume-go .sword-clash svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sword-clash .sword-left,
+.sword-clash .sword-right,
+.sword-clash .sword-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.resume-go.is-clashing .sword-clash { animation: swordPop 0.68s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.resume-go.is-clashing .sword-left { animation: swordLeftClash 0.68s ease-out forwards; }
+.resume-go.is-clashing .sword-right { animation: swordRightClash 0.68s ease-out forwards; }
+.resume-go.is-clashing .sword-spark { animation: swordSpark 0.66s ease-out forwards; }
+@keyframes swordPop {
+  0% { opacity: 0; transform: scale(0.55) rotate(-8deg); }
+  18% { opacity: 1; transform: scale(1.16) rotate(3deg); }
+  40% { transform: scale(1) rotate(-2deg); }
+  58% { transform: scale(1.04) rotate(1deg); }
+  76% { opacity: 1; transform: scale(1) rotate(0); }
+  100% { opacity: 0; transform: scale(1.05) rotate(0); }
+}
+@keyframes swordLeftClash {
+  0% { transform: translate(-8px, -8px) rotate(-24deg); }
+  35% { transform: translate(0, 0) rotate(2deg); }
+  48% { transform: translate(1px, 0) rotate(-4deg); }
+  62% { transform: translate(0, 0) rotate(2deg); }
+  100% { transform: translate(0, 0) rotate(0); }
+}
+@keyframes swordRightClash {
+  0% { transform: translate(8px, -8px) rotate(24deg); }
+  35% { transform: translate(0, 0) rotate(-2deg); }
+  48% { transform: translate(-1px, 0) rotate(4deg); }
+  62% { transform: translate(0, 0) rotate(-2deg); }
+  100% { transform: translate(0, 0) rotate(0); }
+}
+@keyframes swordSpark {
+  0%, 22% { opacity: 0; transform: scale(0.2); }
+  38% { opacity: 1; transform: scale(1.4); }
+  70% { opacity: 0.8; }
+  100% { opacity: 0; transform: scale(1.7); }
+}
+
+.resume-clear.resume-eraser {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  border: 1px solid #e2b6a4;
+  background: linear-gradient(#fff8f1, #fceddf);
+  color: #8a4b3b;
+  padding: 0.38rem 0.8rem;
+  font-family: var(--display);
+  font-size: 0.86rem;
+  line-height: 1.25;
+  box-shadow: 0 2px 0 rgba(140, 80, 60, 0.14);
+  transition: 0.15s ease;
+}
+.resume-clear.resume-eraser .eraser-ico {
+  width: 26px;
+  height: 21px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  transform-origin: 50% 70%;
+}
+.resume-clear.resume-eraser .eraser-ico svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+.resume-clear.resume-eraser:hover {
+  background: #fff0e5;
+  border-color: #d9a28e;
+  color: #7a3b2d;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 rgba(140, 80, 60, 0.18);
+}
+.resume-clear.resume-eraser.is-erasing { pointer-events: none; }
+.resume-clear.resume-eraser.is-erasing .eraser-ico { animation: eraserScrub 0.68s ease-in-out; }
+.resume-card { position: relative; }
+.resume-card.is-erasing {
+  animation: resumeErase 0.72s ease forwards;
+  pointer-events: none;
+  overflow: hidden;
+}
+.resume-card.is-erasing::after {
+  content: "";
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: -20%;
+  width: 28%;
+  background: linear-gradient(90deg, transparent, rgba(255, 251, 238, 0.92), transparent);
+  transform: skewX(-14deg);
+  animation: eraseShine 0.72s ease forwards;
+  pointer-events: none;
+}
+@keyframes resumeErase {
+  0% { clip-path: inset(0 0 0 0); opacity: 1; }
+  55% { clip-path: inset(0 0 0 0); opacity: 0.88; }
+  100% { clip-path: inset(0 0 0 100%); opacity: 0; transform: translateX(18px); }
+}
+@keyframes eraseShine {
+  0% { left: -25%; }
+  100% { left: 108%; }
+}
+@keyframes eraserScrub {
+  0%, 100% { transform: rotate(0) translate(0, 0); }
+  18% { transform: rotate(-16deg) translate(-3px, -2px); }
+  38% { transform: rotate(12deg) translate(4px, 2px); }
+  58% { transform: rotate(-10deg) translate(-3px, -1px); }
+  78% { transform: rotate(8deg) translate(3px, 2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .resume-go.is-clashing .sword-clash,
+  .resume-go.is-clashing .sword-left,
+  .resume-go.is-clashing .sword-right,
+  .resume-go.is-clashing .sword-spark,
+  .resume-clear.resume-eraser.is-erasing .eraser-ico,
+  .resume-card.is-erasing,
+  .resume-card.is-erasing::after { animation-duration: 0.01s !important; }
+}
+@media (max-width: 700px) {
+  .resume-go .sword-clash { top: -23px; right: -10px; width: 58px; height: 46px; }
+  .resume-clear.resume-eraser { font-size: 0.8rem; padding: 0.34rem 0.68rem; }
+  .resume-clear.resume-eraser .eraser-ico { width: 23px; height: 19px; }
+}

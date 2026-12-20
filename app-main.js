@@ -198,8 +198,34 @@ function init() {
     const resumeClear = e.target.closest('#resume-clear, #mobile-resume-clear');
     if (resumeClear) {
       e.preventDefault();
+      if (resumeClear.id === 'resume-clear') {
+        if (resumeClear.dataset.erasing) return;
+        resumeClear.dataset.erasing = '1';
+        const card = resumeClear.closest('.resume-card');
+        if (card) card.classList.add('is-erasing');
+        resumeClear.classList.add('is-erasing');
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        setTimeout(function () {
+          clearLastView();
+          render();
+        }, reduce ? 60 : 720);
+        return;
+      }
       clearLastView();
       render();
+      return;
+    }
+    const resumeGo = e.target.closest('.resume-go');
+    if (resumeGo) {
+      e.preventDefault();
+      if (resumeGo.dataset.navigating) return;
+      resumeGo.dataset.navigating = '1';
+      resumeGo.classList.add('is-clashing');
+      const href = resumeGo.getAttribute('href') || '';
+      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      setTimeout(function () {
+        if (href) window.location.hash = href;
+      }, reduce ? 60 : 660);
       return;
     }
     const img = e.target.closest('img');

@@ -621,8 +621,42 @@ function continueCardHtml() {
       '<p class="resume-detail">上次看到：' + place + ' · ' + escapeHtml(formatAgo(t.ts)) + ' · 仅保存在当前浏览器</p>' +
     '</div>' +
     '<div class="resume-actions">' +
-      '<a class="btn btn-primary resume-go" href="' + hash + '">继续学习 →</a>' +
-      '<button type="button" class="btn resume-clear" id="resume-clear">清除记录</button>' +
+      '<a class="btn btn-primary resume-go" href="' + hash + '">继续学习 →' +
+        '<span class="sword-clash" aria-hidden="true">' +
+          '<svg viewBox="0 0 64 52" focusable="false">' +
+            '<g class="sword-left">' +
+              '<path d="M9 6 L43 35" stroke="#dce7ef" stroke-width="4.5" stroke-linecap="round"/>' +
+              '<path d="M9 6 L43 35" stroke="#ffffff" stroke-width="1.2" opacity=".85"/>' +
+              '<path d="M37 41 L49 29" stroke="#c18a3c" stroke-width="3.6" stroke-linecap="round"/>' +
+              '<path d="M45 37 L53 45" stroke="#7a552a" stroke-width="3.8" stroke-linecap="round"/>' +
+              '<circle cx="54" cy="46" r="2.3" fill="#c18a3c"/>' +
+            '</g>' +
+            '<g class="sword-right">' +
+              '<path d="M55 6 L21 35" stroke="#dce7ef" stroke-width="4.5" stroke-linecap="round"/>' +
+              '<path d="M55 6 L21 35" stroke="#ffffff" stroke-width="1.2" opacity=".85"/>' +
+              '<path d="M27 41 L15 29" stroke="#c18a3c" stroke-width="3.6" stroke-linecap="round"/>' +
+              '<path d="M19 37 L11 45" stroke="#7a552a" stroke-width="3.8" stroke-linecap="round"/>' +
+              '<circle cx="10" cy="46" r="2.3" fill="#c18a3c"/>' +
+            '</g>' +
+            '<path class="sword-spark" d="M32 15 l2.2 6.6 6.8 2.4 -6.8 2.4 -2.2 6.6 -2.2 -6.6 -6.8 -2.4 6.8 -2.4z" fill="#f2c14e"/>' +
+          '</svg>' +
+        '</span>' +
+      '</a>' +
+      '<button type="button" class="btn resume-clear resume-eraser" id="resume-clear" title="清除上次学习记录" aria-label="用橡皮擦掉上次学习记录">' +
+        '<span class="eraser-ico" aria-hidden="true">' +
+          '<svg viewBox="0 0 36 30" focusable="false">' +
+            '<g transform="rotate(-18 18 15)">' +
+              '<rect x="7" y="9" width="23" height="13" rx="3.5" fill="#f08b8b"/>' +
+              '<rect x="7" y="9" width="8" height="13" rx="3.5" fill="#d96b6b"/>' +
+              '<rect x="21" y="9" width="9" height="13" rx="2.5" fill="#8fb9d8"/>' +
+              '<path d="M24 9h4v13h-4z" fill="#5f8fb5"/>' +
+              '<path d="M10 14h15" stroke="rgba(255,255,255,.5)" stroke-width="1.2" stroke-linecap="round"/>' +
+            '</g>' +
+            '<path d="M10 26h17" stroke="#c9b08a" stroke-width="1.1" stroke-dasharray="1 3" stroke-linecap="round"/>' +
+          '</svg>' +
+        '</span>' +
+        '<span class="eraser-label">橡皮擦</span>' +
+      '</button>' +
     '</div>' +
   '</section>';
 }
