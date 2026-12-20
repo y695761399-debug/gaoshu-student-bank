@@ -119,13 +119,15 @@ function questionCard(q, opts) {
     '</details>' +
     (q.rule && ruleById[q.rule] ? '<div class="q-rule"><span class="label">同类题型规律</span>' + ruleLink(q.rule, ruleById[q.rule].title) + '</div>' : '') +
     '<div class="q-footer">' +
-      '<div class="kp-links"><span class="label">相关知识点</span>' + kpHtml + '</div>' +
+      '<div class="q-footer-left">' +
+        '<button type="button" class="wrong-toggle wrong-hero' + (isWrong(q.id) ? ' active' : '') + '" data-wrong-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isWrong(q.id) ? 'true' : 'false') + '">' + (isWrong(q.id) ? '★ 已在错题集' : '☆ 加入错题集') + '</button>' +
+        '<div class="kp-links"><span class="label">相关知识点</span>' + kpHtml + '</div>' +
+      '</div>' +
       '<div class="q-footer-right">' +
         '<span class="progress-label ' + progressStateOf(q.id) + '">' + escapeHtml(masteryLabel(q.id)) + '</span>' +
         '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'mastered' ? ' active' : '') + '" data-progress="mastered" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为会了">✓ 会了</button>' +
         '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'fuzzy' ? ' active' : '') + '" data-progress="fuzzy" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为不太熟">◐ 不太熟</button>' +
         '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'unknown' ? ' active' : '') + '" data-progress="unknown" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为不会">✗ 不会</button>' +
-        '<button type="button" class="wrong-toggle' + (isWrong(q.id) ? ' active' : '') + '" data-wrong-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isWrong(q.id) ? 'true' : 'false') + '">' + (isWrong(q.id) ? '★ 已在错题集' : '☆ 加入错题集') + '</button>' +
         '<button type="button" class="wrong-toggle fav-toggle' + (isFav(q.id) ? ' active' : '') + '" data-fav-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isFav(q.id) ? 'true' : 'false') + '">' + (isFav(q.id) ? '★ 已收藏' : '☆ 收藏') + '</button>' +
         '<button type="button" class="wrong-toggle collect-mini-link" data-collect-open="1" data-collect-qid="' + escapeHtml(q.id) + '" title="拍照收进收题箱">拍照收集</button>' +
         '<span class="q-id">编号：' + escapeHtml(q.id) + '</span>' +

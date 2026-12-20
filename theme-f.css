@@ -1429,3 +1429,51 @@ details.answer > summary::before { color: var(--accent-2); }
   .toolbar .btn { border-radius: 999px; }
   .progress-btn { font-size: 0.76rem; padding: 0.3rem 0.58rem; }
 }
+
+/* ---------- 加入错题集：底部醒目主按钮（2026-12-20） ---------- */
+.q-footer-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.q-footer .wrong-hero {
+  font-family: var(--display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  padding: 0.54rem 1.15rem;
+  border-radius: 999px;
+  border: 2px solid #c98a3f;
+  background: #fff5df;
+  color: #7b4d16;
+  box-shadow: 0 2px 0 rgba(160, 110, 50, 0.22);
+  transition: 0.15s ease;
+}
+.q-footer .wrong-hero:hover {
+  border-color: #b5752c;
+  background: #fff0d1;
+  color: #6d4210;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 rgba(160, 110, 50, 0.22);
+}
+.q-footer .wrong-hero.active {
+  border: 2px solid #93372d;
+  background: linear-gradient(#c55749, #b54a3d);
+  color: #fff;
+  box-shadow: 0 2px 0 #8c3028, inset 0 0 0 2px rgba(255, 255, 255, 0.28);
+}
+.q-footer .wrong-hero.active:hover {
+  background: linear-gradient(#cc5e50, #b54a3d);
+  color: #fff;
+  box-shadow: 0 3px 0 #8c3028, inset 0 0 0 2px rgba(255, 255, 255, 0.28);
+}
+@media (max-width: 700px) {
+  .q-footer-left { width: 100%; }
+  .q-footer .wrong-hero {
+    font-size: 0.86rem;
+    padding: 0.44rem 0.9rem;
+  }
+}
