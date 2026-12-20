@@ -1556,6 +1556,163 @@ details.answer > summary::before { color: var(--accent-2); }
   }
 }
 
+/* ---------- 公式口袋卡：题目内小链接 & 不跳页弹窗（2026-12-20） ---------- */
+.formula-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin: -0.05rem 0 0.65rem;
+  padding: 0 0.1rem;
+}
+.formula-links .label {
+  color: #8b7c66;
+  font-size: 0.78rem;
+}
+.formula-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.62rem;
+  border: 1px dashed #cbb991;
+  border-radius: 999px;
+  background: #fbf6e9;
+  color: #765829;
+  font-family: var(--display);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  cursor: pointer;
+  box-shadow: 0 1px 0 rgba(120, 90, 50, 0.12);
+  transition: 0.15s ease;
+}
+.formula-link:hover {
+  border-style: solid;
+  border-color: #b6955a;
+  background: #f5e7c7;
+  color: #563c13;
+  transform: translateY(-1px);
+}
+.formula-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.formula-modal[hidden] { display: none; }
+.formula-modal.is-open { opacity: 1; }
+.formula-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(32, 42, 52, 0.44);
+  backdrop-filter: blur(2px);
+}
+.formula-modal-card {
+  position: relative;
+  z-index: 1;
+  width: min(900px, 96vw);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fffdf7;
+  border: 1px solid #cdb68d;
+  border-radius: 14px;
+  box-shadow: 0 20px 55px rgba(30, 35, 45, 0.28);
+  transform: translateY(8px) scale(0.985);
+  transition: transform 0.18s ease;
+}
+.formula-modal.is-open .formula-modal-card { transform: none; }
+.formula-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 16px 22px 12px;
+  background: linear-gradient(180deg, #fbf3df, #fffdf7);
+  border-bottom: 1px solid #e4d5b7;
+}
+.formula-modal-kicker {
+  font-size: 0.72rem;
+  color: #9b6a2c;
+  letter-spacing: 0.08em;
+}
+.formula-modal-head h3 {
+  margin: 0.2rem 0 0;
+  font-family: var(--display);
+  font-size: 1.35rem;
+  font-weight: 400;
+  color: #24445f;
+}
+.formula-modal-close {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid #d8c9ad;
+  background: #fffdf7;
+  color: #6a5a44;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.formula-modal-close:hover { background: #f7eedb; color: #4f3d23; }
+.formula-modal-body {
+  padding: 12px 26px 28px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  line-height: 1.9;
+  color: #2f3f4d;
+}
+.formula-modal-body h2,
+.formula-modal-body h3 {
+  font-family: var(--display);
+  font-weight: 400;
+  color: #24445f;
+  margin: 1.2rem 0 0.5rem;
+}
+.formula-modal-body h2 { font-size: 1.25rem; }
+.formula-modal-body h3 { font-size: 1.08rem; }
+.formula-modal-body p { margin: 0.65rem 0; }
+.formula-modal-body ul, .formula-modal-body ol { padding-left: 1.5rem; }
+.formula-modal-body li { margin: 0.35rem 0; }
+.formula-modal-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  margin: 0.7rem 0 1rem;
+}
+.formula-modal-body th, .formula-modal-body td {
+  border: 1px solid #d9ccb4;
+  padding: 0.35rem 0.5rem;
+  text-align: center;
+}
+.formula-modal-body th { background: #f7eedb; color: #5d4a2d; }
+.formula-modal-body .katex-display {
+  margin: 0.8em 0;
+  padding: 0.25em 0.35em;
+  overflow-x: auto;
+}
+.formula-modal-loading { color: #8b7c66; }
+body.formula-modal-open { overflow: hidden; }
+@media (max-width: 700px) {
+  .formula-links { margin-bottom: 0.6rem; }
+  .formula-link { font-size: 0.76rem; padding: 0.12rem 0.52rem; }
+  .formula-modal { padding: 0; align-items: flex-end; }
+  .formula-modal-card {
+    width: 100%;
+    max-height: 88vh;
+    border-radius: 16px 16px 0 0;
+    border-bottom: 0;
+  }
+  .formula-modal-head { padding: 14px 16px 10px; }
+  .formula-modal-head h3 { font-size: 1.15rem; }
+  .formula-modal-body { padding: 10px 16px 24px; font-size: 0.94rem; }
+}
+
 /* ---------- 继续学习双剑动画 & 橡皮擦清除动画（2026-12-20） ---------- */
 .resume-actions { gap: 0.6rem; }
 .resume-go {

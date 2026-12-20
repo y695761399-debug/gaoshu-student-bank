@@ -246,6 +246,12 @@ function init() {
       }
       return;
     }
+    const formulaCard = e.target.closest('[data-formula-card]');
+    if (formulaCard) {
+      e.preventDefault();
+      openFormulaCard(formulaCard.getAttribute('data-formula-card'));
+      return;
+    }
     const wt = e.target.closest('[data-wrong-toggle]');
     if (wt) {
       e.preventDefault();

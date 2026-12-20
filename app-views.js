@@ -118,6 +118,7 @@ function questionCard(q, opts) {
       '<div class="answer-inner"' + (initialOpen && q.answer_html != null ? ' data-populated="1">' + answerBlocksHtml(q) : '>') + '</div>' +
     '</details>' +
     (q.rule && ruleById[q.rule] ? '<div class="q-rule"><span class="label">同类题型规律</span>' + ruleLink(q.rule, ruleById[q.rule].title) + '</div>' : '') +
+    formulaCardLinksHtml(q) +
     '<div class="q-footer">' +
       '<div class="q-footer-left">' +
         '<div class="kp-links"><span class="label">相关知识点</span>' + kpHtml + '</div>' +
@@ -132,6 +133,91 @@ function questionCard(q, opts) {
       '</div>' +
     '</div>' +
   '</article>';
+}
+
+const FORMULA_CARD_RULES = [
+  { id: '2026-12-17-口袋卡-幂与对数', chapters: ['函数、极限与连续', '导数与微分', '不定积分'] },
+  { id: '2026-12-17-口袋卡-三角函数与常见方程', chapters: ['函数、极限与连续', '导数与微分', '导数的应用', '不定积分'] },
+  { id: '2026-12-17-口袋卡-常用导数公式', chapters: ['导数与微分', '导数的应用'] },
+  { id: '2026-12-17-口袋卡-常用积分公式-242-250', chapters: ['不定积分', '书上没有的知识点'] }
+];
+function formulaCardsForQuestion(q) {
+  if (!q || q.isUpload) return [];
+  return FORMULA_CARD_RULES.filter(function (rule) {
+    return noteById[rule.id] && rule.chapters.indexOf(q.chapter) >= 0;
+  });
+}
+function formulaCardsDisplayTitle(n) {
+  const title = (n && (n.title || n.id)) || '';
+  return title.replace(/^口袋卡[：:]\s*/, '').replace(/^口袋卡-/, '');
+}
+function formulaCardLinksHtml(q) {
+  const cards = formulaCardsForQuestion(q);
+  if (!cards.length) return '';
+  return '<div class="formula-links"><span class="label">公式口袋卡</span>' +
+    cards.map(function (rule) {
+      const n = noteById[rule.id];
+      return '<button type="button" class="formula-link" data-formula-card="' + escapeHtml(rule.id) + '" title="不离开本题，查看 ' + escapeHtml(formulaCardsDisplayTitle(n)) + '">' + escapeHtml(formulaCardsDisplayTitle(n)) + '</button>';
+    }).join('') + '</div>';
+}
+let formulaModalEl = null;
+let formulaModalSeq = 0;
+function closeFormulaCard() {
+  if (!formulaModalEl) return;
+  formulaModalSeq += 1;
+  formulaModalEl.classList.remove('is-open');
+  document.body.classList.remove('formula-modal-open');
+  setTimeout(function () { if (formulaModalEl && !formulaModalEl.classList.contains('is-open')) formulaModalEl.hidden = true; }, 180);
+}
+function ensureFormulaModal() {
+  if (formulaModalEl) return formulaModalEl;
+  const el = document.createElement('div');
+  el.className = 'formula-modal';
+  el.hidden = true;
+  el.innerHTML = '<div class="formula-modal-backdrop" data-formula-close="1"></div>' +
+    '<section class="formula-modal-card" role="dialog" aria-modal="true" aria-labelledby="formula-modal-title">' +
+      '<div class="formula-modal-head">' +
+        '<div><span class="formula-modal-kicker">高数公式口袋卡</span><h3 id="formula-modal-title"></h3></div>' +
+        '<button type="button" class="formula-modal-close" data-formula-close="1" aria-label="关闭公式口袋卡">×</button>' +
+      '</div>' +
+      '<div class="formula-modal-body" id="formula-modal-body"></div>' +
+    '</section>';
+  document.body.appendChild(el);
+  el.addEventListener('click', function (e) {
+    if (e.target.closest('[data-formula-close]')) closeFormulaCard();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && formulaModalEl && formulaModalEl.classList.contains('is-open')) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeFormulaCard();
+    }
+  }, true);
+  formulaModalEl = el;
+  return el;
+}
+function openFormulaCard(noteId) {
+  const n = noteById[noteId];
+  if (!n) return;
+  const el = ensureFormulaModal();
+  const seq = ++formulaModalSeq;
+  const titleEl = el.querySelector('#formula-modal-title');
+  const bodyEl = el.querySelector('#formula-modal-body');
+  if (titleEl) titleEl.textContent = formulaCardsDisplayTitle(n);
+  if (bodyEl) bodyEl.innerHTML = '<p class="formula-modal-loading">正在翻开口袋卡…</p>';
+  el.hidden = false;
+  requestAnimationFrame(function () { el.classList.add('is-open'); });
+  document.body.classList.add('formula-modal-open');
+  Promise.resolve(typeof ensureNotesBodyLoaded === 'function' ? ensureNotesBodyLoaded() : null).then(function () {
+    if (!formulaModalEl || seq !== formulaModalSeq) return;
+    if (bodyEl) {
+      bodyEl.innerHTML = n.body_html || n.summary_html || '<p>这篇口袋卡暂时还没有正文内容。</p>';
+      if (typeof typesetMath === 'function') typesetMath(bodyEl);
+      bodyEl.scrollTop = 0;
+    }
+  }).catch(function () {
+    if (bodyEl) bodyEl.innerHTML = '<p>口袋卡加载失败，请稍后再试。</p>';
+  });
 }
 
 function noteCard(n) {
