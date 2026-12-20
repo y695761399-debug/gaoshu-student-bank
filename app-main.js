@@ -108,6 +108,18 @@ function render() {
   } else if (r.name === 'quiz') {
     document.title = '随机练习 · 《高等数学》学生题库';
     renderQuizView();
+  } else if (r.name === 'notebook') {
+    document.title = '电子错题本 · 《高等数学》学生题库';
+    if (typeof renderNotebookView === 'function') renderNotebookView();
+    else app.innerHTML = '<div class="empty-state"><strong>电子错题本模块尚未加载</strong></div>';
+  } else if (r.name === 'paper') {
+    document.title = '我的纸质笔记 · 《高等数学》学生题库';
+    if (typeof renderPaperNotesView === 'function') renderPaperNotesView();
+    else app.innerHTML = '<div class="empty-state"><strong>纸质笔记模块尚未加载</strong></div>';
+  } else if (r.name === 'game') {
+    document.title = '奥特曼能量站 · 《高等数学》学生题库';
+    if (typeof renderGameView === 'function') renderGameView();
+    else app.innerHTML = '<div class="empty-state"><strong>学习乐园模块尚未加载</strong></div>';
   } else if (r.name === 'about') {
     document.title = '题库使用说明 · 《高等数学》学生题库';
     renderAbout();
@@ -126,6 +138,9 @@ function render() {
   refreshNoteDrawer(false);
   typesetMath(app);
   if (typeof initProgressBattle === 'function') initProgressBattle();
+  if (r.name === 'question' && typeof initQuestionDetailPlus === 'function') initQuestionDetailPlus(r.id);
+  if (r.name === 'notebook' && typeof notebookBindPage === 'function') notebookBindPage();
+  if (r.name === 'paper' && typeof paperBindPage === 'function') paperBindPage();
   updateMobileResumeBar();
 }
 
@@ -358,6 +373,7 @@ function init() {
     });
   }
   updateNavToggle();
+  if (typeof initPlusGlobal === 'function') initPlusGlobal();
   window.addEventListener('hashchange', render);
   // 等本地上传题就绪后再首次渲染，保证“主题库”首屏就包含已上传的题目
   ensureUploadsLoaded().then(function () {

@@ -429,6 +429,7 @@ function recordMastery(id, level) {
   scheduleReviewRecord(old, level, now);
   progressMap[id] = old;
   saveProgress();
+  if (typeof plusOnMastery === 'function') plusOnMastery(id, level);
 }
 function recordQuestionResult(id, ok) {
   recordMastery(id, ok ? 'mastered' : 'unknown');
@@ -456,6 +457,7 @@ function recordChoiceSelection(id, letter) {
     wrongSet.push(id);
     saveWrongSet();
   }
+  if (typeof plusOnMastery === 'function') plusOnMastery(id, ok ? 'mastered' : 'unknown');
   return ok;
 }
 function masteryOf(id) {
@@ -937,6 +939,9 @@ function parseRoute() {
   if (raw === 'quiz' || raw === 'quiz/') return { name: 'quiz' };
   if (raw === 'favs' || raw === 'favs/') return { name: 'favs' };
   if (raw === 'about' || raw === 'about/') return { name: 'about' };
+  if (raw === 'notebook' || raw === 'notebook/') return { name: 'notebook' };
+  if (raw === 'paper' || raw === 'paper/') return { name: 'paper' };
+  if (raw === 'game' || raw === 'game/') return { name: 'game' };
   if (raw === 'data' || raw === 'data/') return { name: 'data' };
   if (raw === 'submit' || raw === 'submit/') return { name: 'submit' };
   if (raw === 'ai' || raw === 'ai/') return { name: 'ai' };
@@ -1067,7 +1072,9 @@ function initStorageToast() {
 
 /* ---------- 按需数据与按需模块 ---------- */
 function routeNeedsQuestionHtml(route) {
-  return ['questions', 'question', 'review', 'wrong', 'wrongPractice', 'exam', 'examResult', 'quiz', 'favs', 'uploads', 'upload', 'uploadNew', 'uploadEdit', 'collect'].indexOf(route.name) >= 0;
+  const qs = (window.GAOSHU_DATA && window.GAOSHU_DATA.questions) || [];
+  if (qs.length && qs.every(function (q) { return !!q.question_html; })) return false;
+  return ['questions', 'question', 'review', 'wrong', 'wrongPractice', 'exam', 'examResult', 'quiz', 'favs', 'uploads', 'upload', 'uploadNew', 'uploadEdit', 'collect', 'notebook'].indexOf(route.name) >= 0;
 }
 function routeNeedsNotesSummary(route) {
   return route.name === 'notes' || route.name === 'note';
@@ -1113,12 +1120,13 @@ function ensureNotesSummaryLoaded() {
   return notesSummaryPromise;
 }
 
-const appModuleFiles = { graph: 'app-graph.js', data: 'app-data.js', practice: 'app-practice.js' };
+const appModuleFiles = { graph: 'app-graph.js', data: 'app-data.js', practice: 'app-practice.js', submit: 'app-submit.js' };
 const appModulePromises = {};
 function loadAppModule(name) {
   if (name === 'graph' && typeof renderGraphView === 'function') return Promise.resolve(true);
   if (name === 'data' && typeof renderDataView === 'function') return Promise.resolve(true);
   if (name === 'practice' && typeof renderQuizView === 'function') return Promise.resolve(true);
+  if (name === 'submit' && typeof renderSubmitView === 'function') return Promise.resolve(true);
   if (appModulePromises[name]) return appModulePromises[name];
   const file = appModuleFiles[name];
   if (!file) return Promise.resolve(false);
@@ -1133,6 +1141,7 @@ function missingRouteDependencies(route) {
   if (route.name === 'graph' && typeof renderGraphView !== 'function') missing.push('graph');
   if ((route.name === 'about' || route.name === 'data') && typeof renderDataView !== 'function') missing.push('data');
   if ((route.name === 'favs' || route.name === 'quiz' || route.name === 'wrongPractice') && typeof renderQuizView !== 'function') missing.push('practice');
+  if (route.name === 'submit' && typeof renderSubmitView !== 'function') missing.push('submit');
   if (routeNeedsQuestionHtml(route) && !window.GAOSHU_QUESTION_HTML) missing.push('questions.html');
   if (routeNeedsNotesSummary(route) && !window.GAOSHU_NOTES_SUMMARY) missing.push('notes.summary');
   return missing;

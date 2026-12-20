@@ -112,6 +112,7 @@ function renderReviewView() {
         '<div class="review-stat done"><span>今日已复习</span><strong>' + todayCount + '</strong><small>道题</small></div>' +
         '<div class="review-stat chapters"><span>薄弱章节</span><strong>' + weak.length + '</strong><small>个</small></div>' +
       '</div>' +
+      (typeof weakPracticeSectionHtml === 'function' ? weakPracticeSectionHtml() : '') +
       '<section class="review-section" aria-label="薄弱章节提醒">' +
         '<div class="review-section-head"><div><p class="review-eyebrow">薄弱章节提醒</p><h2>先把这些章节补一补</h2></div>' +
           (filterCh ? '<a class="today-more" href="#/review">清除章节筛选 →</a>' : '<a class="today-more" href="#/questions">去题库 →</a>') +

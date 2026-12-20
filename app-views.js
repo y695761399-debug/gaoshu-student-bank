@@ -128,6 +128,7 @@ function questionCard(q, opts) {
         '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'mastered' ? ' active' : '') + '" data-progress="mastered" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为会了">✓ 会了</button>' +
         '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'fuzzy' ? ' active' : '') + '" data-progress="fuzzy" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为不太熟">◐ 不太熟</button>' +
         '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'unknown' ? ' active' : '') + '" data-progress="unknown" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为不会">✗ 不会</button>' +
+        (q.isUpload || typeof notebookHas !== 'function' ? '' : '<button type="button" class="notebook-add-btn' + (notebookHas(q.id) ? ' active' : '') + '" data-notebook-add="' + escapeHtml(q.id) + '" aria-pressed="' + (notebookHas(q.id) ? 'true' : 'false') + '">' + (notebookHas(q.id) ? '✓ 已在错题本' : '✎ 收进错题本') + '</button>') +
         '<button type="button" class="fav-toggle fav-candy' + (isFav(q.id) ? ' active' : '') + '" data-fav-toggle="' + escapeHtml(q.id) + '" data-fav-qid="' + escapeHtml(q.id) + '" aria-pressed="' + (isFav(q.id) ? 'true' : 'false') + '">' + (isFav(q.id) ? '★ 已收藏' : '☆ 收藏') + '</button>' +
         '<span class="q-id">编号：' + escapeHtml(q.id) + '</span>' +
       '</div>' +
@@ -338,6 +339,7 @@ function progressDashboardHtml() {
       '<div class="progress-stat untouched"><strong>' + untouched + '</strong><span>未做</span></div>' +
     '</div>' +
     progressBattleHtml(mastered, total) +
+    (typeof gameMiniHtml === 'function' ? gameMiniHtml() : '') +
     '<div class="progress-weak"><span class="progress-weak-title">薄弱章节</span>' + weakHtml + '</div>' +
   '</section>';
 }
@@ -522,6 +524,7 @@ function renderQuestionsView() {
     (typeof collectReminderHtml === 'function' ? collectReminderHtml() : '') +
     (typeof collectQuickLinkHtml === 'function' ? collectQuickLinkHtml() : '') +
     todayCardHtml() +
+    (typeof dailyChallengeHtml === 'function' ? dailyChallengeHtml() : '') +
     progressDashboardHtml() +
     '<section class="toolbar" aria-label="题目筛选">' +
       '<div class="toolbar-row">' +

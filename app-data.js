@@ -32,7 +32,7 @@ function exportSectionData(sectionId) {
   });
 }
 function backupDataKeys(sectionId) {
-  if (sectionId === 'all') return ['notes', 'progress', 'favorites', 'wrongSet', 'examHistory', 'activeExam', 'lastView', 'readPositions', 'uploads'];
+  if (sectionId === 'all') return ['notes', 'progress', 'favorites', 'wrongSet', 'examHistory', 'activeExam', 'lastView', 'readPositions', 'uploads', 'notebook', 'paperNotes', 'game'];
   const map = {
     notes: ['notes'],
     progress: ['progress'],
@@ -40,7 +40,10 @@ function backupDataKeys(sectionId) {
     wrong: ['wrongSet'],
     exams: ['examHistory', 'activeExam'],
     resume: ['lastView', 'readPositions'],
-    uploads: ['uploads']
+    uploads: ['uploads'],
+    notebook: ['notebook'],
+    paper: ['paperNotes'],
+    game: ['game']
   };
   return map[sectionId] || [];
 }
@@ -180,8 +183,66 @@ function mergeLearningData(data, sectionId) {
       }).catch(function (err) { uploadSaveError = uploadErrText(err); });
     }
   }
-  return uploadSavePromise.then(function () {
-    return { parts: parts, uploadSaveError: uploadSaveError, sectionId: scopeId };
+  if (Array.isArray(data.notebook)) {
+    const old = STORAGE.get('notebook', []);
+    const merged = Array.isArray(old) ? old.slice() : [];
+    let n = 0;
+    data.notebook.forEach(function (raw) {
+      if (!raw || typeof raw !== 'object' || typeof raw.qid !== 'string' || !qById[raw.qid]) return;
+      const entry = {
+        qid: raw.qid,
+        reason: typeof raw.reason === 'string' ? raw.reason : '',
+        note: typeof raw.note === 'string' ? raw.note : '',
+        tags: Array.isArray(raw.tags) ? raw.tags : [],
+        strokes: Array.isArray(raw.strokes) ? raw.strokes : [],
+        createdAt: Number(raw.createdAt) || Date.now(),
+        updatedAt: Number(raw.updatedAt) || Date.now()
+      };
+      const idx = merged.findIndex(function (x) { return x && x.qid === entry.qid; });
+      if (idx < 0) { merged.push(entry); n += 1; }
+      else if ((Number(entry.updatedAt) || 0) >= (Number(merged[idx].updatedAt) || 0)) { merged[idx] = entry; n += 1; }
+    });
+    STORAGE.set('notebook', merged);
+    parts.push('电子错题本 ' + n + ' 条');
+  }
+  if (data.game && typeof data.game === 'object' && !Array.isArray(data.game)) {
+    const oldGame = STORAGE.get('game', {});
+    const incomingTs = Number(data.game.updatedAt) || 0;
+    const oldTs = Number(oldGame && oldGame.updatedAt) || 0;
+    if (!oldTs || incomingTs >= oldTs) {
+      STORAGE.set('game', data.game);
+      parts.push('奥特曼能量数据 1 份');
+    }
+  }
+  let paperSaveError = '';
+  let paperSavePromise = Promise.resolve();
+  if (Array.isArray(data.paperNotes)) {
+    const incoming = [];
+    const seenPaper = {};
+    data.paperNotes.forEach(function (raw) {
+      if (!raw || typeof raw !== 'object' || !raw.id || seenPaper[raw.id]) return;
+      seenPaper[raw.id] = true;
+      incoming.push({
+        id: String(raw.id),
+        title: String(raw.title || '未命名纸质笔记').slice(0, 120),
+        chapter: String(raw.chapter || '').slice(0, 60),
+        tags: Array.isArray(raw.tags) ? raw.tags.slice(0, 12).map(function (x) { return String(x).slice(0, 24); }) : [],
+        note: String(raw.note || '').slice(0, 20000),
+        images: Array.isArray(raw.images) ? raw.images.filter(function (x) { return typeof x === 'string' && /^data:image\//.test(x); }).slice(0, 12) : [],
+        ocrText: String(raw.ocrText || '').slice(0, 20000),
+        createdAt: Number(raw.createdAt) || Date.now(),
+        updatedAt: Number(raw.updatedAt) || Date.now()
+      });
+    });
+    if (incoming.length) {
+      paperSavePromise = STORAGE.paperNotes.putMany(incoming).then(function () {
+        parts.push('纸质笔记 ' + incoming.length + ' 篇');
+      }).catch(function (err) { paperSaveError = uploadErrText(err); });
+    }
+  }
+  return Promise.all([uploadSavePromise, paperSavePromise]).then(function () {
+    if (typeof reloadPlusState === 'function') reloadPlusState();
+    return { parts: parts, uploadSaveError: uploadSaveError || paperSaveError, sectionId: scopeId };
   });
 }
 function reloadLearningState() {
@@ -193,6 +254,7 @@ function reloadLearningState() {
   loadActiveExam();
   loadLastView();
   loadReadPositions();
+  if (typeof reloadPlusState === 'function') reloadPlusState();
   refreshNoteDrawer(true);
 }
 function applyImportedData(data, sectionId) {

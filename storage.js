@@ -12,9 +12,10 @@
   const SCHEMA_VERSION = 2;
   const META_KEY = 'gaoshu_storage_meta_v1';
   const DB_NAME = 'gaoshu_uploads_v1';
-  const DB_VERSION = 2;
+  const DB_VERSION = 3;
   const DB_ITEMS = 'items';
   const DB_META = 'meta';
+  const DB_PAPER = 'paper_notes';
 
   const KEYS = {
     notes: 'gaoshu_user_notes_v2',
@@ -24,7 +25,9 @@
     examHistory: 'gaoshu_exam_history_v2',
     activeExam: 'gaoshu_exam_active_v2',
     lastView: 'gaoshu_last_view_v2',
-    readPositions: 'gaoshu_read_positions_v2'
+    readPositions: 'gaoshu_read_positions_v2',
+    notebook: 'gaoshu_notebook_v2',
+    game: 'gaoshu_game_v2'
   };
   const LEGACY_KEYS = {
     notes: 'gaoshu_user_notes_v1',
@@ -34,7 +37,9 @@
     examHistory: 'gaoshu_exam_history_v1',
     activeExam: 'gaoshu_exam_active_v1',
     lastView: 'gaoshu_last_view_v1',
-    readPositions: 'gaoshu_read_positions_v1'
+    readPositions: 'gaoshu_read_positions_v1',
+    notebook: 'gaoshu_notebook_v1',
+    game: 'gaoshu_game_v1'
   };
 
   const SECTIONS = [
@@ -44,7 +49,10 @@
     { id: 'wrong', label: '错题集', unit: '条', desc: '手动加入或模拟考试、错题重练产生的错题。', local: ['wrong'], dataKeys: ['wrongSet'] },
     { id: 'exams', label: '模拟考试', unit: '条', desc: '模拟考试历史记录和正在进行的考试进度。', local: ['examHistory', 'activeExam'], dataKeys: ['examHistory', 'activeExam'] },
     { id: 'resume', label: '学习位置', unit: '条', desc: '上次学习位置、继续学习卡片，以及题目/笔记/规律的阅读滚动位置。', local: ['lastView', 'readPositions'], dataKeys: ['lastView', 'readPositions'] },
-    { id: 'uploads', label: '我的错题（含图片）', unit: '道', desc: '个人错题本里的上传题文字、题目图片、答案图片、思路和标签。', idb: true, dataKeys: ['uploads'] }
+    { id: 'uploads', label: '我的错题（含图片）', unit: '道', desc: '个人错题本里的上传题文字、题目图片、答案图片、思路和标签。', idb: true, dataKeys: ['uploads'] },
+    { id: 'notebook', label: '电子错题本', unit: '条', desc: '收进电子错题本的题目、三色批注、荧光笔、错因、知识点和便签。', local: ['notebook'], dataKeys: ['notebook'] },
+    { id: 'paper', label: '纸质笔记', unit: '篇', desc: '拍照上传的纸质笔记图片、标题、章节、标签、文字和 OCR 内容。', idb: true, dataKeys: ['paperNotes'] },
+    { id: 'game', label: '奥特曼能量', unit: '条', desc: '能量星、炸弹、连击、章节 Boss 与徽章等游戏化学习数据。', local: ['game'], dataKeys: ['game'] }
   ];
   const SECTION_BY_ID = {};
   const SECTION_BY_LOCAL = {};
@@ -123,6 +131,7 @@
     m.updatedAt = m.updatedAt || {};
     if (name) m.updatedAt[name] = now;
     if (sectionId === 'uploads') m.updatedAt.uploads = now;
+    if (sectionId === 'paper') m.updatedAt.paper = now;
     if (sectionId && SECTION_BY_ID[sectionId] && SECTION_BY_ID[sectionId].local) {
       SECTION_BY_ID[sectionId].local.forEach(function (n) { m.updatedAt[n] = now; });
     }
@@ -305,6 +314,7 @@
         const tx = req.transaction;
         if (!db.objectStoreNames.contains(DB_ITEMS)) db.createObjectStore(DB_ITEMS, { keyPath: 'id' });
         if (!db.objectStoreNames.contains(DB_META)) db.createObjectStore(DB_META, { keyPath: 'key' });
+        if (!db.objectStoreNames.contains(DB_PAPER)) db.createObjectStore(DB_PAPER, { keyPath: 'id' });
         try {
           if (tx && tx.objectStoreNames.contains(DB_META)) {
             tx.objectStore(DB_META).put({
@@ -400,6 +410,53 @@
     },
     _lastResult: []
   };
+  const paperNotes = {
+    getAll: function () {
+      return withStore(DB_PAPER, 'readonly', function (store) {
+        const req = store.getAll();
+        req.onsuccess = function () { if (req.result) paperNotes._lastResult = req.result; };
+      }).then(function () {
+        const list = Array.isArray(paperNotes._lastResult) ? paperNotes._lastResult : [];
+        paperNotes._lastResult = [];
+        return list;
+      }).catch(function (err) {
+        paperNotes._lastResult = [];
+        reportError('paper', err);
+        throw err;
+      });
+    },
+    putMany: function (list) {
+      const items = Array.isArray(list) ? list : [];
+      return withStore(DB_PAPER, 'readwrite', function (store) {
+        items.forEach(function (it) { store.put(it); });
+      }).then(function () {
+        touchLocal('paper');
+        return items.length;
+      }).catch(function (err) {
+        reportError('paper', err);
+        throw err;
+      });
+    },
+    remove: function (id) {
+      return withStore(DB_PAPER, 'readwrite', function (store) { store.delete(id); }).then(function () {
+        touchLocal('paper');
+        return true;
+      }).catch(function (err) {
+        reportError('paper', err);
+        throw err;
+      });
+    },
+    clear: function () {
+      return withStore(DB_PAPER, 'readwrite', function (store) { store.clear(); }).then(function () {
+        touchLocal('paper');
+        return true;
+      }).catch(function (err) {
+        reportError('paper', err);
+        throw err;
+      });
+    },
+    _lastResult: []
+  };
 
   function init() {
     let localMigration = migrationInfo;
@@ -417,7 +474,11 @@
 
   function readLocalData() {
     const out = {};
-    Object.keys(KEYS).forEach(function (name) { out[name] = get(name, name === 'notes' || name === 'progress' || name === 'readPositions' ? {} : (name === 'favorites' || name === 'wrong' || name === 'examHistory' ? [] : null)); });
+    Object.keys(KEYS).forEach(function (name) {
+      const fallback = (name === 'notes' || name === 'progress' || name === 'readPositions' || name === 'game') ? {} :
+        ((name === 'favorites' || name === 'wrong' || name === 'examHistory' || name === 'notebook') ? [] : null);
+      out[name] = get(name, fallback);
+    });
     return out;
   }
   function localDataToBackup(data) {
@@ -429,17 +490,24 @@
       examHistory: data.examHistory || [],
       activeExam: data.activeExam || null,
       lastView: data.lastView || null,
-      readPositions: data.readPositions || {}
+      readPositions: data.readPositions || {},
+      notebook: data.notebook || [],
+      game: data.game || {}
     };
   }
   function exportAll() {
-    return uploads.getAll().catch(function () { return []; }).then(function (list) {
+    return Promise.all([
+      uploads.getAll().catch(function () { return []; }),
+      paperNotes.getAll().catch(function () { return []; })
+    ]).then(function (lists) {
+      const list = lists[0], paperList = lists[1];
       const data = localDataToBackup(readLocalData());
       data.uploads = list;
+      data.paperNotes = paperList;
       return {
         app: APP,
         kind: 'full-backup',
-        version: 4,
+        version: 5,
         schemaVersion: SCHEMA_VERSION,
         exportedAt: new Date().toISOString(),
         data: data
@@ -449,9 +517,12 @@
   function exportSection(sectionId) {
     const sec = SECTION_BY_ID[sectionId];
     if (!sec) return Promise.reject(new Error('未知的数据类别'));
-    const base = { app: APP, kind: 'section-backup', version: 4, schemaVersion: SCHEMA_VERSION, section: sectionId, label: sec.label, exportedAt: new Date().toISOString(), data: {} };
+    const base = { app: APP, kind: 'section-backup', version: 5, schemaVersion: SCHEMA_VERSION, section: sectionId, label: sec.label, exportedAt: new Date().toISOString(), data: {} };
     if (sectionId === 'uploads') {
       return uploads.getAll().then(function (list) { base.data.uploads = list; return base; });
+    }
+    if (sectionId === 'paper') {
+      return paperNotes.getAll().then(function (list) { base.data.paperNotes = list; return base; });
     }
     const data = localDataToBackup(readLocalData());
     sec.dataKeys.forEach(function (k) { base.data[k] = data[k]; });
@@ -462,6 +533,9 @@
     if (!sec) return Promise.reject(new Error('未知的数据类别'));
     if (sectionId === 'uploads') {
       return uploads.clear().then(function () { return { ok: true, section: sectionId }; }).catch(function (err) { return { ok: false, section: sectionId, error: lastError || reportError(sectionId, err) }; });
+    }
+    if (sectionId === 'paper') {
+      return paperNotes.clear().then(function () { return { ok: true, section: sectionId }; }).catch(function (err) { return { ok: false, section: sectionId, error: lastError || reportError(sectionId, err) }; });
     }
     try {
       sec.local.forEach(function (name) {
@@ -486,7 +560,7 @@
     } catch (e) {
       return Promise.resolve({ ok: false, error: reportError('', e) });
     }
-    return uploads.clear().then(function () {
+    return Promise.all([uploads.clear(), paperNotes.clear()]).then(function () {
       try {
         const m = readMetaRaw();
         m.updatedAt = {};
@@ -506,7 +580,9 @@
       favorites: Array.isArray(data.favorites) ? data.favorites.length : 0,
       wrong: Array.isArray(data.wrong) ? data.wrong.length : 0,
       exams: (Array.isArray(data.examHistory) ? data.examHistory.length : 0) + (data.activeExam && data.activeExam.status === 'running' ? 1 : 0),
-      resume: (data.lastView ? 1 : 0) + Object.keys(data.readPositions || {}).length
+      resume: (data.lastView ? 1 : 0) + Object.keys(data.readPositions || {}).length,
+      notebook: Array.isArray(data.notebook) ? data.notebook.length : 0,
+      game: (data.game && typeof data.game === 'object') ? 1 : 0
     };
     const result = {};
     SECTIONS.forEach(function (sec) {
@@ -524,7 +600,11 @@
     return result;
   }
   function inspect() {
-    return uploads.getAll().catch(function () { return []; }).then(function (list) {
+    return Promise.all([
+      uploads.getAll().catch(function () { return []; }),
+      paperNotes.getAll().catch(function () { return []; })
+    ]).then(function (lists) {
+      const list = lists[0], paperList = lists[1];
       const map = countAndBytesLocal();
       let uploadBytes = 0;
       let imageCount = 0;
@@ -533,12 +613,19 @@
         list.forEach(function (it) { imageCount += ((it.questionImages || []).length + (it.answerImages || []).length); });
       } catch (e) {}
       map.uploads = { count: list.length, bytes: uploadBytes, imageCount: imageCount };
+      let paperBytes = 0, paperImageCount = 0;
+      try {
+        paperBytes = byteSizeOfString(JSON.stringify(paperList));
+        paperList.forEach(function (it) { paperImageCount += Array.isArray(it.images) ? it.images.length : 0; });
+      } catch (e) {}
+      map.paper = { count: paperList.length, bytes: paperBytes, imageCount: paperImageCount };
       const sections = SECTIONS.map(function (sec) {
         const v = map[sec.id] || { count: 0, bytes: 0 };
         const meta = getMeta();
         let updatedAt = 0;
         (sec.local || []).forEach(function (name) { updatedAt = Math.max(updatedAt, Number(meta.updatedAt && meta.updatedAt[name]) || 0); });
         if (sec.id === 'uploads') updatedAt = Number(meta.updatedAt && meta.updatedAt.uploads) || 0;
+        if (sec.id === 'paper') updatedAt = Number(meta.updatedAt && meta.updatedAt.paper) || 0;
         return { id: sec.id, label: sec.label, desc: sec.desc, unit: sec.unit, count: v.count, bytes: v.bytes, imageCount: v.imageCount || 0, updatedAt: updatedAt };
       });
       const totalAppBytes = sections.reduce(function (a, s) { return a + s.bytes; }, 0);
@@ -583,6 +670,7 @@
     getLastError: function () { return lastError; },
     clearLastError: function () { lastError = null; },
     uploads: uploads,
+    paperNotes: paperNotes,
     exportAll: exportAll,
     exportSection: exportSection,
     clearSection: clearSection,
