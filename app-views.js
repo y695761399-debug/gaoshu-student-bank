@@ -895,12 +895,11 @@ function renderNoteDetail(id) {
   }
   var igSlot = document.getElementById('note-pilot-graph');
   if (igSlot) {
-    var graphObserver = null;
     var igMounted = null;
     var mountGraph = function () {
       if (!igSlot.isConnected || document.getElementById('note-pilot-graph') !== igSlot) return;
       ensureGraphLibs().then(function (ok) {
-        if (!ok || !igSlot.isConnected || document.getElementById('note-pilot-graph') !== igSlot) return;
+        if (ok === false || !igSlot.isConnected || document.getElementById('note-pilot-graph') !== igSlot) return;
         var igSpec = (window.GAOSHU_GRAPHS || []).find(function (s) { return s.id === n.id; });
         if (igSpec && window.GAOSHU_INTERACTIVE) {
           igMounted = window.GAOSHU_INTERACTIVE.mount(igSlot, igSpec);
@@ -920,18 +919,8 @@ function renderNoteDetail(id) {
         }
       });
     };
-    if ('IntersectionObserver' in window) {
-      graphObserver = new IntersectionObserver(function (entries, obs) {
-        if (entries.some(function (en) { return en.isIntersecting; })) {
-          obs.disconnect(); graphObserver = null; mountGraph();
-        }
-      }, { rootMargin: '200px 0px' });
-      graphObserver.observe(igSlot);
-    } else {
-      mountGraph();
-    }
+    mountGraph();
     noteGraphCleanup = function () {
-      if (graphObserver) { graphObserver.disconnect(); graphObserver = null; }
       if (igMounted) { igMounted(); igMounted = null; }
     };
   }

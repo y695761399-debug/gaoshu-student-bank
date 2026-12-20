@@ -192,7 +192,7 @@ function stripTags(s) {
 }
 let graphLibsPromise = null;
 function ensureGraphLibs() {
-  if (window.GAOSHU_INTERACTIVE && window.GAOSHU_GRAPHS) return Promise.resolve();
+  if (window.GAOSHU_INTERACTIVE && window.GAOSHU_GRAPHS) return Promise.resolve(true);
   if (!graphLibsPromise) {
     graphLibsPromise = loadScript('graphs.js?v=' + assetVersion())
       .then(function (ok) { return ok ? loadScript('interactive_graph.js?v=' + assetVersion()) : false; });

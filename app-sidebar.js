@@ -171,9 +171,9 @@ function renderSidebar(route) {
   }).join('');
   box.innerHTML =
     '<div class="sidebar-head"><span class="sidebar-title">站内目录</span><button type="button" class="side-close" id="side-close" aria-label="关闭目录">×</button></div>' +
-    '<a class="side-guide-card' + (route.name === 'about' ? ' active' : '') + '" href="#/about" data-side-about="1" aria-label="打开题库使用说明">' +
-      '<span class="side-guide-mark" aria-hidden="true">手册</span>' +
-      '<span class="side-guide-text"><strong>题库使用说明</strong><small>第一次用先点这里</small></span>' +
+    '<a class="side-guide-card' + (route.name === 'about' ? ' active' : '') + '" href="#/about" data-side-about="1" aria-label="打开秘籍手册">' +
+      '<span class="side-guide-mark" aria-hidden="true"><span>武林</span><span>秘籍</span></span>' +
+      '<span class="side-guide-text"><strong>秘籍手册</strong><small>第一次用先点这里</small></span>' +
       '<span class="side-guide-arrow" aria-hidden="true">→</span>' +
     '</a>' +
     '<div class="tree-group">' +
