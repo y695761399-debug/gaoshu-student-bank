@@ -19,6 +19,8 @@
   --shadow: none;
   --sans: "Microsoft YaHei", "PingFang SC", "Segoe UI", -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif;
   --serif: "KaiTi", "STKaiti", "Kaiti SC", "Noto Serif SC", "Songti SC", "SimSun", serif;
+  --display: "幼圆", "YouYuan", "方正舒体", "FZShuTi", "华文楷体", "STKaiti", "KaiTi", serif;
+  --round: "幼圆", "YouYuan", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
 }
 
 html { background: #faf8f0; }
@@ -46,8 +48,9 @@ a:hover { color: #2c5780; }
 }
 .header-inner { padding-top: 0.55rem; padding-bottom: 0.55rem; }
 .brand {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-size: 1.42rem;
+  font-weight: 400;
   letter-spacing: 0.06em;
   color: #1f3446;
 }
@@ -144,10 +147,11 @@ a:hover { color: #2c5780; }
 .hero::before, .hero::after { display: none !important; content: none !important; }
 .hero-kicker, .hero .eyebrow { color: var(--accent-2); letter-spacing: 0.14em; }
 .hero h1 {
-  font-family: var(--serif);
+  font-family: var(--display);
+  font-weight: 400;
   font-size: clamp(1.65rem, 3vw, 2.1rem);
   color: #1a3145;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.04em;
 }
 .hero p { color: var(--ink-soft); }
 .hero-stats span, .stat-pill {
@@ -214,7 +218,7 @@ a:hover { color: #2c5780; }
   padding: 1.05rem 1.2rem;
 }
 .q-card:hover { border-color: #9db4c9; box-shadow: none; }
-.q-title, .q-card .q-title { font-family: var(--serif); color: #1b3348; font-size: 1.16rem; letter-spacing: 0.01em; }
+.q-title, .q-card .q-title { font-family: var(--display); font-weight: 400; color: #1b3348; font-size: 1.22rem; letter-spacing: 0.02em; }
 .q-title::after { display: block; content: ""; width: 42%; height: 2px; background: #e8c74d; margin-top: 0.35rem; }
 .q-title a { color: #1b3348; }
 .q-title a:hover { color: var(--accent); }
@@ -302,8 +306,9 @@ details.answer > summary::before { color: var(--accent-2); }
   box-shadow: none;
 }
 .note-card:hover { border-color: var(--accent); transform: none; }
-.note-card h3, .detail-title, .rule-card h3, .notes-part-title, .related-panel h2, .weak-panel h2, .exam-history-head h2, .exam-setup-head h2 {
-  font-family: var(--serif);
+.note-card h3, .detail-title, .rule-card h3, .notes-part-title, .related-panel h2, .weak-panel h2, .exam-history-head h2, .exam-setup-head h2, .progress-head h2 {
+  font-family: var(--display);
+  font-weight: 400;
   color: #1b3348;
 }
 .note-card h3 a { color: #1b3348; }
@@ -327,8 +332,8 @@ details.answer > summary::before { color: var(--accent-2); }
   border-radius: 0;
   color: var(--ink-soft);
 }
-.detail-body h2 { font-family: var(--serif); color: #1b3348; border-bottom: 2px solid #c5d6e6; }
-.detail-body h3 { font-family: var(--serif); color: #1e3a52; border-left: 3px solid var(--accent-2); }
+.detail-body h2 { font-family: var(--display); font-weight: 400; color: #1b3348; border-bottom: 2px solid #c5d6e6; }
+.detail-body h3 { font-family: var(--display); font-weight: 400; color: #1e3a52; border-left: 3px solid var(--accent-2); }
 .detail-body strong { color: #1c3a52; }
 .detail-body blockquote { background: #fcf6e4; border-left: 3px solid #d4af4e; border-radius: 0; }
 .detail-body pre.code { background: #f7f4ea; border: 1px solid #d7e2ec; border-radius: 2px; }
@@ -376,7 +381,7 @@ details.answer > summary::before { color: var(--accent-2); }
   box-shadow: none;
   padding: 1.5rem 1.6rem;
 }
-.exam-head h1 { font-family: var(--serif); color: #1b3348; letter-spacing: 0.06em; }
+.exam-head h1 { font-family: var(--display); font-weight: 400; color: #1b3348; letter-spacing: 0.06em; }
 .exam-sub { color: #6b8298; }
 .exam-meta-line { border-top: 1px solid #c5d6e6; border-bottom: 1px solid #c5d6e6; }
 .exam-notice { background: #fcf4d9; border-left: 3px solid #e8c74d; border-radius: 0; }
