@@ -941,7 +941,7 @@ details.answer > summary::before { color: var(--accent-2); }
     height: 88px;
   }
   .battle-name { top: -23px; font-size: 0.72rem; padding: 0 8px; }
-  .battle-bubble { top: 24px; right: 25%; max-width: 42%; font-size: 0.65rem; padding: 2px 7px; }
+  .battle-bubble { top: 4px; right: 27%; max-width: 38%; font-size: 0.65rem; padding: 2px 7px; }
   .battle-ko { top: 24px; font-size: 34px; }
   .battle-ribbon { top: 2px; font-size: 14px; padding: 1px 10px; }
   .battle-track { bottom: 9px; height: 7px; }
@@ -953,4 +953,249 @@ details.answer > summary::before { color: var(--accent-2); }
     animation-duration: 0.001s !important;
     transition-duration: 0.001s !important;
   }
+}
+
+/* ---------- 手账今日先看 + 闯关学习进度（混搭方案） ---------- */
+.today-card {
+  position: relative;
+  background: rgba(255, 252, 243, 0.94);
+  border: 1px solid #d8c9a8;
+  border-left: 4px solid #3f6f9b;
+  border-radius: 2px;
+  box-shadow: 3px 4px 0 rgba(150, 120, 70, 0.08);
+  padding: 1rem 1.15rem 0.85rem;
+  margin-bottom: 1.15rem;
+}
+.today-head { align-items: flex-start; }
+.today-eyebrow {
+  margin: 0 0 0.12rem;
+  color: #8a6a2f;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+.today-head h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.55rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: #2d2a22;
+}
+.today-desc { margin: 0.22rem 0 0; color: #6f6a5b; font-size: 0.8rem; line-height: 1.65; }
+.today-more { color: #3f6f9b; font-size: 0.82rem; font-weight: 600; padding-top: 0.15rem; }
+
+.today-review-entry {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: 0.85rem 1rem 0.8rem;
+  background: #fbf1d6;
+  border: 1px solid #e0c989;
+  border-left: 5px solid #c79a2d;
+  border-radius: 2px;
+  box-shadow: none;
+  overflow: visible;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.today-review-entry::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -8px;
+  width: 72px;
+  height: 15px;
+  transform: translateX(-50%) rotate(-1.5deg);
+  background: rgba(232, 199, 77, 0.44);
+  border-left: 1px dashed rgba(150, 120, 50, 0.3);
+  border-right: 1px dashed rgba(150, 120, 50, 0.3);
+  pointer-events: none;
+}
+.today-review-entry:hover {
+  border-color: #c79a2d;
+  transform: translateY(-1px);
+  text-decoration: none;
+}
+.today-review-entry.is-empty {
+  background: #fbf3df;
+  border-color: #e0c989;
+  border-left-color: #c79a2d;
+}
+.today-review-main { gap: 0.1rem; }
+.today-review-eyebrow { color: #6f5a2a; font-size: 0.7rem; letter-spacing: 0.1em; }
+.today-review-main strong {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.28rem;
+  line-height: 1.35;
+  color: #2d2a22;
+}
+.today-review-main span { color: #6f6a5b; font-size: 0.78rem; line-height: 1.6; }
+.today-review-go { color: #3f6f9b; font-size: 0.84rem; font-weight: 600; }
+
+.today-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.68rem;
+  margin-top: 1.05rem;
+  align-items: stretch;
+}
+.today-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.12rem;
+  min-height: 88px;
+  padding: 0.78rem 2.15rem 0.62rem 0.75rem;
+  border: 1px dashed #d9c9a7;
+  border-radius: 2px;
+  background: #fdf6e8;
+  color: #3b3523;
+  box-shadow: 3px 4px 0 rgba(150, 120, 70, 0.06);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.today-item::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  width: 52px;
+  height: 12px;
+  transform: translateX(-50%) rotate(-2deg);
+  background: rgba(235, 207, 140, 0.55);
+  border-left: 1px dashed rgba(150, 120, 50, 0.25);
+  border-right: 1px dashed rgba(150, 120, 50, 0.25);
+  pointer-events: none;
+}
+.today-item:nth-child(2n)::before {
+  transform: translateX(-50%) rotate(2deg);
+  background: rgba(235, 207, 140, 0.42);
+}
+.today-item:hover {
+  border-color: #c8a85a;
+  transform: translateY(-2px) rotate(-0.4deg);
+  box-shadow: 3px 6px 0 rgba(150, 120, 70, 0.12);
+  text-decoration: none;
+}
+.today-item-label {
+  font-family: var(--display);
+  font-size: 1.04rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #3b3523;
+  letter-spacing: 0.02em;
+}
+.today-item strong {
+  position: absolute;
+  right: 0.78rem;
+  top: 0.55rem;
+  font-family: var(--display);
+  font-size: 1.58rem;
+  font-weight: 400;
+  line-height: 1;
+  color: #5a4a24;
+}
+.today-item-hint { margin-top: auto; color: #8a7a5e; font-size: 0.7rem; }
+.today-item.today-unknown { background: #f8ead6; border-color: #e3c9a8; }
+.today-item.today-fuzzy { background: #fbf3dc; border-color: #e2d19c; }
+.today-item.today-wrong { background: #fae6de; border-color: #e5c0b3; }
+.today-item.today-uploads { background: #e9f0e2; border-color: #c6d3bc; }
+.today-item.today-favs { background: #e7eef7; border-color: #bfd1e2; }
+.today-item.is-zero strong { color: #8a7a5e; }
+.today-tip { margin: 0.8rem 0 0; color: #7a7462; font-size: 0.78rem; line-height: 1.65; }
+
+.progress-dash {
+  position: relative;
+  background: rgba(255, 252, 243, 0.94);
+  border: 1px solid #d8c9a8;
+  border-left: 4px solid #d9a62c;
+  border-radius: 2px;
+  box-shadow: 3px 4px 0 rgba(150, 120, 70, 0.08);
+  padding: 1rem 1.15rem 0.85rem;
+}
+.progress-head { align-items: center; margin-bottom: 0.75rem; }
+.progress-head h2 {
+  position: relative;
+  padding-left: 1.4rem;
+  font-family: var(--display);
+  font-size: 1.45rem;
+  font-weight: 400;
+  color: #2d2a22;
+}
+.progress-head h2::before {
+  content: "✦";
+  position: absolute;
+  left: 0.05rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.95rem;
+  color: #d9a62c;
+}
+.progress-total { color: #8a7a5e; font-size: 0.72rem; }
+.progress-more { color: #3f6f9b; font-size: 0.8rem; }
+.progress-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.65rem; }
+.progress-stat {
+  padding: 0.6rem 0.5rem 0.5rem;
+  border: 1px solid #d7e2ec;
+  border-radius: 5px;
+  box-shadow: inset 0 -3px 0 rgba(90, 80, 60, 0.05);
+  text-align: center;
+}
+.progress-stat strong { font-family: var(--display); font-size: 1.65rem; font-weight: 400; line-height: 1.1; }
+.progress-stat span { color: #7a7362; font-size: 0.7rem; }
+.progress-stat.untouched { background: #f2f0ea; border-color: #d8d4c9; }
+.progress-stat.untouched strong { color: #3f4a56; }
+
+.progress-battle {
+  margin-top: 0.9rem;
+  padding: 0.75rem 0.85rem 0.6rem;
+  background: #fffdf6;
+  border: 1px solid #d8c9a8;
+  border-radius: 5px;
+  box-shadow: 2px 3px 0 rgba(150, 120, 70, 0.07);
+}
+.battle-head { margin-bottom: 0.35rem; }
+.battle-title { color: #7a5a1f; font-size: 1.12rem; }
+.battle-title b { color: #3f6f9b; }
+.battle-count { color: #8a7a5e; }
+.battle-scene {
+  background-color: #fbfdff;
+  background-image:
+    linear-gradient(rgba(63, 111, 155, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(63, 111, 155, 0.055) 1px, transparent 1px),
+    radial-gradient(circle at 22% 22%, rgba(63, 111, 155, 0.08), transparent 46%);
+  background-size: 22px 22px, 22px 22px, auto;
+  border: 1px solid #d8e2ec;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.55);
+}
+.battle-track { background: #f0eadb; border-color: #d8c9a8; }
+.battle-caption { color: #6f6a5b; }
+.battle-hint { color: #9a8a6b; }
+.progress-weak { margin-top: 0.75rem; color: #6f6a5b; }
+
+@media (max-width: 900px) {
+  .today-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .today-card { padding: 0.85rem 0.8rem 0.75rem; }
+  .today-head h2 { font-size: 1.3rem; }
+  .today-review-entry { padding: 0.75rem 0.8rem 0.7rem; gap: 0.6rem; }
+  .today-review-main strong { font-size: 1.06rem; }
+  .today-review-main span { font-size: 0.74rem; }
+  .today-review-go { font-size: 0.76rem; }
+  .today-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+  .today-item { min-height: 80px; padding: 0.7rem 1.9rem 0.55rem 0.65rem; }
+  .today-item-label { font-size: 0.92rem; }
+  .today-item strong { right: 0.6rem; top: 0.5rem; font-size: 1.35rem; }
+  .today-tip { font-size: 0.72rem; }
+  .progress-dash { padding: 0.85rem 0.8rem 0.75rem; }
+  .progress-head h2 { font-size: 1.25rem; padding-left: 1.15rem; }
+  .progress-head h2::before { font-size: 0.8rem; }
+  .progress-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+  .progress-stat { padding: 0.5rem 0.4rem 0.42rem; }
+  .progress-stat strong { font-size: 1.45rem; }
+  .progress-battle { padding: 0.55rem 0.55rem 0.45rem; }
 }
