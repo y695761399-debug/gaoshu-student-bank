@@ -196,6 +196,17 @@ function ensureFormulaModal() {
   formulaModalEl = el;
   return el;
 }
+let formulaCardsPromise = null;
+function ensureFormulaCardsLoaded() {
+  if (window.GAOSHU_FORMULA_CARDS) return Promise.resolve(true);
+  if (!formulaCardsPromise) {
+    formulaCardsPromise = loadScript('data_formula_cards.js?v=' + assetVersion()).then(function (ok) {
+      if (!ok) formulaCardsPromise = null;
+      return ok;
+    });
+  }
+  return formulaCardsPromise;
+}
 function openFormulaCard(noteId) {
   const n = noteById[noteId];
   if (!n) return;
@@ -208,10 +219,20 @@ function openFormulaCard(noteId) {
   el.hidden = false;
   requestAnimationFrame(function () { el.classList.add('is-open'); });
   document.body.classList.add('formula-modal-open');
-  Promise.resolve(typeof ensureNotesBodyLoaded === 'function' ? ensureNotesBodyLoaded() : null).then(function () {
+  const isPocketCard = String(n.title || '').indexOf('口袋卡') === 0 ||
+    String(n.id || '').indexOf('2026-12-17-口袋卡-') === 0;
+  const loadPromise = isPocketCard && typeof ensureFormulaCardsLoaded === 'function'
+    ? ensureFormulaCardsLoaded()
+    : Promise.resolve(typeof ensureNotesBodyLoaded === 'function' ? ensureNotesBodyLoaded() : null);
+  Promise.resolve(loadPromise).then(function () {
     if (!formulaModalEl || seq !== formulaModalSeq) return;
     if (bodyEl) {
-      bodyEl.innerHTML = n.body_html || n.summary_html || '<p>这篇口袋卡暂时还没有正文内容。</p>';
+      let bodyHtml = n.body_html;
+      if (!bodyHtml && isPocketCard && window.GAOSHU_FORMULA_CARDS && window.GAOSHU_FORMULA_CARDS[noteId]) {
+        bodyHtml = window.GAOSHU_FORMULA_CARDS[noteId].body_html;
+        if (bodyHtml) n.body_html = bodyHtml;
+      }
+      bodyEl.innerHTML = bodyHtml || n.summary_html || '<p>这篇口袋卡暂时还没有正文内容。</p>';
       if (typeof typesetMath === 'function') typesetMath(bodyEl);
       bodyEl.scrollTop = 0;
     }
