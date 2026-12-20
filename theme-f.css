@@ -532,3 +532,135 @@ details.answer > summary::before { color: var(--accent-2); }
 }
 .theme-option { border-radius: 2px; }
 .theme-reset { border-radius: 2px; }
+
+/* ---------- 小控件方案 4：印章 / 开关 / 页签 / 圆按钮 ---------- */
+.brand span {
+  display: inline-block;
+  background: #f3df9d;
+  color: #5d4a1a;
+  border: 2px solid #caa85d;
+  border-radius: 5px;
+  padding: 0.02rem 0.5rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  transform: rotate(-2deg) translateY(-1px);
+  box-shadow: 0 1px 0 rgba(90, 70, 30, 0.15);
+}
+
+.nav-toggle {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0;
+  border: 1px solid #c5d6e6;
+  border-radius: 50%;
+  background: #fffdf7;
+  color: #31536f;
+  font-size: 0;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 2px rgba(45, 74, 103, 0.08);
+}
+.nav-toggle::before {
+  content: "☰";
+  font-size: 15px;
+  line-height: 1;
+}
+.nav-toggle:hover {
+  background: #eef4fa;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.theme-toggle {
+  position: relative;
+  width: 64px;
+  height: 30px;
+  padding: 3px;
+  border: 1px solid #b9cde0;
+  border-radius: 999px;
+  background: #eaf1f8;
+  color: transparent;
+  font-size: 0;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 2px rgba(45, 74, 103, 0.08);
+}
+.theme-toggle > * { display: none; }
+.theme-toggle::before {
+  content: "☀";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  color: #b48a35;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  box-shadow: 0 1px 2px rgba(45, 74, 103, 0.2);
+  transition: left 0.18s ease;
+  z-index: 2;
+}
+.theme-toggle::after {
+  content: "护眼";
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--sans);
+  font-size: 11px;
+  line-height: 1;
+  color: #31536f;
+  white-space: nowrap;
+}
+.theme-toggle:hover {
+  background: #eef4fa;
+  border-color: #b9cde0;
+  color: transparent;
+}
+.theme-toggle.is-eye {
+  background: #f6e7bb;
+  border-color: #d4b46a;
+  color: transparent;
+}
+.theme-toggle.is-eye::before {
+  content: "☾";
+  left: 37px;
+  color: #7a5d1f;
+}
+.theme-toggle.is-eye::after {
+  right: auto;
+  left: 9px;
+  color: #6c571d;
+}
+
+.nav-group-toggle {
+  border: 1px solid #c5d6e6;
+  border-bottom: none;
+  border-radius: 9px 9px 0 0;
+  background: #f8fbfe;
+  padding: 0.42rem 0.7rem 0.34rem;
+  color: #31536f;
+}
+.nav-group-toggle:hover {
+  background: #eef4fa;
+  color: var(--accent);
+}
+.nav-group-toggle.active,
+.nav-group-toggle[aria-expanded="true"] {
+  background: #fffdf8;
+  color: #234f7d;
+  border-color: #c5d6e6;
+  border-bottom-color: transparent;
+  font-weight: 700;
+}
