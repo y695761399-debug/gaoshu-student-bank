@@ -1,0 +1,1 @@
+window.GAOSHU_PUBLIC_SUBMISSIONS = [];

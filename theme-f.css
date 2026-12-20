@@ -19,7 +19,7 @@
   --shadow: none;
   --sans: "Microsoft YaHei", "PingFang SC", "Segoe UI", -apple-system, BlinkMacSystemFont, "Noto Sans SC", sans-serif;
   --serif: "KaiTi", "STKaiti", "Kaiti SC", "Noto Serif SC", "Songti SC", "SimSun", serif;
-  --display: "幼圆", "YouYuan", "方正舒体", "FZShuTi", "华文楷体", "STKaiti", "KaiTi", serif;
+  --display: "方正舒体", "FZShuTi", "幼圆", "YouYuan", "华文楷体", "STKaiti", "KaiTi", serif;
   --round: "幼圆", "YouYuan", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
 }
 
@@ -451,3 +451,84 @@ details.answer > summary::before { color: var(--accent-2); }
   .main-nav a { padding: 0.35rem 0.55rem; font-size: 0.86rem; }
   .sidebar { background: #fffdf7; }
 }
+
+/* ---------- 适配恢复版新增：分组导航 / 手册 / 护眼与外观 ---------- */
+.nav-group-toggle {
+  color: #3f5163;
+  font-size: 0.9rem;
+  padding: 0.42rem 0.68rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+}
+.nav-group-toggle:hover {
+  color: var(--accent);
+  background: rgba(63, 111, 155, 0.07);
+}
+.nav-group-toggle.active {
+  color: #234f7d;
+  background: #e7eff8;
+  border-color: transparent;
+  border-bottom-color: var(--accent);
+  font-weight: 700;
+}
+.nav-group-menu {
+  background: #fffdf7;
+  border: 1px solid #9db4c9;
+  border-radius: 2px;
+  box-shadow: 0 8px 20px rgba(35, 55, 75, 0.14);
+}
+.nav-group-menu a { border-radius: 2px; }
+.nav-group-menu a:hover {
+  background: #e7eff8;
+  border-color: transparent;
+  color: var(--accent);
+}
+.nav-group-menu a.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: #c5d6e6;
+}
+
+.side-guide-card {
+  background: linear-gradient(135deg, #2f5d8b, #4b7cae);
+  border: 1px solid #2f5d8b;
+  border-radius: 2px;
+  box-shadow: none;
+}
+.side-guide-card:hover { box-shadow: none; }
+.side-guide-card.active { outline-color: rgba(63, 111, 155, 0.35); }
+.side-guide-mark { border-radius: 2px; }
+
+.guide-cover {
+  background: rgba(255, 255, 247, 0.86);
+  border-color: #c5d6e6;
+  border-radius: 2px;
+  box-shadow: none;
+}
+.guide-theme-note {
+  background: rgba(63, 111, 155, 0.06);
+  border-color: #c5d6e6;
+  border-radius: 2px;
+}
+.guide-toc { background: rgba(255, 255, 247, 0.72); border-color: #c5d6e6; border-radius: 2px; }
+.guide-toc-link { border-radius: 2px; }
+.guide-section { border-radius: 2px; }
+.guide-subhead { font-family: var(--serif); color: var(--ink); }
+
+.theme-toggle {
+  background: #fffdf7;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  color: #3c5a75;
+}
+.theme-toggle:hover { background: #e7eff8; border-color: var(--accent); color: var(--accent); }
+.theme-toggle.is-eye { background: var(--accent); border-color: var(--accent); color: #fff; }
+.theme-panel {
+  background: #fffdf7;
+  border: 1px solid #9db4c9;
+  border-radius: 2px;
+  box-shadow: 0 10px 26px rgba(35, 55, 75, 0.16);
+}
+.theme-option { border-radius: 2px; }
+.theme-reset { border-radius: 2px; }

@@ -1,4 +1,4 @@
-const SW_VERSION = '202612201819';
+const SW_VERSION = '202612201900';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 
@@ -17,10 +17,21 @@ self.addEventListener('install', function (event) {
 self.addEventListener('activate', function (event) {
   event.waitUntil((async function () {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(function (k) {
+    const oldKeys = keys.filter(function (k) {
       return k.indexOf('gaoshu-') === 0 && k !== CACHE;
-    }).map(function (k) { return caches.delete(k); }));
+    });
+    await Promise.all(oldKeys.map(function (k) { return caches.delete(k); }));
     await self.clients.claim();
+    // 升级旧版本时，旧缓存页面可能仍在浏览器里运行；让已打开的同源页面重新加载到新版本。
+    if (oldKeys.length) {
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const scopeClients = clients.filter(function (c) {
+        return c.url.indexOf(self.registration.scope) === 0;
+      });
+      await Promise.allSettled(scopeClients.map(function (c) {
+        return c.navigate(c.url).catch(function () {});
+      }));
+    }
   })());
 });
 
@@ -30,35 +41,22 @@ self.addEventListener('fetch', function (event) {
   const url = new URL(req.url);
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
 
-  if (req.mode === 'navigate') {
-    event.respondWith((async function () {
-      const cache = await caches.open(CACHE);
-      try {
-        const res = await fetch(req, { cache: 'no-store' });
-        if (res && res.ok) cache.put(req, res.clone()).catch(function () {});
-        return res;
-      } catch (e) {
-        const hit = (await cache.match(req)) || (await cache.match('./index.html')) || (await cache.match('./'));
-        if (hit) return hit;
-        return Response.error();
-      }
-    })());
-    return;
-  }
-
+  // 网络优先：在线时总拿最新页面/模块，离线或请求失败时回退到缓存。
   event.respondWith((async function () {
     const cache = await caches.open(CACHE);
-    const cached = await cache.match(req);
-    if (cached) return cached;
     try {
-      const res = await fetch(req);
-      if (res && (res.status === 200 || res.type === 'opaque')) {
-        cache.put(req, res.clone()).catch(function () {});
+      const res = await fetch(req, req.mode === 'navigate' ? { cache: 'no-store' } : undefined);
+      if (res && res.ok) {
+        await cache.put(req, res.clone()).catch(function () {});
       }
       return res;
     } catch (e) {
-      const alt = await cache.match(req, { ignoreSearch: true });
-      if (alt) return alt;
+      const cached = await cache.match(req);
+      if (cached) return cached;
+      if (req.mode === 'navigate') {
+        const fallback = (await cache.match('./index.html')) || (await cache.match('./'));
+        if (fallback) return fallback;
+      }
       return Response.error();
     }
   })());
