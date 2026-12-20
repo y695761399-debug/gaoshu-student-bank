@@ -1288,3 +1288,144 @@ details.answer > summary::before { color: var(--accent-2); }
   margin: 0;
 }
 .detail-body li .katex { margin: 0.06em 0; }
+
+/* ---------- 软糖胶囊工具栏 & 糖果胶囊掌握度（2026-12-20） ---------- */
+.toolbar .search-box { border-radius: 999px; }
+.toolbar .search-box input,
+.toolbar input[type="search"],
+.toolbar input[type="text"],
+.toolbar select {
+  border-radius: 999px;
+  border: 1px solid #d8dedf;
+  background: linear-gradient(#fffdf9, #fbf8f0);
+  box-shadow: 0 2px 0 rgba(90, 80, 60, 0.08);
+  color: #4b5a66;
+}
+.toolbar select {
+  padding-left: 0.95rem;
+  padding-right: 2rem;
+}
+.toolbar .search-box input:focus,
+.toolbar input[type="search"]:focus,
+.toolbar input[type="text"]:focus,
+.toolbar select:focus {
+  outline: 2px solid #e8c36a;
+  outline-offset: 1px;
+  border-color: #d8b56a;
+  box-shadow: 0 2px 0 rgba(90, 80, 60, 0.08);
+}
+.toolbar .btn {
+  border-radius: 999px;
+  border: 1px solid #d8dedf;
+  background: linear-gradient(#fffdf9, #fbf8f0);
+  box-shadow: 0 2px 0 rgba(90, 80, 60, 0.08);
+  color: #4b5a66;
+}
+.toolbar .btn:hover {
+  border-color: #c9d4dc;
+  background: #fff;
+  color: #2f5d8b;
+}
+.toolbar .btn-primary {
+  background: linear-gradient(#3f76aa, #2f5d8b);
+  border-color: #2f5d8b;
+  color: #fff;
+  box-shadow: 0 2px 0 #234869;
+}
+.toolbar .btn-primary:hover {
+  background: linear-gradient(#447fb5, #2f5d8b);
+  border-color: #2f5d8b;
+  color: #fff;
+}
+.toolbar .chip,
+.toolbar .filter-chip,
+.toolbar .type-chip,
+.toolbar .chapter-chip,
+.toolbar .tag-chip {
+  border-radius: 999px;
+  border: 1px solid #e5d7b9;
+  background: #f6f2e7;
+  color: #6c5a3a;
+  box-shadow: 0 1px 0 rgba(90, 70, 40, 0.06);
+}
+.toolbar .chip:hover,
+.toolbar .filter-chip:hover,
+.toolbar .type-chip:hover,
+.toolbar .chapter-chip:hover {
+  border-color: #cbb98f;
+  background: #fbf7ec;
+}
+.toolbar .chip.active,
+.toolbar .filter-chip.active,
+.toolbar .type-chip.active,
+.toolbar .chapter-chip.active,
+.toolbar .tag-chip.active {
+  border-color: #2f5d8b;
+  background: #2f5d8b;
+  color: #fff;
+  box-shadow: 0 2px 0 #234869;
+}
+
+.progress-btn {
+  border-radius: 999px;
+  font-family: var(--display);
+  font-size: 0.8rem;
+  padding: 0.32rem 0.78rem;
+  line-height: 1.25;
+  border-width: 1px;
+  box-shadow: 0 2px 0 rgba(100, 80, 50, 0.12);
+  transition: 0.15s ease;
+}
+.progress-btn[data-progress="mastered"],
+.progress-btn[data-progress="correct"] {
+  border-color: #8dc2a9;
+  background: #edf7f0;
+  color: #2f6b52;
+}
+.progress-btn[data-progress="fuzzy"] {
+  border-color: #dcc083;
+  background: #fbf3de;
+  color: #775a20;
+}
+.progress-btn[data-progress="unknown"],
+.progress-btn[data-progress="wrong"] {
+  border-color: #e1a6a2;
+  background: #fbebea;
+  color: #8d3f3a;
+}
+.progress-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 rgba(100, 80, 50, 0.14);
+}
+.progress-btn[data-progress="mastered"]:hover,
+.progress-btn[data-progress="correct"]:hover { border-color: #6ea98e; color: #2f6b52; }
+.progress-btn[data-progress="fuzzy"]:hover { border-color: #c9aa63; color: #775a20; }
+.progress-btn[data-progress="unknown"]:hover,
+.progress-btn[data-progress="wrong"]:hover { border-color: #cf8580; color: #8d3f3a; }
+.progress-btn.active[data-progress="mastered"],
+.progress-btn.active[data-progress="correct"] {
+  border-color: #2e6d53;
+  background: #3a8a68;
+  color: #fff;
+  box-shadow: 0 2px 0 rgba(46, 109, 83, 0.38), inset 0 0 0 3px rgba(255, 255, 255, 0.35);
+}
+.progress-btn.active[data-progress="fuzzy"] {
+  border-color: #b07f2e;
+  background: #d79f43;
+  color: #fff;
+  box-shadow: 0 2px 0 rgba(176, 127, 46, 0.35), inset 0 0 0 3px rgba(255, 255, 255, 0.35);
+}
+.progress-btn.active[data-progress="unknown"],
+.progress-btn.active[data-progress="wrong"] {
+  border-color: #9d403b;
+  background: #c45a54;
+  color: #fff;
+  box-shadow: 0 2px 0 rgba(157, 64, 59, 0.35), inset 0 0 0 3px rgba(255, 255, 255, 0.35);
+}
+@media (max-width: 700px) {
+  .toolbar .search-box input,
+  .toolbar input[type="search"],
+  .toolbar select,
+  .toolbar .btn { border-radius: 999px; }
+  .progress-btn { font-size: 0.76rem; padding: 0.3rem 0.58rem; }
+}
