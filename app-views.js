@@ -370,6 +370,54 @@ function progressDashboardHtml() {
   '</section>';
 }
 
+let progressModalEl = null;
+let progressModalKeyHandler = null;
+let progressModalHashHandler = null;
+function closeProgressModal() {
+  if (!progressModalEl) return;
+  progressModalEl.remove();
+  progressModalEl = null;
+  document.body.classList.remove('progress-modal-open');
+  if (progressModalKeyHandler) {
+    document.removeEventListener('keydown', progressModalKeyHandler, true);
+    progressModalKeyHandler = null;
+  }
+  if (progressModalHashHandler) {
+    window.removeEventListener('hashchange', progressModalHashHandler);
+    progressModalHashHandler = null;
+  }
+}
+function openProgressModal() {
+  closeProgressModal();
+  const modal = document.createElement('div');
+  modal.className = 'progress-modal';
+  modal.innerHTML = '<div class="progress-modal-dialog" role="dialog" aria-modal="true" aria-label="学习进度">' +
+    '<button type="button" class="progress-modal-close" aria-label="关闭学习进度">×</button>' +
+    progressDashboardHtml() +
+  '</div>';
+  document.body.appendChild(modal);
+  document.body.classList.add('progress-modal-open');
+  progressModalEl = modal;
+  modal.querySelector('.progress-modal-close').addEventListener('click', closeProgressModal);
+  modal.addEventListener('click', function (e) {
+    if (e.target === modal) { closeProgressModal(); return; }
+    const a = e.target.closest('a[href^="#"]');
+    if (a) closeProgressModal();
+  });
+  progressModalKeyHandler = function (e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeProgressModal();
+    }
+  };
+  progressModalHashHandler = closeProgressModal;
+  document.addEventListener('keydown', progressModalKeyHandler, true);
+  window.addEventListener('hashchange', progressModalHashHandler);
+  if (typeof initProgressBattle === 'function') initProgressBattle(modal);
+  if (typeof typesetMath === 'function') typesetMath(modal);
+}
+
 function setBattleImage(battle, className, on) {
   battle.querySelectorAll('.' + className).forEach(function (img) {
     if (on && !img.getAttribute('src') && img.getAttribute('data-src')) img.src = img.getAttribute('data-src');
@@ -403,8 +451,8 @@ function paintBattlePhase(battle, phase, pct) {
   battle.setAttribute('data-phase', phase);
   setBattlePhaseText(battle, phase, pct);
 }
-function initProgressBattle() {
-  const battle = document.querySelector('[data-progress-battle]');
+function initProgressBattle(root) {
+  const battle = (root || document).querySelector('[data-progress-battle]');
   if (!battle) { progressBattleLastPct = null; return; }
   if (battle.__battleTimers) {
     battle.__battleTimers.forEach(clearTimeout);
@@ -456,12 +504,14 @@ function initProgressBattle() {
 
 function todayCardHtml() {
   let unknown = 0, fuzzy = 0, mastered = 0;
+  const total = questions.length;
   questions.forEach(function (q) {
     const m = masteryOf(q.id);
     if (m === 'unknown') unknown += 1;
     else if (m === 'fuzzy') fuzzy += 1;
     else if (m === 'mastered') mastered += 1;
   });
+  const masteredPct = total ? Math.round(mastered / total * 100) : 0;
   const uploadBankCount = uploadsAsQuestions().length;
   const items = [
     { key: 'unknown', label: '不会', hint: '先弄懂', count: unknown, href: '#/questions?m=unknown' },
@@ -475,6 +525,11 @@ function todayCardHtml() {
   return '<section class="today-card" aria-label="今日先看">' +
     '<div class="today-head">' +
       '<div><p class="today-eyebrow">今日先看</p><h2>今天先看这些</h2>' +
+      '<button type="button" class="today-progress-btn" data-progress-modal-open aria-haspopup="dialog" aria-label="查看学习进度">' +
+        '<span class="tpb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 19V11M12 19V5M19 19v-6"/></svg></span>' +
+        '<span class="tpb-text"><b>学习进度</b><i>已掌握 ' + mastered + ' / ' + total + '</i></span>' +
+        '<span class="tpb-pct">' + masteredPct + '%</span>' +
+      '</button>' +
       '<p class="today-desc">不用一次做很多，先把最不熟的几道捡起来。</p></div>' +
       '<a class="today-more" href="#/questions">去题库 →</a>' +
     '</div>' +
@@ -717,8 +772,6 @@ function renderQuestionsView() {
     (typeof collectReminderHtml === 'function' ? collectReminderHtml() : '') +
     (typeof collectQuickLinkHtml === 'function' ? collectQuickLinkHtml() : '') +
     todayCardHtml() +
-    (typeof dailyChallengeHtml === 'function' ? dailyChallengeHtml() : '') +
-    progressDashboardHtml() +
     '<section class="toolbar" aria-label="题目筛选">' +
       '<div class="toolbar-row">' +
         '<div class="search-box"><input id="q-search" type="search" placeholder="搜索题目、答案、解析、知识点、我的错题…" value="' + escapeHtml(state.q.search) + '" aria-label="搜索题目"></div>' +

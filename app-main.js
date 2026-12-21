@@ -205,6 +205,12 @@ function init() {
     if (handleUploadClick(e)) return;
     if (typeof handleCollectClick === 'function' && handleCollectClick(e)) return;
     if (typeof handleSubmitClick === 'function' && handleSubmitClick(e)) return;
+    const progressOpen = e.target.closest('[data-progress-modal-open]');
+    if (progressOpen) {
+      e.preventDefault();
+      openProgressModal();
+      return;
+    }
     const reviewMore = e.target.closest('[data-review-more]');
     if (reviewMore) {
       e.preventDefault();

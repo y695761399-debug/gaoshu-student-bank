@@ -2354,3 +2354,78 @@ body.formula-modal-open { overflow: hidden; }
   .home-moved-card { padding: 11px 13px 10px; }
   .home-battle-wrap { margin-top: 11px; }
 }
+
+/* 题库页：学习进度按钮 + 弹窗 */
+.today-head h2 { display: inline-block; vertical-align: middle; margin-right: 8px; }
+.today-progress-btn {
+  display: inline-flex; align-items: center; gap: 6px; vertical-align: middle;
+  margin: 0 0 0 4px; padding: 4px 10px 4px 5px;
+  border: 1px solid #d8bf8b; border-radius: 999px;
+  background: linear-gradient(180deg, #fffdf7, #fff4df);
+  box-shadow: 0 1px 0 rgba(157, 118, 48, .14);
+  color: #6d5228; font-family: inherit; cursor: pointer;
+}
+.today-progress-btn:hover { border-color: #c6a66d; background: #fff9ec; }
+.tpb-icon {
+  width: 24px; height: 24px; border-radius: 50%; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #f2e0b7; color: #9b6626;
+}
+.tpb-icon svg { width: 14px; height: 14px; display: block; }
+.tpb-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; text-align: left; }
+.tpb-text b { font-size: .78rem; font-weight: 700; color: #5b4623; }
+.tpb-text i { font-style: normal; font-size: .62rem; color: #8d7954; margin-top: 2px; }
+.tpb-pct { font-size: .9rem; font-weight: 800; color: #b45e2e; margin-left: 2px; }
+body.progress-modal-open { overflow: hidden; }
+.progress-modal {
+  position: fixed; inset: 0; z-index: 3000;
+  display: flex; align-items: center; justify-content: center; padding: 22px;
+  background: rgba(18, 28, 40, .46); backdrop-filter: blur(2px);
+}
+.progress-modal-dialog {
+  position: relative; width: min(900px, 94vw); max-height: 90vh; overflow: auto;
+  background: #fffaf0; border: 1px solid #c8b38a; border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(18, 30, 45, .38); padding: 20px 22px 22px;
+}
+.progress-modal-close {
+  position: absolute; right: 14px; top: 12px; width: 32px; height: 32px;
+  border-radius: 50%; border: 1px solid #d2c09d; background: #fffdf8;
+  color: #5e4a28; font-size: 20px; line-height: 1; cursor: pointer; z-index: 1;
+}
+.progress-modal-dialog .progress-dash {
+  margin: 0 !important; padding: 0 !important; border: 0 !important;
+  box-shadow: none !important; background: transparent !important;
+}
+.progress-modal-dialog .progress-head { margin-top: 16px; }
+@media (max-width: 760px) {
+  .today-progress-btn { margin-left: 3px; padding: 3px 8px 3px 4px; }
+  .tpb-text i { display: none; }
+  .tpb-text b { font-size: .74rem; }
+  .tpb-pct { font-size: .84rem; }
+  .progress-modal { padding: 0; align-items: flex-end; }
+  .progress-modal-dialog {
+    width: 100%; max-height: 88vh; border-radius: 18px 18px 0 0;
+    padding: 16px 14px 20px;
+  }
+  .progress-modal-close { right: 10px; top: 8px; }
+}
+
+/* 顶部：返回首页按钮 + 放大的逢考必过秘籍书本 */
+.site-header .brand { gap: .5rem; }
+.site-header .brand .brand-mark { width: 74px; height: 58px; flex: 0 0 74px; }
+.site-header .brand .brand-name { font-size: 1.52rem; letter-spacing: .05em; }
+.site-header .brand .brand-seal { font-size: .78rem; padding: .18rem .45rem; }
+.main-nav a.home-back-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  margin: 0 .38rem 0 0; padding: .3rem .62rem;
+  border: 1px solid #bfd0df; border-radius: 999px;
+  background: #f7fbff; color: #2f5f8e;
+  font-size: .82rem; font-weight: 600; line-height: 1.2;
+  white-space: nowrap; text-decoration: none;
+}
+.main-nav a.home-back-btn svg { width: 14px; height: 14px; flex: none; }
+.main-nav a.home-back-btn:hover { background: #e9f2fb; border-color: #8fb2d1; color: #1f4a75; text-decoration: none; }
+body.home-page .main-nav a.home-back-btn { display: none; }
+@media (max-width: 760px) {
+  .site-header .brand .brand-mark { width: 68px; height: 54px; flex-basis: 68px; }
+}
