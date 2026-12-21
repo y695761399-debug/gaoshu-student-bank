@@ -337,7 +337,15 @@ function init() {
       const toggle = e.target.closest('[data-toggle]');
       if (toggle) {
         const key = toggle.getAttribute('data-toggle');
-        sideState.expanded[key] = !sideState.expanded[key];
+        const wasOpen = !!sideState.expanded[key];
+        if (key.indexOf('ch:') === 0) {
+          Object.keys(sideState.expanded).forEach(function (k) {
+            if (k.indexOf('ch:') === 0 || k.indexOf('chf:') === 0) sideState.expanded[k] = false;
+          });
+          sideState.expanded[key] = !wasOpen;
+        } else {
+          sideState.expanded[key] = !wasOpen;
+        }
         renderSidebar(parseRoute());
         return;
       }
@@ -361,10 +369,18 @@ function init() {
         state.n.search = '';
         state.n.category = '';
         state.n.part = '';
+        if (state.n.chapter !== undefined) state.n.chapter = '';
         if (location.hash === '#/notes') render();
         else location.hash = '#/notes';
         closeMobileNav();
         return;
+      }
+      const sideEntry = e.target.closest('[data-side-entry]');
+      if (sideEntry) {
+        rememberSideEntry(
+          sideEntry.getAttribute('data-side-entry-ch') || '',
+          sideEntry.getAttribute('data-side-entry') || 'notes'
+        );
       }
       const chLink = e.target.closest('[data-side-chapter]');
       if (chLink) {
@@ -394,6 +410,13 @@ function init() {
         return;
       }
       if (e.target.closest('a')) closeMobileNav();
+    });
+    sidebarEl.addEventListener('submit', function (e) {
+      if (e.target && e.target.id === 'side-search-form') {
+        e.preventDefault();
+        const input = e.target.querySelector('input');
+        handleSideSearch(input ? input.value : '');
+      }
     });
   }
   updateNavToggle();

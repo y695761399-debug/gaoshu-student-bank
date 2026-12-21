@@ -28,180 +28,268 @@ function closeMobileNav() {
 
 function sidebarChapterTitle(ch, idx) {
   if (ch === '预备知识') return '00-预备知识';
-  if (ch === '书上没有的知识点') return '10-书上没有的知识点';
+  if (ch === '书上没有的知识点') return '补充内容';
+  if (ch === '未分类') return '未分类';
   return String(idx).padStart(2, '0') + '-' + ch;
+}
+
+const SIDE_ENTRY_KEY = 'gaoshu_side_entry_map';
+function sideEntryMap() {
+  try {
+    const raw = localStorage.getItem(SIDE_ENTRY_KEY);
+    const obj = raw ? JSON.parse(raw) : {};
+    return obj && typeof obj === 'object' ? obj : {};
+  } catch (e) { return {}; }
+}
+function getSideEntry(ch) {
+  return sideEntryMap()[ch] || 'notes';
+}
+function rememberSideEntry(ch, entry) {
+  if (!ch || !entry) return;
+  const map = sideEntryMap();
+  map[ch] = entry;
+  try { localStorage.setItem(SIDE_ENTRY_KEY, JSON.stringify(map)); } catch (e) {}
+}
+function sideEntryLabel(entry) {
+  if (entry === 'rules') return '同类规律';
+  if (entry === 'questions') return '题目';
+  if (entry === 'wrong') return '错题集';
+  if (entry === 'favs') return '收藏';
+  return '知识点';
+}
+function sideEntryHref(ch, entry) {
+  if (entry === 'rules') return '#/rules?ch=' + encodeURIComponent(ch);
+  if (entry === 'questions') return '#/questions?ch=' + encodeURIComponent(ch);
+  if (entry === 'wrong') return '#/wrong?ch=' + encodeURIComponent(ch);
+  if (entry === 'favs') return '#/favs?ch=' + encodeURIComponent(ch);
+  return '#/notes?ch=' + encodeURIComponent(ch);
+}
+function handleSideSearch(raw) {
+  const v = String(raw == null ? '' : raw).trim();
+  if (!v) return;
+  const features = [
+    [/模拟考试/, '#/exam'],
+    [/错题集/, '#/wrong'],
+    [/上传/, '#/uploads'],
+    [/新题|投喂/, '#/submit'],
+    [/AI|识题/i, '#/ai'],
+    [/数据管理|设置/, '#/data'],
+    [/今日复习/, '#/review'],
+    [/秘籍|手册|说明/, '#/about']
+  ];
+  for (let i = 0; i < features.length; i++) {
+    if (features[i][0].test(v)) {
+      closeMobileNav();
+      const h = features[i][1];
+      if (location.hash === h) render();
+      else location.hash = h;
+      return;
+    }
+  }
+  state.q.search = v;
+  state.q.chapter = '';
+  state.q.type = '';
+  state.q.level = '';
+  state.q.mastery = '';
+  state.q.sort = '';
+  state.q.limit = 24;
+  closeMobileNav();
+  const qh = questionHashFromState();
+  if (location.hash === qh) render();
+  else location.hash = qh;
+}
+function sideRouteInfo(route) {
+  const query = readHashQuery();
+  let ch = '', entry = '';
+  if (route.name === 'question' && qById[route.id]) {
+    ch = qById[route.id].chapter || '';
+    entry = 'questions';
+  } else if (route.name === 'note' && noteById[route.id]) {
+    ch = noteById[route.id].chapter || noteById[route.id].part || '';
+    entry = 'notes';
+  } else if (route.name === 'rule' && ruleById[route.id]) {
+    ch = ruleById[route.id].chapter || '';
+    entry = 'rules';
+  } else if (route.name === 'upload') {
+    const it = uploadItems.find(function (x) { return x.id === route.id; });
+    if (it) { ch = it.chapter || '未分类'; entry = 'questions'; }
+  } else if (route.name === 'notes') {
+    ch = query.ch || (state.n && state.n.chapter) || '';
+    entry = 'notes';
+  } else if (route.name === 'questions') {
+    ch = state.q.chapter || query.ch || '';
+    entry = 'questions';
+  } else if (route.name === 'rules') {
+    ch = query.ch || '';
+    entry = 'rules';
+  } else if (route.name === 'wrong') {
+    ch = query.ch || '';
+    entry = 'wrong';
+  } else if (route.name === 'favs') {
+    ch = query.ch || '';
+    entry = 'favs';
+  } else if (route.name === 'review') {
+    ch = query.ch || '';
+  }
+  return { ch: ch, entry: entry, query: query };
 }
 
 function renderSidebar(route) {
   const box = document.getElementById('sidebar');
   if (!box) return;
-  let activeBranch = '';
-  let activeRuleKey = '';
-  if (route.name === 'question') {
-    const q = qById[route.id];
-    if (q) {
-      activeBranch = 'ch:' + q.chapter;
-      activeRuleKey = 'qr:' + q.chapter + '|' + (q.rule || '_none');
-    }
-  } else if (route.name === 'note') {
-    const n = noteById[route.id];
-    if (n) activeBranch = 'part:' + (n.chapter || n.part || '');
-  } else if (route.name === 'upload') {
-    const it = uploadItems.find(function (x) { return x.id === route.id; });
-    if (it) activeBranch = 'ch:' + (it.chapter || '未分类');
-  }
-  if (activeBranch && (sideState.lastActiveKey !== activeBranch || (activeRuleKey && sideState.lastActiveRuleKey !== activeRuleKey))) {
-    sideState.expanded[activeBranch] = true;
-    if (activeRuleKey) sideState.expanded[activeRuleKey] = true;
-    sideState.lastActiveKey = activeBranch;
-    sideState.lastActiveRuleKey = activeRuleKey;
-  } else if (!activeBranch) {
-    sideState.lastActiveRuleKey = '';
-  }
   const chapters = DATA.stats.chapters || [];
   const uploadQs = uploadsAsQuestions();
   const bankAll = questions.concat(uploadQs);
-  const qFilter = sideState.qFilter || 'all';
-  function matchSideFilter(q) {
-    if (qFilter === 'all') return true;
-    if (q.isUpload) return false;
-    const m = masteryOf(q.id);
-    if (qFilter === 'review') return m === 'fuzzy' || m === 'unknown' || (typeof isWrong === 'function' && isWrong(q.id));
-    if (qFilter === 'todo') return !m && !(typeof isWrong === 'function' && isWrong(q.id));
-    return true;
+  const info = sideRouteInfo(route);
+  const activeCh = info.ch;
+  const activeEntry = info.entry;
+  if (activeCh && activeEntry) rememberSideEntry(activeCh, activeEntry);
+
+  // 默认只展开当前所在章节；切换章节时收起其他章节
+  if (activeCh && sideState.activeChapter !== activeCh) {
+    Object.keys(sideState.expanded).forEach(function (k) {
+      if (k.indexOf('ch:') === 0 || k.indexOf('chf:') === 0) sideState.expanded[k] = false;
+    });
+    sideState.expanded['ch:' + activeCh] = true;
+    sideState.activeChapter = activeCh;
+  } else if (!activeCh) {
+    if (sideState.activeChapter) {
+      Object.keys(sideState.expanded).forEach(function (k) {
+        if (k.indexOf('ch:') === 0 || k.indexOf('chf:') === 0) sideState.expanded[k] = false;
+      });
+    }
+    sideState.activeChapter = '';
   }
+
+  const qsByCh = {};
+  bankAll.forEach(function (q) {
+    const c = q.chapter || '未分类';
+    if (!qsByCh[c]) qsByCh[c] = [];
+    qsByCh[c].push(q);
+  });
+  const noteCountByCh = {};
+  notes.forEach(function (n) {
+    const c = n.chapter || n.part || '其他';
+    noteCountByCh[c] = (noteCountByCh[c] || 0) + 1;
+  });
+  const ruleCountByCh = {};
+  rules.forEach(function (r) {
+    const c = r.chapter || '其他';
+    ruleCountByCh[c] = (ruleCountByCh[c] || 0) + 1;
+  });
+
   const chapterEntries = chapters.map(function (c, idx) {
     return { name: c.name, label: sidebarChapterTitle(c.name, idx) };
   });
-  if (uploadQs.some(function (q) { return q.chapter === '未分类'; })) {
+  if (uploadQs.some(function (q) { return q.chapter === '未分类'; }) && !chapterEntries.some(function (e) { return e.name === '未分类'; })) {
     chapterEntries.push({ name: '未分类', label: '未分类' });
   }
-  let qTree = '';
-  chapterEntries.forEach(function (entry) {
-    const ch = entry.name;
-    const key = 'ch:' + ch;
-    const open = !!sideState.expanded[key];
-    const allQs = bankAll.filter(function (q) { return q.chapter === ch; });
-    const qs = allQs.filter(matchSideFilter);
-    const chActive = route.name === 'questions' && state.q.chapter === ch;
-    const label = entry.label;
-    const groups = [];
-    const gmap = {};
-    qs.forEach(function (q) {
-      const rid = q.isUpload ? '_none' : (q.rule && ruleById[q.rule] ? q.rule : '_none');
-      if (!gmap[rid]) {
-        gmap[rid] = { id: rid, title: rid === '_none' ? '其他题目' : (ruleById[rid].title || rid), qs: [] };
-        groups.push(gmap[rid]);
-      }
-      gmap[rid].qs.push(q);
+
+  function folderLink(ch, kind, ico, label, count) {
+    const active = activeCh === ch && activeEntry === kind;
+    return '<a class="dir-folder' + (active ? ' active' : '') + '" href="' + sideEntryHref(ch, kind) + '" data-side-entry="' + kind + '" data-side-entry-ch="' + escapeHtml(ch) + '" title="' + escapeHtml(label) + '">' +
+      '<span class="dir-folder-arrow">›</span><span class="dir-folder-ico">' + ico + '</span><span class="dir-folder-name">' + label + '</span><span class="dir-folder-count">' + count + '</span>' +
+    '</a>';
+  }
+
+  function topicGroupsHtml(ch) {
+    const list = notes.filter(function (n) { return (n.chapter || n.part || '') === ch; });
+    const map = {}, order = [];
+    list.forEach(function (n) {
+      const p = n.part || '其他';
+      if (!map[p]) { map[p] = { name: p, count: 0 }; order.push(map[p]); }
+      map[p].count += 1;
     });
-    const groupHtml = groups.map(function (g) {
-      const rkey = 'qr:' + ch + '|' + g.id;
-      const ropen = !!sideState.expanded[rkey];
-      const ruleActive = route.name === 'rule' && route.id === g.id;
-      const headInner = '<span class="tree-text">' + escapeHtml(g.title) + '</span><span class="tree-count">' + g.qs.length + '</span>';
-      const headLink = g.id === '_none'
-        ? '<span class="tree-link tree-link-plain">' + headInner + '</span>'
-        : '<a class="tree-link' + (ruleActive ? ' active' : '') + '" href="#/rule/' + encodeURIComponent(g.id) + '" title="' + escapeHtml(g.title) + '">' + headInner + '</a>';
-      const items = ropen ? g.qs.map(function (q) {
-        if (q.isUpload) {
-          const a = route.name === 'upload' && route.id === q.uploadId;
-          return '<div class="tree-row tree-qrow">' +
-            '<span class="q-status st-upload" title="我的错题">上</span>' +
-            '<a class="tree-link tree-qlink' + (a ? ' active' : '') + '" href="#/upload/' + encodeURIComponent(q.uploadId) + '" title="' + escapeHtml(q.title) + ' · 我的错题">' +
-              '<span class="tree-text">' + escapeHtml(q.title) + '</span>' +
-            '</a>' +
-          '</div>';
-        }
-        const a = route.name === 'question' && route.id === q.id;
-        const m = masteryOf(q.id);
-        let stCls = 'st-new', stChar = '○', stText = '未做';
-        if (m === 'mastered') { stCls = 'st-mastered'; stChar = '✓'; stText = '会了'; }
-        else if (m === 'fuzzy') { stCls = 'st-fuzzy'; stChar = '◐'; stText = '不太熟'; }
-        else if (m === 'unknown') { stCls = 'st-unknown'; stChar = '✗'; stText = '不会'; }
-        else if (typeof isWrong === 'function' && isWrong(q.id)) { stCls = 'st-wrong'; stChar = '!'; stText = '待复习'; }
-        const lv = Math.max(1, Math.min(10, Number(q.difficulty_level) || 5));
-        return '<div class="tree-row tree-qrow">' +
-          '<button type="button" class="q-status side-mastery-btn ' + stCls + '" data-side-mastery="' + escapeHtml(q.id) + '" title="点击设置掌握度：' + stText + '" aria-label="设置题目掌握度，当前：' + stText + '">' + stChar + '</button>' +
-          '<a class="tree-link tree-qlink' + (a ? ' active' : '') + '" href="#/q/' + encodeURIComponent(q.id) + '" title="' + escapeHtml(q.title) + ' · ' + stText + ' · Lv.' + lv + '">' +
-            '<span class="tree-text">' + escapeHtml(q.title) + '</span>' +
-            '<span class="q-lv levdot-' + lv + '" title="Lv.' + lv + '"></span>' +
-          '</a>' +
+    order.sort(function (a, b) { return b.count - a.count; });
+    return '<div class="dir-children dir-topics">' + order.map(function (p) {
+      return '<a class="dir-topic" href="#/notes?ch=' + encodeURIComponent(ch) + '&part=' + encodeURIComponent(p.name) + '" title="' + escapeHtml(p.name) + '">' +
+        '<span>' + escapeHtml(p.name) + '</span><span class="dir-topic-count">' + p.count + '</span></a>';
+    }).join('') + '</div>';
+  }
+
+  function chapterHtml(entry) {
+    const ch = entry.name;
+    const qs = qsByCh[ch] || [];
+    const nCount = noteCountByCh[ch] || 0;
+    const rCount = ruleCountByCh[ch] || 0;
+    const total = qs.length;
+    const mastered = qs.filter(function (q) { return masteryOf(q.id) === 'mastered'; }).length;
+    const pct = total ? Math.round(mastered / total * 100) : 0;
+    const empty = total === 0 && nCount === 0 && rCount === 0;
+    const countText = total > 0 ? String(total) : (nCount > 0 ? nCount + '篇' : '0');
+    const open = !!sideState.expanded['ch:' + ch];
+    const isCurrent = activeCh === ch;
+    let children = '';
+    if (open) {
+      if (ch === '书上没有的知识点') {
+        children = topicGroupsHtml(ch);
+      } else {
+        const wCount = qs.filter(function (q) { return !q.isUpload && typeof isWrong === 'function' && isWrong(q.id); }).length;
+        const fCount = qs.filter(function (q) { return !q.isUpload && typeof favSet !== 'undefined' && favSet.indexOf(q.id) >= 0; }).length;
+        const subKey = 'chf:' + ch;
+        const subOpen = !!sideState.expanded[subKey];
+        const wrongActive = activeCh === ch && (activeEntry === 'wrong' || activeEntry === 'favs');
+        children = '<div class="dir-children">' +
+          folderLink(ch, 'notes', '📖', '知识点', nCount) +
+          folderLink(ch, 'rules', '✨', '同类规律', rCount) +
+          folderLink(ch, 'questions', '📝', '题目', total) +
+          '<div class="dir-folder-branch' + (subOpen ? ' open' : '') + '">' +
+            '<div class="dir-folder dir-folder-wrong' + (wrongActive ? ' active' : '') + '">' +
+              '<button type="button" class="dir-folder-chev" data-toggle="' + escapeHtml(subKey) + '" aria-expanded="' + subOpen + '" aria-label="展开或收起错题和收藏">' + (subOpen ? '▾' : '▸') + '</button>' +
+              '<span class="dir-folder-ico">✗</span>' +
+              '<a class="dir-folder-name" href="#/wrong?ch=' + encodeURIComponent(ch) + '" data-side-entry="wrong" data-side-entry-ch="' + escapeHtml(ch) + '">错题 / 收藏</a>' +
+              '<span class="dir-folder-count">' + wCount + ' / ' + fCount + '</span>' +
+            '</div>' +
+            '<div class="dir-folder-sub">' +
+              '<a href="#/wrong?ch=' + encodeURIComponent(ch) + '" data-side-entry="wrong" data-side-entry-ch="' + escapeHtml(ch) + '">错题集 <span>' + wCount + '</span></a>' +
+              '<a href="#/favs?ch=' + encodeURIComponent(ch) + '" data-side-entry="favs" data-side-entry-ch="' + escapeHtml(ch) + '">我的收藏 <span>' + fCount + '</span></a>' +
+            '</div>' +
+          '</div>' +
         '</div>';
-      }).join('') : '';
-      return '<div class="tree-branch qrule-branch' + (ropen ? ' open' : '') + '">' +
-        '<div class="tree-row">' +
-          '<button type="button" class="tree-chevron" data-toggle="' + escapeHtml(rkey) + '" aria-expanded="' + ropen + '" aria-label="展开或收起' + escapeHtml(g.title) + '">' + (ropen ? '▾' : '▸') + '</button>' +
-          headLink +
-        '</div>' +
-        '<div class="tree-children">' + items + '</div>' +
-      '</div>';
-    }).join('');
-    qTree += '<div class="tree-branch' + (open ? ' open' : '') + '">' +
-      '<div class="tree-row">' +
-        '<button type="button" class="tree-chevron" data-toggle="' + escapeHtml(key) + '" aria-expanded="' + open + '" aria-label="展开或收起' + escapeHtml(label) + '">' + (open ? '▾' : '▸') + '</button>' +
-        '<a class="tree-link' + (chActive ? ' active' : '') + '" href="#/questions?ch=' + encodeURIComponent(ch) + '" data-side-chapter="' + escapeHtml(ch) + '" title="' + escapeHtml(label) + '"><span class="tree-text">' + escapeHtml(label) + '</span><span class="tree-count">' + qs.length + (qs.length !== allQs.length ? '/' + allQs.length : '') + '</span></a>' +
+      }
+    }
+    return '<div class="dir-chapter' + (open ? ' open' : '') + (isCurrent ? ' current' : '') + (empty ? ' empty' : '') + '">' +
+      '<div class="dir-chapter-row">' +
+        '<button type="button" class="dir-chev" data-toggle="' + escapeHtml('ch:' + ch) + '" aria-expanded="' + open + '" aria-label="展开或收起' + escapeHtml(entry.label) + '">' + (open ? '▾' : '▸') + '</button>' +
+        '<a class="dir-ch-name" href="' + sideEntryHref(ch, getSideEntry(ch)) + '" title="' + escapeHtml(entry.label) + '">' + escapeHtml(entry.label) + '</a>' +
+        '<span class="dir-ch-count">' + escapeHtml(countText) + '</span>' +
       '</div>' +
-      '<div class="tree-children">' +
-        (open ? groupHtml : '') +
-      '</div>' +
+      (total ? '<div class="dir-progress"><span class="dir-progress-bar"><i style="width:' + pct + '%"></i></span><span>已掌握 ' + mastered + ' / ' + total + '</span></div>' : '') +
+      children +
     '</div>';
-  });
-  const parts = DATA.stats.parts || [];
-  const nTree = parts.map(function (p) {
-    const part = p.name;
-    const key = 'part:' + part;
-    const open = !!sideState.expanded[key];
-    const ns = notes.filter(function (n) { return (n.chapter || n.part) === part; });
-    const partActive = route.name === 'notes' && state.n.part === part;
-    return '<div class="tree-branch' + (open ? ' open' : '') + '">' +
-      '<div class="tree-row">' +
-        '<button type="button" class="tree-chevron" data-toggle="' + escapeHtml(key) + '" aria-expanded="' + open + '" aria-label="展开或收起' + escapeHtml(part) + '">' + (open ? '▾' : '▸') + '</button>' +
-        '<a class="tree-link' + (partActive ? ' active' : '') + '" href="#/notes" data-side-part="' + escapeHtml(part) + '" title="' + escapeHtml(part) + '"><span class="tree-text">' + escapeHtml(part) + '</span><span class="tree-count">' + ns.length + '</span></a>' +
-      '</div>' +
-      '<div class="tree-children">' +
-        (open ? ns.map(function (n) {
-          const a = route.name === 'note' && route.id === n.id;
-          return '<a class="tree-link' + (a ? ' active' : '') + '" href="#/note/' + encodeURIComponent(n.id) + '" title="' + escapeHtml(n.title) + '"><span class="tree-text">' + escapeHtml(n.title) + '</span></a>';
-        }).join('') : '') +
-      '</div>' +
-    '</div>';
-  }).join('');
-  const qAllActive = route.name === 'questions' && !state.q.chapter;
-  const nAllActive = route.name === 'notes' && !state.n.category && !state.n.part;
-  const rAllActive = route.name === 'rules';
-  const ruleTree = rules.map(function (r) {
-    const a = route.name === 'rule' && route.id === r.id;
-    return '<a class="tree-link' + (a ? ' active' : '') + '" href="#/rule/' + encodeURIComponent(r.id) + '" title="' + escapeHtml(r.title) + '"><span class="tree-dot"></span><span class="tree-text">' + escapeHtml(r.title) + '</span><span class="tree-count">' + (r.questions || []).length + '</span></a>';
-  }).join('');
+  }
+
+  const curLabel = activeCh ? sidebarChapterTitle(activeCh, chapters.findIndex(function (c) { return c.name === activeCh; })) : '站内导航';
+  const curEntryLabel = activeEntry ? sideEntryLabel(activeEntry) : '';
+  const curQs = activeCh ? (qsByCh[activeCh] || []) : [];
+  const curTotal = curQs.length;
+  const curMastered = curQs.filter(function (q) { return masteryOf(q.id) === 'mastered'; }).length;
+  const curPct = curTotal ? Math.round(curMastered / curTotal * 100) : 0;
+  const curPath = activeCh ? escapeHtml(curLabel) + (curEntryLabel ? ' → ' + escapeHtml(curEntryLabel) : '') : '站内导航';
+
+  const tools = [
+    { href: '#/exam', ico: '🎯', label: '模拟考试', wide: false },
+    { href: '#/wrong', ico: '✗', label: '错题集', wide: false },
+    { href: '#/uploads', ico: '⇧', label: '上传 / 新题投喂', wide: true },
+    { href: '#/ai', ico: '✦', label: 'AI 识题设置', wide: false },
+    { href: '#/data', ico: '⚙', label: '数据管理', wide: false }
+  ];
+
   box.innerHTML =
-    '<div class="sidebar-head"><span class="sidebar-title">站内目录</span><button type="button" class="side-close" id="side-close" aria-label="关闭目录">×</button></div>' +
-    '<a class="side-guide-card' + (route.name === 'about' ? ' active' : '') + '" href="#/about" data-side-about="1" aria-label="打开秘籍手册">' +
-      '<span class="side-guide-mark" aria-hidden="true"><span>武林</span><span>秘籍</span></span>' +
-      '<span class="side-guide-text"><strong>秘籍手册</strong><small>第一次用先点这里</small></span>' +
-      '<span class="side-guide-arrow" aria-hidden="true">→</span>' +
-    '</a>' +
-    '<div class="tree-group">' +
-      '<p class="tree-section-title">题库<span class="tree-section-count">' + bankTotalQuestions() + ' 题</span></p>' +
-      '<a class="tree-doc-link' + (qAllActive ? ' active' : '') + '" href="#/questions" data-side-all-questions="1"><span class="tree-dot"></span><span class="tree-text">题库总览</span><span class="tree-count">' + bankTotalQuestions() + '</span></a>' +
-      '<a class="tree-doc-link' + (route.name === 'review' ? ' active' : '') + '" href="#/review" data-side-review="1"><span class="tree-dot"></span><span class="tree-text">今日复习</span><span class="tree-count">' + dueReviewItems().length + '</span></a>' +
-      '<div class="side-filter" role="group" aria-label="题目目录筛选">' +
-        '<button type="button" class="side-filter-btn' + (qFilter === 'all' ? ' active' : '') + '" data-side-qfilter="all">全部</button>' +
-        '<button type="button" class="side-filter-btn' + (qFilter === 'todo' ? ' active' : '') + '" data-side-qfilter="todo">未做</button>' +
-        '<button type="button" class="side-filter-btn' + (qFilter === 'review' ? ' active' : '') + '" data-side-qfilter="review">待复习</button>' +
-      '</div>' +
-      qTree +
+    '<div class="dir-head"><span class="dir-title">导航 / 功能</span><span class="dir-head-right"><a class="dir-guide-link' + (route.name === 'about' ? ' active' : '') + '" href="#/about">秘籍手册</a><button type="button" class="side-close" id="side-close" aria-label="关闭目录">×</button></span></div>' +
+    '<form class="dir-search" id="side-search-form" role="search"><span class="dir-search-ico" aria-hidden="true">⌕</span><input id="side-search-input" type="search" placeholder="搜题目 / 笔记 / 规律 / 功能" aria-label="站内搜索"><button type="submit" class="dir-search-go" aria-label="搜索">↵</button></form>' +
+    '<div class="dir-current"><div class="dir-current-label">当前位置</div><div class="dir-current-path">' + curPath + '</div>' +
+      (curTotal ? '<div class="dir-current-progress"><i style="width:' + curPct + '%"></i></div><div class="dir-current-meta"><span>已掌握 ' + curMastered + ' / ' + curTotal + '</span><span>' + curPct + '%</span></div>' : '') +
     '</div>' +
-    '<div class="tree-group">' +
-      '<p class="tree-section-title">知识点笔记<span class="tree-section-count">' + notes.length + ' 篇</span></p>' +
-      '<a class="tree-doc-link' + (nAllActive ? ' active' : '') + '" href="#/notes" data-side-all-notes="1"><span class="tree-dot"></span><span class="tree-text">知识点总览</span><span class="tree-count">' + notes.length + '</span></a>' +
-      nTree +
-    '</div>' +
-    (rules.length ? '<div class="tree-group">' +
-      '<p class="tree-section-title">同类题型规律<span class="tree-section-count">' + rules.length + ' 条</span></p>' +
-      '<a class="tree-doc-link' + (rAllActive ? ' active' : '') + '" href="#/rules" data-side-all-rules="1"><span class="tree-dot"></span><span class="tree-text">规律总览</span><span class="tree-count">' + rules.length + '</span></a>' +
-      ruleTree +
-    '</div>' : '');
+    '<div class="dir-all-links"><a href="#/questions" data-side-all-questions><span>全部题目</span><b>' + bankAll.length + '</b></a><a href="#/notes" data-side-all-notes><span>全部笔记</span><b>' + notes.length + '</b></a></div>' +
+    '<div class="dir-section-title"><span>学习目录</span><span>按教材章节</span></div>' +
+    '<div class="dir-chapters">' + chapterEntries.map(chapterHtml).join('') + '</div>' +
+    '<div class="dir-toolbox"><div class="dir-section-title dir-toolbox-title"><span>工具箱</span><span>个人功能</span></div><div class="dir-tool-grid">' +
+      tools.map(function (t) {
+        return '<a class="dir-tool' + (t.wide ? ' wide' : '') + '" href="' + t.href + '"><span class="dir-tool-ico">' + t.ico + '</span>' + t.label + '</a>';
+      }).join('') +
+    '</div></div>' +
+    '<p class="dir-foot">点击章节自动进入上次入口，默认为「知识点」；空章节保持灰显。</p>';
 }
 
 // 侧栏题目状态直接设置掌握度

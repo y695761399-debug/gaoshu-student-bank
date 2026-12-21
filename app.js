@@ -100,7 +100,7 @@ rules.forEach(function (r) { ruleById[r.id] = r; });
 
 const state = {
   q: { search: '', chapter: '', type: '', level: '', mastery: '', sort: '', expanded: false, limit: 24 },
-  n: { search: '', category: '', part: '', limit: 24 }
+  n: { search: '', category: '', part: '', chapter: '', limit: 24 }
 };
 const qIndex = {};
 questions.forEach(function (q, i) { qIndex[q.id] = i; });

@@ -145,6 +145,8 @@ function renderReviewView() {
 }
 
 function renderWrongView() {
+  const wq = readHashQuery();
+  wrongState.chapter = wq.ch || '';
   const chapters = DATA.stats.chapters || [];
   const types = DATA.stats.types || [];
   const all = wrongSet.map(function (id) { return qById[id]; }).filter(Boolean);
@@ -178,10 +180,21 @@ function renderWrongView() {
     search.addEventListener('input', function () { wrongState.search = search.value || ''; if (wrongState.search.trim()) ensureSearchIndexLoaded(); updateWrongList(); });
     search.addEventListener('focus', function () { ensureSearchIndexLoaded(); });
   }
-  if (chSel) chSel.addEventListener('change', function () { wrongState.chapter = chSel.value || ''; updateWrongList(); });
+  if (chSel) chSel.addEventListener('change', function () {
+    wrongState.chapter = chSel.value || '';
+    try { history.replaceState(null, '', '#/wrong' + (wrongState.chapter ? '?ch=' + encodeURIComponent(wrongState.chapter) : '')); } catch (e) {}
+    updateWrongList();
+  });
   if (tySel) tySel.addEventListener('change', function () { wrongState.type = tySel.value || ''; updateWrongList(); });
   if (sortSel) sortSel.addEventListener('change', function () { wrongState.sort = sortSel.value || 'weak'; updateWrongList(); });
-  if (reset) reset.addEventListener('click', function () { wrongState.search = ''; wrongState.chapter = ''; wrongState.type = ''; wrongState.sort = 'weak'; render(); });
+  if (reset) reset.addEventListener('click', function () {
+    wrongState.search = '';
+    wrongState.chapter = '';
+    wrongState.type = '';
+    wrongState.sort = 'weak';
+    try { history.replaceState(null, '', '#/wrong'); } catch (e) {}
+    render();
+  });
   const viewToggle = document.getElementById('wrong-view-toggle');
   if (viewToggle) viewToggle.addEventListener('click', function () { wrongViewMode = wrongViewMode === 'kp' ? 'list' : 'kp'; render(); });
   updateWrongList();

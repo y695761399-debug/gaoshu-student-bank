@@ -1014,21 +1014,38 @@ function renderQuestionDetail(id) {
 
 // ---------- 知识点笔记页 ----------
 function renderNotesView() {
+  const query = readHashQuery();
+  state.n.chapter = query.ch || '';
+  state.n.part = query.part || '';
+  state.n.search = query.q || '';
+  state.n.category = query.cat || '';
+  state.n.limit = 24;
   const cats = DATA.stats.categories;
-  const parts = DATA.stats.parts || [];
+  const chapters = DATA.stats.chapters || [];
+  const noteChCount = {};
+  notes.forEach(function (n) {
+    const c = n.chapter || n.part || '其他';
+    noteChCount[c] = (noteChCount[c] || 0) + 1;
+  });
+  const chapterLabels = {};
+  chapters.forEach(function (c, i) {
+    chapterLabels[c.name] = typeof sidebarChapterTitle === 'function' ? sidebarChapterTitle(c.name, i) : c.name;
+  });
   const catChips = '<button type="button" class="chip" data-cat="">全部<span class="count">' + notes.length + '</span></button>' +
     cats.map(function (c) {
       return '<button type="button" class="chip" data-cat="' + escapeHtml(c.name) + '">' + escapeHtml(c.name) +
         '<span class="count">' + c.count + '</span></button>';
     }).join('');
-  const partOptions = '<option value="">全部章节</option>' + parts.map(function (p) {
-    return '<option value="' + escapeHtml(p.name) + '"' + (state.n.part === p.name ? ' selected' : '') + '>' + escapeHtml(p.name) + '（' + p.count + '）</option>';
+  const chapterOptions = '<option value="">全部章节</option>' + chapters.filter(function (c) {
+    return (noteChCount[c.name] || 0) > 0;
+  }).map(function (c) {
+    return '<option value="' + escapeHtml(c.name) + '"' + (state.n.chapter === c.name ? ' selected' : '') + '>' + escapeHtml(chapterLabels[c.name] || c.name) + '（' + noteChCount[c.name] + '）</option>';
   }).join('');
   app.innerHTML = hero('概念 · 方法 · 案例', '知识点讲解笔记', DATA.notes.length + ' 篇知识点笔记，来自《高等数学总结》及《上学期内容》补充，每篇包含核心内容、数形结合、例题与易错提醒。') +
     '<section class="toolbar" aria-label="笔记筛选">' +
       '<div class="toolbar-row">' +
         '<div class="search-box"><input id="n-search" type="search" placeholder="搜索知识点标题、摘要、正文、标签…" value="' + escapeHtml(state.n.search) + '" aria-label="搜索知识点"></div>' +
-        '<select id="n-part" aria-label="按章节筛选">' + partOptions + '</select>' +
+        '<select id="n-chapter" aria-label="按章节筛选">' + chapterOptions + '</select>' +
         '<button type="button" class="btn" id="n-reset">重置筛选</button>' +
       '</div>' +
       '<div class="chips" id="n-cats" aria-label="按类别筛选">' + catChips + '</div>' +
@@ -1045,9 +1062,11 @@ function renderNotesView() {
   }, 200);
   search.addEventListener('input', onSearch);
   search.addEventListener('focus', function () { ensureSearchIndexLoaded(); });
-  document.getElementById('n-part').addEventListener('change', function (e) {
-    state.n.part = e.target.value || '';
+  document.getElementById('n-chapter').addEventListener('change', function (e) {
+    state.n.chapter = e.target.value || '';
+    state.n.part = '';
     state.n.limit = 24;
+    try { history.replaceState(null, '', '#/notes' + (state.n.chapter ? '?ch=' + encodeURIComponent(state.n.chapter) : '')); } catch (err) {}
     updateNoteList();
     renderSidebar(parseRoute());
   });
@@ -1055,10 +1074,12 @@ function renderNotesView() {
     state.n.search = '';
     state.n.category = '';
     state.n.part = '';
+    state.n.chapter = '';
     state.n.limit = 24;
     search.value = '';
-    const partSel = document.getElementById('n-part');
-    if (partSel) partSel.value = '';
+    const chapterSel = document.getElementById('n-chapter');
+    if (chapterSel) chapterSel.value = '';
+    try { history.replaceState(null, '', '#/notes'); } catch (err) {}
     syncChips('n-cats', 'cat', '');
     updateNoteList();
     renderSidebar(parseRoute());
@@ -1078,14 +1099,21 @@ function renderNotesView() {
   window.scrollTo(0, 0);
 }
 
+function notesChapterLabel(ch) {
+  const chapters = DATA.stats.chapters || [];
+  const idx = chapters.findIndex(function (c) { return c.name === ch; });
+  return typeof sidebarChapterTitle === 'function' ? sidebarChapterTitle(ch, idx) : ch;
+}
+
 function filteredNotes() {
   const s = state.n.search.trim().toLowerCase();
   return notes.filter(function (n) {
     if (state.n.category && n.category !== state.n.category) return false;
     const nChapter = n.chapter || n.part || '';
-    if (state.n.part && nChapter !== state.n.part) return false;
+    if (state.n.chapter && nChapter !== state.n.chapter) return false;
+    if (state.n.part && (n.part || '') !== state.n.part) return false;
     if (!s) return true;
-    const hay = [n.title, n.category, n.chapter || n.part || '', n.section || '', (n.tags || []).join(' '), stripTags(n.summary_html), searchExtra('notes', n.id)].join(' ').toLowerCase();
+    const hay = [n.title, n.category, n.chapter || n.part || '', n.part || '', n.section || '', (n.tags || []).join(' '), stripTags(n.summary_html), searchExtra('notes', n.id)].join(' ').toLowerCase();
     return hay.indexOf(s) !== -1;
   });
 }
@@ -1100,7 +1128,8 @@ function updateNoteList() {
   const shown = items.slice(0, limit);
   const filters = [];
   if (state.n.category) filters.push('类别：' + state.n.category);
-  if (state.n.part) filters.push('章节：' + state.n.part);
+  if (state.n.chapter) filters.push('章节：' + (typeof notesChapterLabel === 'function' ? notesChapterLabel(state.n.chapter) : state.n.chapter));
+  if (state.n.part) filters.push('主题：' + state.n.part);
   if (state.n.search.trim()) filters.push('关键词：「' + state.n.search.trim() + '」');
   bar.innerHTML = '共 <strong>' + notes.length + '</strong> 篇笔记，当前显示 <strong>' + shown.length + '</strong> / ' + items.length + ' 篇' +
     (filters.length ? ' · ' + escapeHtml(filters.join(' / ')) : '');
@@ -1108,7 +1137,7 @@ function updateNoteList() {
     list.innerHTML = '<div class="empty-state"><strong>没有找到匹配的知识点笔记</strong>试试换一个关键词，或点击「重置筛选」查看全部笔记。</div>';
     return;
   }
-  const partOrder = (DATA.stats.parts || []).map(function (p) { return p.name; });
+  const partOrder = (DATA.stats.chapters || []).map(function (p) { return p.name; });
   const groups = [];
   const groupByPart = {};
   shown.forEach(function (n) {
@@ -1141,7 +1170,7 @@ function updateNoteList() {
       return head + '<div class="notes-layout">' + s.items.map(function (n) { return noteCard(n); }).join('') + '</div>';
     }).join('');
     return '<section class="notes-part-section">' +
-      '<h2 class="notes-part-title"><span>' + escapeHtml(g.part) + '</span><span class="notes-part-count">' + g.total + ' 篇</span></h2>' +
+      '<h2 class="notes-part-title"><span>' + escapeHtml(notesChapterLabel(g.part)) + '</span><span class="notes-part-count">' + g.total + ' 篇</span></h2>' +
       body +
     '</section>';
   }).join('') + more;
@@ -1297,10 +1326,13 @@ function relatedPanel(n) {
 
 // ---------- 题型规律 ----------
 function renderRulesView() {
+  const query = readHashQuery();
+  const chFilter = query.ch || '';
   const chOrder = (DATA.stats.chapters || []).map(function (c) { return c.name; });
+  const visibleRules = chFilter ? rules.filter(function (r) { return r.chapter === chFilter; }) : rules;
   const groups = [];
   const groupByCh = {};
-  rules.forEach(function (r) {
+  visibleRules.forEach(function (r) {
     const ch = r.chapter || '其他';
     if (!groupByCh[ch]) { groupByCh[ch] = { chapter: ch, items: [] }; groups.push(groupByCh[ch]); }
     groupByCh[ch].items.push(r);
@@ -1310,7 +1342,8 @@ function renderRulesView() {
     return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
   });
   app.innerHTML = hero('解题方法 · 同类题型规律', '同类题型规律', '把同一类题目的做题思路归纳成 ' + rules.length + ' 条规律，先看识别信号和通用步骤，再对照相关题目练习。') +
-    groups.map(function (g) {
+    (chFilter ? '<p class="result-bar">当前章节：<strong>' + escapeHtml(notesChapterLabel(chFilter)) + '</strong> · <a href="#/rules">查看全部规律</a></p>' : '') +
+    (groups.length ? groups.map(function (g) {
       return '<section class="rule-group"><h2 class="notes-part-title"><span>' + escapeHtml(g.chapter) + '</span><span class="notes-part-count">' + g.items.length + ' 条规律</span></h2>' +
         '<div class="rule-list">' +
         g.items.map(function (r) {
@@ -1323,7 +1356,7 @@ function renderRulesView() {
           '</article>';
         }).join('') +
         '</div></section>';
-    }).join('');
+    }).join('') : '<div class="empty-state"><strong>本章节暂无同类题型规律</strong>点击「查看全部规律」浏览其他章节，或先到题目与知识点中学习。</div>');
   window.scrollTo(0, 0);
 }
 

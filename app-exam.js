@@ -7,7 +7,7 @@ let examHistory = [];
 let examTimerId = null;
 let wrongSet = [];
 const wrongState = { search: '', chapter: '', type: '', sort: 'weak' };
-const favState = { search: '' };
+const favState = { search: '', chapter: '' };
 
 function loadWrongSet() {
   const arr = STORAGE.get('wrong', []);

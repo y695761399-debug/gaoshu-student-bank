@@ -2429,3 +2429,79 @@ body.home-page .main-nav a.home-back-btn { display: none; }
 @media (max-width: 760px) {
   .site-header .brand .brand-mark { width: 68px; height: 54px; flex-basis: 68px; }
 }
+
+
+/* ---------- 新版站内导航目录（方案1 + 大搜索框） ---------- */
+.sidebar .dir-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 0 2px 6px; }
+.sidebar .dir-title { font-family: var(--serif); font-size: 0.86rem; font-weight: 700; color: #325f8c; letter-spacing: 0.08em; }
+.sidebar .dir-head-right { display: flex; align-items: center; gap: 2px; }
+.sidebar .dir-guide-link { font-size: 0.72rem; color: #6b5d45; text-decoration: none; border-bottom: 1px dashed #c9b992; padding-bottom: 1px; white-space: nowrap; }
+.sidebar .dir-guide-link:hover { color: var(--accent); text-decoration: none; }
+.sidebar .dir-search { display: flex; align-items: center; gap: 0.35rem; border: 1px solid #cfdbe6; border-radius: 999px; background: rgba(255,255,249,0.86); padding: 0.32rem 0.55rem; margin: 0 0 0.55rem; }
+.sidebar .dir-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(63,111,155,0.08); }
+.sidebar .dir-search-ico { font-size: 0.95rem; color: #7e919f; flex: none; }
+.sidebar .dir-search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-family: inherit; font-size: 0.78rem; color: var(--ink); padding: 0; }
+.sidebar .dir-search input::placeholder { color: #8a969f; }
+.sidebar .dir-search-go { appearance: none; border: none; background: transparent; color: #7e919f; font-size: 0.85rem; cursor: pointer; padding: 0 0.1rem; }
+.sidebar .dir-current { border: 1px solid #cddfe9; background: #f2f8fc; border-radius: 6px; padding: 0.45rem 0.55rem; margin-bottom: 0.6rem; }
+.sidebar .dir-current-label { font-size: 0.64rem; color: #7d909f; letter-spacing: 0.04em; margin-bottom: 0.18rem; }
+.sidebar .dir-current-path { font-size: 0.78rem; color: #2c648f; font-weight: 700; line-height: 1.35; }
+.sidebar .dir-current-progress { height: 4px; background: #e6e1d3; border-radius: 99px; overflow: hidden; margin-top: 0.35rem; }
+.sidebar .dir-current-progress i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.sidebar .dir-current-meta { display: flex; justify-content: space-between; font-size: 0.64rem; color: #7d909f; margin-top: 0.18rem; }
+.sidebar .dir-section-title { display: flex; align-items: center; justify-content: space-between; margin: 0.45rem 0.15rem 0.25rem; font-size: 0.72rem; font-weight: 700; color: #53687a; }
+.sidebar .dir-section-title span:last-child { font-weight: 400; color: #8b958f; font-size: 0.64rem; }
+.sidebar .dir-chapters { display: flex; flex-direction: column; gap: 1px; }
+.sidebar .dir-chapter { border-radius: 5px; }
+.sidebar .dir-chapter-row { display: flex; align-items: center; gap: 2px; padding: 2px 1px; border-radius: 5px; }
+.sidebar .dir-chapter-row:hover { background: rgba(63,111,155,0.06); }
+.sidebar .dir-chapter.current > .dir-chapter-row { background: #e9f2fa; box-shadow: inset 2px 0 0 var(--accent); }
+.sidebar .dir-chev { appearance: none; border: none; background: transparent; width: 22px; height: 24px; padding: 0; flex: 0 0 22px; color: #8b7c5d; font-size: 0.72rem; cursor: pointer; display: grid; place-items: center; border-radius: 4px; }
+.sidebar .dir-chev:hover { background: rgba(63,111,155,0.1); color: var(--accent); }
+.sidebar .dir-ch-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; color: var(--ink-soft); text-decoration: none; line-height: 1.4; }
+.sidebar .dir-ch-name:hover { color: var(--accent); text-decoration: none; }
+.sidebar .dir-chapter.current .dir-ch-name { color: #24547f; font-weight: 700; }
+.sidebar .dir-chapter.empty .dir-ch-name { color: #a3a097; }
+.sidebar .dir-chapter.empty .dir-ch-count { color: #b4b0a6; }
+.sidebar .dir-ch-count { flex: none; font-size: 0.72rem; color: #647b8d; min-width: 22px; text-align: right; padding-right: 0.15rem; }
+.sidebar .dir-progress { display: flex; align-items: center; gap: 0.3rem; margin: 0 0 2px 24px; font-size: 0.62rem; color: #8a8d83; }
+.sidebar .dir-progress-bar { height: 4px; flex: 1; background: #e8e1d1; border-radius: 99px; overflow: hidden; }
+.sidebar .dir-progress-bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.sidebar .dir-children { display: none; margin: 1px 0 0.25rem 14px; padding-left: 10px; border-left: 1px dashed #c9d3dc; flex-direction: column; gap: 1px; }
+.sidebar .dir-chapter.open > .dir-children { display: flex; }
+.sidebar .dir-topics { flex-direction: row; flex-wrap: wrap; gap: 0.25rem; padding-top: 0.15rem; }
+.sidebar .dir-topic { display: inline-flex; align-items: center; gap: 0.2rem; border: 1px solid #ded4bf; background: #fffaf0; border-radius: 999px; padding: 0.16rem 0.42rem; font-size: 0.68rem; color: #566675; text-decoration: none; line-height: 1.5; }
+.sidebar .dir-topic:hover { background: #f2e7cf; text-decoration: none; }
+.sidebar .dir-topic-count { font-size: 0.6rem; color: #8e8a7c; }
+.sidebar .dir-folder { display: flex; align-items: center; gap: 2px; padding: 3px 2px; border-radius: 4px; font-size: 0.8rem; color: var(--ink-soft); text-decoration: none; line-height: 1.35; }
+.sidebar .dir-folder:hover { background: rgba(63,111,155,0.07); text-decoration: none; color: var(--ink); }
+.sidebar .dir-folder.active { background: #e6f0f8; color: #24547f; font-weight: 700; }
+.sidebar .dir-folder-arrow { width: 13px; flex: none; color: #a59a82; font-size: 0.7rem; }
+.sidebar .dir-folder-ico { width: 17px; flex: none; text-align: center; font-size: 0.78rem; }
+.sidebar .dir-folder-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sidebar .dir-folder-count { flex: none; font-size: 0.68rem; color: #77838d; padding-right: 0.15rem; }
+.sidebar .dir-folder.active .dir-folder-count { color: #2c5b87; }
+.sidebar .dir-folder-chev { appearance: none; border: none; background: transparent; width: 13px; flex: 0 0 13px; padding: 0; color: #a59a82; font-size: 0.7rem; cursor: pointer; }
+.sidebar .dir-folder-sub { display: none; margin: 0 0 2px 16px; padding-left: 9px; border-left: 1px dashed #d2c9b6; }
+.sidebar .dir-folder-branch.open > .dir-folder-sub { display: flex; flex-direction: column; gap: 1px; }
+.sidebar .dir-folder-sub a { display: flex; justify-content: space-between; padding: 2px 3px; font-size: 0.72rem; color: #5f6d78; text-decoration: none; border-radius: 3px; }
+.sidebar .dir-folder-sub a:hover { background: rgba(63,111,155,0.07); text-decoration: none; }
+.sidebar .dir-folder-sub a span { color: #8b8d80; font-size: 0.65rem; }
+.sidebar .dir-toolbox { border-top: 1px dashed #d6cdb8; margin-top: 0.65rem; padding-top: 0.45rem; }
+.sidebar .dir-toolbox-title { margin-top: 0; }
+.sidebar .dir-tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.28rem; }
+.sidebar .dir-tool { display: flex; align-items: center; gap: 0.25rem; border: 1px solid #e0d6c1; background: #fffaf0; border-radius: 5px; padding: 0.3rem 0.35rem; font-size: 0.7rem; color: #5e6b76; text-decoration: none; white-space: nowrap; overflow: hidden; }
+.sidebar .dir-tool:hover { background: #f3e9d3; text-decoration: none; }
+.sidebar .dir-tool.wide { grid-column: 1 / -1; }
+.sidebar .dir-tool-ico { color: var(--accent); font-size: 0.72rem; flex: none; }
+.sidebar .dir-foot { font-size: 0.64rem; color: #9a9589; line-height: 1.55; margin: 0.55rem 0.15rem 0; }
+.sidebar .dir-all-links { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; margin: 0 0 0.4rem; }
+.sidebar .dir-all-links a { display: flex; align-items: center; justify-content: space-between; padding: 0.28rem 0.45rem; border: 1px solid #d9cfbb; border-radius: 6px; background: #fffaf0; font-size: 0.7rem; color: #4a5a66; text-decoration: none; }
+.sidebar .dir-all-links a:hover { background: #f3e9d3; text-decoration: none; }
+.sidebar .dir-all-links b { font-size: 0.66rem; color: #8a7e66; font-weight: 400; }
+@media (max-width: 900px) {
+  .sidebar .dir-ch-name { font-size: 0.88rem; }
+  .sidebar .dir-folder { font-size: 0.86rem; }
+  .sidebar .dir-tool { font-size: 0.76rem; }
+  .sidebar .dir-head .side-close { display: block; }
+}

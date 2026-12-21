@@ -3,13 +3,25 @@
 
 // ---------- 收藏 / 稍后再做 ----------
 function renderFavsView() {
+  const fq = readHashQuery();
+  favState.chapter = fq.ch || '';
   const all = favSet.map(function (id) { return qById[id]; }).filter(Boolean).reverse();
+  const chapters = DATA.stats.chapters || [];
+  const favChCount = {};
+  all.forEach(function (q) { favChCount[q.chapter || '未分类'] = (favChCount[q.chapter || '未分类'] || 0) + 1; });
+  const chapterOptions = '<option value="">全部章节</option>' + chapters.filter(function (c) {
+    return (favChCount[c.name] || 0) > 0;
+  }).map(function (c, i) {
+    const label = typeof sidebarChapterTitle === 'function' ? sidebarChapterTitle(c.name, i) : c.name;
+    return '<option value="' + escapeHtml(c.name) + '"' + (favState.chapter === c.name ? ' selected' : '') + '>' + escapeHtml(label) + '（' + favChCount[c.name] + '）</option>';
+  }).join('');
   app.innerHTML = hero('收藏 / 稍后再做', '我的收藏', all.length
     ? '已收藏 ' + all.length + ' 道题，随时可以回来集中练习；在题目卡片底部点击“☆ 收藏”即可添加。'
     : '还没有收藏题目。在任意题目卡片底部点击“☆ 收藏”，把想稍后再做的题目集中到这里。') +
     '<section class="toolbar" aria-label="收藏筛选">' +
       '<div class="toolbar-row">' +
         '<div class="search-box"><input id="fav-search" type="search" placeholder="搜索收藏的题目…" value="' + escapeHtml(favState.search) + '" aria-label="搜索收藏"></div>' +
+        '<select id="fav-chapter" aria-label="收藏章节">' + chapterOptions + '</select>' +
         '<button type="button" class="btn" id="fav-reset">重置搜索</button>' +
       '</div>' +
     '</section>' +
@@ -24,11 +36,22 @@ function renderFavsView() {
     });
     search.addEventListener('focus', function () { ensureSearchIndexLoaded(); });
   }
+  const chSel = document.getElementById('fav-chapter');
+  if (chSel) chSel.addEventListener('change', function () {
+    favState.chapter = chSel.value || '';
+    try { history.replaceState(null, '', '#/favs' + (favState.chapter ? '?ch=' + encodeURIComponent(favState.chapter) : '')); } catch (e) {}
+    updateFavList();
+    renderSidebar(parseRoute());
+  });
   const reset = document.getElementById('fav-reset');
   if (reset) reset.addEventListener('click', function () {
     favState.search = '';
+    favState.chapter = '';
     if (search) search.value = '';
+    if (chSel) chSel.value = '';
+    try { history.replaceState(null, '', '#/favs'); } catch (e) {}
     updateFavList();
+    renderSidebar(parseRoute());
   });
   updateFavList();
 }
@@ -40,6 +63,7 @@ function updateFavList() {
   const all = favSet.map(function (id) { return qById[id]; }).filter(Boolean).reverse();
   const s = favState.search.trim().toLowerCase();
   const items = all.filter(function (q) {
+    if (favState.chapter && q.chapter !== favState.chapter) return false;
     if (!s) return true;
     const kpNames = (q.kps || []).map(noteTitle).join(' ');
     const hay = [q.title, q.chapter, q.type, q.difficulty, (q.tags || []).join(' '), kpNames, stripTags(q.question_html), searchExtra('questions', q.id)].join(' ').toLowerCase();
