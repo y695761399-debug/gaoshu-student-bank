@@ -1039,7 +1039,7 @@ function closeHintMenus() {
   document.querySelectorAll('.hint-wrap.open').forEach(function (wrap) {
     wrap.classList.remove('open');
     const menu = wrap.querySelector('.hint-menu');
-    if (menu) menu.hidden = true;
+    if (menu) { menu.hidden = true; menu.style.transform = ''; }
     const btn = wrap.querySelector('[data-hint-toggle]');
     if (btn) btn.setAttribute('aria-expanded', 'false');
   });
@@ -1120,7 +1120,15 @@ function initPlusGlobal() {
         wrap.classList.add('open');
         hintToggle.setAttribute('aria-expanded', 'true');
         const menu = wrap.querySelector('.hint-menu');
-        if (menu) menu.hidden = false;
+        if (menu) {
+          menu.style.transform = '';
+          menu.hidden = false;
+          const r = menu.getBoundingClientRect();
+          let shift = 0;
+          if (r.left < 8) shift = 8 - r.left;
+          else if (r.right > window.innerWidth - 8) shift = window.innerWidth - 8 - r.right;
+          if (shift) menu.style.transform = 'translateX(' + Math.round(shift) + 'px)';
+        }
       }
       return;
     }

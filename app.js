@@ -1180,10 +1180,10 @@ function missingRouteDependencies(route) {
   const missing = [];
   if (route.name === 'graph' && typeof renderGraphView !== 'function') missing.push('graph');
   if ((route.name === 'about' || route.name === 'data') && typeof renderDataView !== 'function') missing.push('data');
-  if ((route.name === 'favs' || route.name === 'quiz' || route.name === 'wrongPractice') && typeof renderQuizView !== 'function') missing.push('practice');
+  if ((route.name === 'quiz' || route.name === 'wrongPractice') && typeof renderQuizView !== 'function') missing.push('practice');
   if (route.name === 'submit' && typeof renderSubmitView !== 'function') missing.push('submit');
   if ((route.name === 'exam' || route.name === 'examResult') && typeof renderExamView !== 'function') missing.push('exam');
-  if ((route.name === 'review' || route.name === 'wrong') && typeof renderReviewView !== 'function') missing.push('review');
+  if ((route.name === 'review' || route.name === 'wrong' || route.name === 'favs' || route.name === 'notebook') && typeof renderReviewView !== 'function') missing.push('review');
   if (routeNeedsQuestionHtml(route) && !window.GAOSHU_QUESTION_HTML) missing.push('questions.html');
   if (routeNeedsNotesSummary(route) && !window.GAOSHU_NOTES_SUMMARY) missing.push('notes.summary');
   return missing;
