@@ -9,16 +9,13 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
   <link rel="preload" as="image" href="AI角色/q-hero-idle.webp">
-  <link rel="preload" as="image" href="AI角色/q-hero-beam.webp">
-  <link rel="preload" as="image" href="AI角色/q-hero-win.webp">
   <link rel="preload" as="image" href="AI角色/q-monster-idle.webp">
-  <link rel="preload" as="image" href="AI角色/q-monster-down.webp">
   <script>
     (function () {
       var host = location.hostname;
       var online = location.protocol === 'https:' && host === 'y695761399-debug.github.io';
-      var commit = 'f6a2dbe70d0c5432c4b84d6950f468f957464644';
-      var ver = '202612210755';
+      var commit = '@@GAOSHU_COMMIT@@';
+      var ver = '202612210803';
       window.__GAOSHU_VER__ = ver;
       window.__GAOSHU_BASE__ = online
         ? 'https://cdn.jsdelivr.net/gh/y695761399-debug/gaoshu-student-bank@' + commit + '/'
@@ -55,7 +52,7 @@
         var base = window.__GAOSHU_BASE__ || '';
         [
           'data.js', 'public_data.js', 'storage.js', 'app.js', 'app-views.js', 'app-sidebar.js', 'app-notes.js',
-          'app-exam.js', 'app-review.js', 'app-upload.js', 'app-collect.js', 'app-theme.js', 'app-ai.js', 'app-ui.js',
+          'app-exam.js', 'app-upload.js', 'app-collect.js', 'app-theme.js', 'app-ai.js', 'app-ui.js',
           'app-plus.js', 'app-main.js'
         ].forEach(function (file) {
           var l = document.createElement('link');
@@ -273,7 +270,7 @@
       var coreFiles = ['data.js', 'public_data.js', 'storage.js'];
       var parallelFiles = [
         'app.js', 'app-views.js', 'app-sidebar.js', 'app-notes.js',
-        'app-exam.js', 'app-review.js', 'app-upload.js', 'app-collect.js', 'app-theme.js', 'app-ai.js', 'app-ui.js',
+        'app-exam.js', 'app-upload.js', 'app-collect.js', 'app-theme.js', 'app-ai.js', 'app-ui.js',
         'app-plus.js'
       ];
       Promise.all(coreFiles.map(function (file) { return load(file + '?v=' + ver); })).then(function (coreOk) {

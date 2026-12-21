@@ -286,14 +286,14 @@ function progressBattleHtml(mastered, total) {
       '<div class="battle-track"><i style="width:' + pct + '%"></i></div>' +
       '<div class="battle-ultra">' +
         '<img class="battle-img battle-hero-idle is-on" src="AI角色/q-hero-idle.webp" alt="Q版奥特曼待机">' +
-        '<img class="battle-img battle-hero-beam" src="AI角色/q-hero-beam.webp" alt="Q版奥特曼发射光线">' +
-        '<img class="battle-img battle-hero-win" src="AI角色/q-hero-win.webp" alt="Q版奥特曼胜利">' +
+        '<img class="battle-img battle-hero-beam" data-src="AI角色/q-hero-beam.webp" alt="Q版奥特曼发射光线">' +
+        '<img class="battle-img battle-hero-win" data-src="AI角色/q-hero-win.webp" alt="Q版奥特曼胜利">' +
       '</div>' +
       '<div class="battle-beam" aria-hidden="true"></div>' +
       '<div class="battle-monster">' +
         '<div class="battle-name">★ 高等数学</div>' +
         '<img class="battle-img battle-monster-idle is-on" src="AI角色/q-monster-idle.webp" alt="高等数学小怪兽">' +
-        '<img class="battle-img battle-monster-down" src="AI角色/q-monster-down.webp" alt="被打倒的高等数学小怪兽">' +
+        '<img class="battle-img battle-monster-down" data-src="AI角色/q-monster-down.webp" alt="被打倒的高等数学小怪兽">' +
       '</div>' +
       '<div class="battle-bubble">' + bubble + '</div>' +
       '<div class="battle-ko">KO!</div>' +
@@ -346,6 +346,7 @@ function progressDashboardHtml() {
 
 function setBattleImage(battle, className, on) {
   battle.querySelectorAll('.' + className).forEach(function (img) {
+    if (on && !img.getAttribute('src') && img.getAttribute('data-src')) img.src = img.getAttribute('data-src');
     img.classList.toggle('is-on', !!on);
   });
 }
