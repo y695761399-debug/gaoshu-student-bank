@@ -103,6 +103,7 @@ function questionCard(q, opts) {
     '<div class="q-head">' +
       '<h3 class="q-title">' + escapeHtml(q.title) + '</h3>' +
       '<div class="q-head-tools">' +
+        cheatButtonHtml(q) +
         (q.isUpload ? '' : '<button type="button" class="wrong-toggle wrong-top' + (isWrong(q.id) ? ' active' : '') + '" data-wrong-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isWrong(q.id) ? 'true' : 'false') + '" title="' + (isWrong(q.id) ? '移出错题集' : '加入错题集') + '">' + (isWrong(q.id) ? '★ 已在错题集' : '☆ 加入错题集') + '</button>') +
         '<div class="badges">' +
           '<span class="badge chapter">' + escapeHtml(q.chapter) + '</span>' +
@@ -118,7 +119,6 @@ function questionCard(q, opts) {
       '<div class="answer-inner"' + (initialOpen && q.answer_html != null ? ' data-populated="1">' + answerBlocksHtml(q) : '>') + '</div>' +
     '</details>' +
     (q.rule && ruleById[q.rule] ? '<div class="q-rule"><span class="label">同类题型规律</span>' + ruleLink(q.rule, ruleById[q.rule].title) + '</div>' : '') +
-    formulaCardLinksHtml(q) +
     '<div class="q-footer">' +
       '<div class="q-footer-left">' +
         '<div class="kp-links"><span class="label">相关知识点</span>' + kpHtml + '</div>' +
@@ -128,7 +128,6 @@ function questionCard(q, opts) {
         '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'mastered' ? ' active' : '') + '" data-progress="mastered" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为会了">✓ 会了</button>' +
         '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'fuzzy' ? ' active' : '') + '" data-progress="fuzzy" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为不太熟">◐ 不太熟</button>' +
         '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'unknown' ? ' active' : '') + '" data-progress="unknown" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为不会">✗ 不会</button>' +
-        (q.isUpload || typeof notebookHas !== 'function' ? '' : '<button type="button" class="notebook-add-btn' + (notebookHas(q.id) ? ' active' : '') + '" data-notebook-add="' + escapeHtml(q.id) + '" aria-pressed="' + (notebookHas(q.id) ? 'true' : 'false') + '">' + (notebookHas(q.id) ? '✓ 已在错题本' : '✎ 收进错题本') + '</button>') +
         '<button type="button" class="fav-toggle fav-candy' + (isFav(q.id) ? ' active' : '') + '" data-fav-toggle="' + escapeHtml(q.id) + '" data-fav-qid="' + escapeHtml(q.id) + '" aria-pressed="' + (isFav(q.id) ? 'true' : 'false') + '">' + (isFav(q.id) ? '★ 已收藏' : '☆ 收藏') + '</button>' +
         '<span class="q-id">编号：' + escapeHtml(q.id) + '</span>' +
       '</div>' +
@@ -152,17 +151,16 @@ function formulaCardsDisplayTitle(n) {
   const title = (n && (n.title || n.id)) || '';
   return title.replace(/^口袋卡[：:]\s*/, '').replace(/^口袋卡-/, '');
 }
-function formulaCardLinksHtml(q) {
+function cheatButtonHtml(q) {
   const cards = formulaCardsForQuestion(q);
   if (!cards.length) return '';
-  return '<div class="formula-links"><span class="label">公式口袋卡</span>' +
-    cards.map(function (rule) {
-      const n = noteById[rule.id];
-      return '<button type="button" class="formula-link" data-formula-card="' + escapeHtml(rule.id) + '" title="不离开本题，查看 ' + escapeHtml(formulaCardsDisplayTitle(n)) + '">' + escapeHtml(formulaCardsDisplayTitle(n)) + '</button>';
-    }).join('') + '</div>';
+  const names = cards.map(function (rule) { return formulaCardsDisplayTitle(noteById[rule.id]); }).join('、');
+  return '<button type="button" class="cheat-btn" data-cheat-qid="' + escapeHtml(q.id) + '" title="不离开本题，快速查看：' + escapeHtml(names) + '">' +
+    '<span class="cheat-icon" aria-hidden="true">☢</span><span>作弊器</span></button>';
 }
 let formulaModalEl = null;
 let formulaModalSeq = 0;
+let formulaModalCards = null;
 function closeFormulaCard() {
   if (!formulaModalEl) return;
   formulaModalSeq += 1;
@@ -178,14 +176,20 @@ function ensureFormulaModal() {
   el.innerHTML = '<div class="formula-modal-backdrop" data-formula-close="1"></div>' +
     '<section class="formula-modal-card" role="dialog" aria-modal="true" aria-labelledby="formula-modal-title">' +
       '<div class="formula-modal-head">' +
-        '<div><span class="formula-modal-kicker">高数公式口袋卡</span><h3 id="formula-modal-title"></h3></div>' +
-        '<button type="button" class="formula-modal-close" data-formula-close="1" aria-label="关闭公式口袋卡">×</button>' +
+        '<div><span class="formula-modal-kicker">高数作弊器 · 公式速查</span><h3 id="formula-modal-title"></h3></div>' +
+        '<button type="button" class="formula-modal-close" data-formula-close="1" aria-label="关闭作弊器">×</button>' +
       '</div>' +
+      '<div class="formula-modal-tabs" id="formula-modal-tabs" hidden></div>' +
       '<div class="formula-modal-body" id="formula-modal-body"></div>' +
     '</section>';
   document.body.appendChild(el);
   el.addEventListener('click', function (e) {
     if (e.target.closest('[data-formula-close]')) closeFormulaCard();
+    const tab = e.target.closest('[data-formula-card-tab]');
+    if (tab && formulaModalCards) {
+      const tabId = tab.getAttribute('data-formula-card-tab');
+      if (tabId) openFormulaCard(tabId, formulaModalCards);
+    }
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && formulaModalEl && formulaModalEl.classList.contains('is-open')) {
@@ -208,13 +212,35 @@ function ensureFormulaCardsLoaded() {
   }
   return formulaCardsPromise;
 }
-function openFormulaCard(noteId) {
+function openCheatForQuestion(qid) {
+  const q = qById[qid];
+  if (!q) return;
+  const cards = formulaCardsForQuestion(q);
+  if (!cards.length) return;
+  const ids = cards.map(function (rule) { return rule.id; });
+  openFormulaCard(ids[0], ids.length > 1 ? ids : null);
+}
+function openFormulaCard(noteId, cardIds) {
   const n = noteById[noteId];
   if (!n) return;
   const el = ensureFormulaModal();
   const seq = ++formulaModalSeq;
   const titleEl = el.querySelector('#formula-modal-title');
   const bodyEl = el.querySelector('#formula-modal-body');
+  const tabsEl = el.querySelector('#formula-modal-tabs');
+  formulaModalCards = Array.isArray(cardIds) && cardIds.length > 1 ? cardIds.slice() : null;
+  if (tabsEl) {
+    if (formulaModalCards) {
+      tabsEl.hidden = false;
+      tabsEl.innerHTML = formulaModalCards.map(function (id) {
+        const card = noteById[id];
+        return '<button type="button" class="formula-modal-tab' + (id === noteId ? ' is-active' : '') + '" data-formula-card-tab="' + escapeHtml(id) + '">' + escapeHtml(formulaCardsDisplayTitle(card)) + '</button>';
+      }).join('');
+    } else {
+      tabsEl.hidden = true;
+      tabsEl.innerHTML = '';
+    }
+  }
   if (titleEl) titleEl.textContent = formulaCardsDisplayTitle(n);
   if (bodyEl) bodyEl.innerHTML = '<p class="formula-modal-loading">正在翻开口袋卡…</p>';
   el.hidden = false;

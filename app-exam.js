@@ -34,7 +34,15 @@ function toggleWrong(id, opts) {
   if (!qById[id]) return;
   const was = isWrong(id);
   const i = wrongSet.indexOf(id);
-  if (i >= 0) wrongSet.splice(i, 1); else wrongSet.push(id);
+  if (i >= 0) {
+    wrongSet.splice(i, 1);
+    const nb = typeof notebookEntryOf === 'function' ? notebookEntryOf(id) : null;
+    const hasWork = nb && ((nb.strokes && nb.strokes.length) || nb.note || nb.reason);
+    if (!hasWork && typeof removeFromNotebook === 'function') removeFromNotebook(id);
+  } else {
+    wrongSet.push(id);
+    if (typeof addToNotebook === 'function') addToNotebook(id);
+  }
   saveWrongSet();
   const r = parseRoute();
   if (r.name === 'wrong' || r.name === 'wrongPractice') render();
@@ -251,7 +259,10 @@ function submitExam(expired) {
     let wrong = false;
     if (q.type === '选择题') wrong = (s.answers[id] || '') !== choiceCorrect(q);
     else wrong = (Number(s.selfScores[id]) || 0) < max;
-    if (wrong && wrongSet.indexOf(id) < 0) wrongSet.push(id);
+  if (wrong && wrongSet.indexOf(id) < 0) {
+    wrongSet.push(id);
+    if (typeof addToNotebook === 'function') addToNotebook(id);
+  }
   });
   saveWrongSet();
   try { examHistory.unshift(JSON.parse(JSON.stringify(s))); } catch (e) { examHistory.unshift(s); }

@@ -228,3 +228,60 @@
 .plus-plain-card .plain-basic-only { display: none; }
 .plus-plain-card[data-plain-mode="basic"] .plain-row:not(.plain-basic-only) { display: none; }
 .plus-plain-card[data-plain-mode="basic"] .plain-basic-only { display: flex; }
+
+/* 作弊器：红色核弹按钮 + 多张公式卡切换 */
+.q-head-tools { gap: 8px; }
+.cheat-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 13px 5px 9px;
+  border: 1px solid #7d1212;
+  border-radius: 999px;
+  background: radial-gradient(circle at 28% 25%, #ff8c7a 0%, #e33935 38%, #b01616 72%, #7a0b0b 100%);
+  color: #fff !important;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: .08em;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .35);
+  box-shadow: 0 0 0 3px rgba(214, 40, 40, .16), 0 2px 0 #5f0606, 0 4px 10px rgba(170, 20, 20, .35), inset 0 1px 0 rgba(255, 255, 255, .38);
+  cursor: pointer;
+  transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+}
+.cheat-btn:hover {
+  transform: translateY(-1px) scale(1.03);
+  filter: brightness(1.06);
+  box-shadow: 0 0 0 4px rgba(214, 40, 40, .22), 0 2px 0 #5f0606, 0 7px 16px rgba(190, 30, 30, .45), inset 0 1px 0 rgba(255, 255, 255, .38);
+}
+.cheat-btn:active { transform: translateY(1px) scale(.98); }
+.cheat-btn .cheat-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe08a, #e9a600 55%, #a15f00);
+  color: #3a1a00;
+  font-size: 14px;
+  font-weight: 900;
+  box-shadow: inset 0 0 0 1px rgba(100, 45, 0, .45), 0 1px 2px rgba(0, 0, 0, .35);
+}
+.formula-modal-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 22px 12px; }
+.formula-modal-tabs[hidden] { display: none; }
+.formula-modal-tab {
+  border: 1px solid #ccd7e6;
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: #f7f3e9;
+  color: #40506a;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+}
+.formula-modal-tab.is-active { background: #2f5d8a; border-color: #2f5d8a; color: #fff; }
+@media (max-width: 640px) {
+  .cheat-btn { padding: 4px 10px 4px 7px; font-size: 11.5px; }
+  .cheat-btn .cheat-icon { width: 19px; height: 19px; font-size: 12px; }
+}

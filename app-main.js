@@ -267,6 +267,12 @@ function init() {
       openFormulaCard(formulaCard.getAttribute('data-formula-card'));
       return;
     }
+    const cheat = e.target.closest('[data-cheat-qid]');
+    if (cheat) {
+      e.preventDefault();
+      openCheatForQuestion(cheat.getAttribute('data-cheat-qid'));
+      return;
+    }
     const wt = e.target.closest('[data-wrong-toggle]');
     if (wt) {
       e.preventDefault();

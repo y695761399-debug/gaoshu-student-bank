@@ -1040,7 +1040,10 @@ function plusQuizCheck(btn) {
   const msg = box.querySelector('.quiz-check-msg');
   if (!ok) {
     loadWrongSet();
-    if (wrongSet.indexOf(qid) < 0) { wrongSet.push(qid); saveWrongSet(); }
+    if (wrongSet.indexOf(qid) < 0) {
+      wrongSet.push(qid); saveWrongSet();
+      if (typeof addToNotebook === 'function') addToNotebook(qid);
+    }
     if (typeof updateWrongButtons === 'function') updateWrongButtons();
   }
   if (msg) msg.textContent = ok ? '✓ 连对 ' + streak + ' 次' + (streak >= 3 ? ' · 已自动标记为会了' : '') : '✗ 已记入错题集';

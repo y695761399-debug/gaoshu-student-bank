@@ -147,7 +147,10 @@ function renderWrongPractice() {
       st.revealed = true;
       if (ok) st.correctCount += 1; else {
         st.wrongCount += 1;
-        if (!isWrong(q.id)) { wrongSet.push(q.id); saveWrongSet(); }
+        if (!isWrong(q.id)) {
+          wrongSet.push(q.id); saveWrongSet();
+          if (typeof addToNotebook === 'function') addToNotebook(q.id);
+        }
       }
       st.log.push({ id: q.id, ok: ok });
       recordQuestionResult(q.id, ok);
@@ -166,7 +169,10 @@ function renderWrongPractice() {
       st.result = ok ? 'correct' : 'wrong';
       if (ok) st.correctCount += 1; else {
         st.wrongCount += 1;
-        if (!isWrong(q.id)) { wrongSet.push(q.id); saveWrongSet(); }
+        if (!isWrong(q.id)) {
+          wrongSet.push(q.id); saveWrongSet();
+          if (typeof addToNotebook === 'function') addToNotebook(q.id);
+        }
       }
       st.log.push({ id: q.id, ok: ok });
       recordQuestionResult(q.id, ok);
