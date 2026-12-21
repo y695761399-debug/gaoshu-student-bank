@@ -136,10 +136,10 @@ function questionCard(q, opts) {
 }
 
 const FORMULA_CARD_RULES = [
-  { id: '2026-12-17-口袋卡-幂与对数', chapters: ['函数、极限与连续', '导数与微分', '不定积分'] },
-  { id: '2026-12-17-口袋卡-三角函数与常见方程', chapters: ['函数、极限与连续', '导数与微分', '导数的应用', '不定积分'] },
+  { id: '2026-12-17-口袋卡-幂与对数', chapters: ['函数与极限', '导数与微分', '不定积分'] },
+  { id: '2026-12-17-口袋卡-三角函数与常见方程', chapters: ['函数与极限', '导数与微分', '导数的应用', '不定积分'] },
   { id: '2026-12-17-口袋卡-常用导数公式', chapters: ['导数与微分', '导数的应用'] },
-  { id: '2026-12-17-口袋卡-常用积分公式-242-250', chapters: ['不定积分', '书上没有的知识点'] }
+  { id: '2026-12-17-口袋卡-常用积分公式-242-250', chapters: ['不定积分', '定积分及其应用'] }
 ];
 function formulaCardsForQuestion(q) {
   if (!q || q.isUpload) return [];
@@ -643,7 +643,7 @@ function renderHomeView() {
   const pct = total ? Math.round(mastered / total * 100) : 0;
   const due = dueReviewItems().length;
   const notesTotal = (typeof notes !== 'undefined' && notes) ? notes.length : 0;
-  const chapterCount = (DATA.stats && DATA.stats.chapters) ? DATA.stats.chapters.length : 0;
+  const chapterCount = (DATA.stats && DATA.stats.parts) ? DATA.stats.parts.filter(function (p) { return p.count > 0; }).length : 0;
   const wrongCount = wrongSet.length;
   const uploadCount = uploadsAsQuestions().length;
   const userNotes = (typeof userNoteCount === 'function') ? userNoteCount() : 0;
