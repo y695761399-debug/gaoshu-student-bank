@@ -1,6 +1,14 @@
 /* 主入口模块：应用级事件绑定与启动 */
 'use strict';
 
+function renderKeepingScroll() {
+  const x = window.scrollX || 0;
+  const y = window.scrollY || 0;
+  render();
+  if (window.scrollX !== x || window.scrollY !== y) window.scrollTo(x, y);
+  requestAnimationFrame(function () { window.scrollTo(x, y); });
+}
+
 function render() {
   if (window.__GAOSHU_BOOT_ERROR__) return;
   const routeForDeps = parseRoute();
@@ -302,11 +310,11 @@ function init() {
       const val = prog.getAttribute('data-progress');
       if (val === 'clear') {
         clearQuestionProgress(id);
-        render();
+        renderKeepingScroll();
       } else {
         if (val === 'mastered' || val === 'fuzzy' || val === 'unknown') recordMastery(id, val);
         else recordQuestionResult(id, val === 'correct');
-        render();
+        renderKeepingScroll();
       }
     }
   });
