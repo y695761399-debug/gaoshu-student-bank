@@ -2,7 +2,7 @@
 'use strict';
 
 // ---------- 站内目录侧栏 ----------
-const sideState = { expanded: {}, lastActiveKey: '' };
+const sideState = { expanded: {}, lastActiveKey: '', lastActiveRuleKey: '' };
 
 function isMobileNav() {
   return window.matchMedia('(max-width: 999px)').matches;
@@ -36,11 +36,12 @@ function renderSidebar(route) {
   const box = document.getElementById('sidebar');
   if (!box) return;
   let activeBranch = '';
+  let activeRuleKey = '';
   if (route.name === 'question') {
     const q = qById[route.id];
     if (q) {
       activeBranch = 'ch:' + q.chapter;
-      sideState.expanded['qr:' + q.chapter + '|' + (q.rule || '_none')] = true;
+      activeRuleKey = 'qr:' + q.chapter + '|' + (q.rule || '_none');
     }
   } else if (route.name === 'note') {
     const n = noteById[route.id];
@@ -49,9 +50,13 @@ function renderSidebar(route) {
     const it = uploadItems.find(function (x) { return x.id === route.id; });
     if (it) activeBranch = 'ch:' + (it.chapter || '未分类');
   }
-  if (activeBranch && sideState.lastActiveKey !== activeBranch) {
+  if (activeBranch && (sideState.lastActiveKey !== activeBranch || (activeRuleKey && sideState.lastActiveRuleKey !== activeRuleKey))) {
     sideState.expanded[activeBranch] = true;
+    if (activeRuleKey) sideState.expanded[activeRuleKey] = true;
     sideState.lastActiveKey = activeBranch;
+    sideState.lastActiveRuleKey = activeRuleKey;
+  } else if (!activeBranch) {
+    sideState.lastActiveRuleKey = '';
   }
   const chapters = DATA.stats.chapters || [];
   const uploadQs = uploadsAsQuestions();
