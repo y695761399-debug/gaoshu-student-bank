@@ -14,8 +14,8 @@
     (function () {
       var host = location.hostname;
       var online = location.protocol === 'https:' && host === 'y695761399-debug.github.io';
-      var commit = '3dd4ae6347fde31a2d4438f0ff05710cde413049';
-      var ver = '202612220026';
+      var commit = '@@GAOSHU_COMMIT@@';
+      var ver = '202612220744';
       window.__GAOSHU_VER__ = ver;
       window.__GAOSHU_BASE__ = online
         ? 'https://cdn.jsdelivr.net/gh/y695761399-debug/gaoshu-student-bank@' + commit + '/'
@@ -131,11 +131,8 @@
           <button type="button" class="nav-group-toggle" data-nav-toggle="question" aria-haspopup="true" aria-expanded="false">我的题匣<span class="nav-chevron" aria-hidden="true">▾</span></button>
           <div class="nav-group-menu" role="menu" aria-label="我的题匣">
             <a href="#/wrong" data-nav="wrong" role="menuitem">错题集</a>
-            <a href="#/notebook" data-nav="notebook" role="menuitem">电子错题本</a>
             <a href="#/paper" data-nav="paper" role="menuitem">纸质笔记</a>
-            <a href="#/favs" data-nav="favs" role="menuitem">收藏</a>
             <a href="#/submit" data-nav="submit" role="menuitem">上传</a>
-            <a href="#/submit?view=share" data-nav="submit" role="menuitem">新题投喂</a>
           </div>
         </div>
         <button type="button" class="note-toggle" id="note-drawer-toggle" aria-label="打开我的笔记" aria-expanded="false">✎ 我的笔记<span class="note-count" id="note-count">0</span></button>
