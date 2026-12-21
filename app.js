@@ -81,6 +81,15 @@ const ruleById = {};
   DATA.questions = questions;
 })();
 questions.forEach(function (q) { qById[q.id] = q; });
+(function mergeCustomWrongQuestions() {
+  let map = null;
+  try { map = STORAGE.get('customWrong', {}); } catch (e) { map = {}; }
+  if (!map || typeof map !== 'object') return;
+  Object.keys(map).forEach(function (id) {
+    const q = map[id];
+    if (q && q.id && !qById[id]) qById[id] = q;
+  });
+})();
 notes.forEach(function (n) { noteById[n.id] = n; });
 rules.forEach(function (r) { ruleById[r.id] = r; });
 (function updatePublicStats() {

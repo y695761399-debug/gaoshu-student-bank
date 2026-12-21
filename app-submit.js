@@ -558,7 +558,7 @@ function submitItemCardHtml(it, checked) {
     '<a class="btn" href="#/upload/' + encodeURIComponent(it.id) + '" onclick="event.stopPropagation()">查看</a>' +
   '</label>';
 }
-function renderSubmitView() {
+function renderSubmitShareView() {
   if (typeof uploadsLoaded === 'undefined' || !uploadsLoaded) {
     app.innerHTML = hero('新题投喂 · 公共投稿', '新题投喂', '正在读取你的收题箱和上传题…') +
       '<section class="detail"><div class="empty-state"><strong>正在读取我的错题…</strong></div></section>';
@@ -605,6 +605,42 @@ function renderSubmitView() {
     '</section>';
   window.scrollTo(0, 0);
   if (typeof collectEntryBannerHtml === 'function') { /* reserved */ }
+}
+
+function renderSubmitView() {
+  const q = typeof readHashQuery === 'function' ? readHashQuery() : {};
+  if (q.view === 'share') { renderSubmitShareView(); return; }
+  if (q.mode === 'wrong') {
+    try { history.replaceState(null, '', '#/upload?mode=wrong'); } catch (e) {}
+    if (typeof renderUploadFormView === 'function') renderUploadFormView('');
+    return;
+  }
+  if (q.mode === 'new') {
+    try { history.replaceState(null, '', '#/upload?mode=new'); } catch (e) {}
+    if (typeof renderUploadFormView === 'function') renderUploadFormView('');
+    return;
+  }
+  app.innerHTML = hero('上传 · 错题与新题', '上传', '在这里选择上传类型：错题会直接保存到错题集，新题会进入收题箱等待审核；审核通过后进入总题库。') +
+    '<section class="upload-hub">' +
+      '<a class="upload-hub-card wrong" href="#/upload?mode=wrong">' +
+        '<span class="upload-hub-ico">📕</span>' +
+        '<strong>上传错题</strong>' +
+        '<p>拍照或写文字上传不会的题，保存后直接加入错题集，支持三色批注、错因和便签。</p>' +
+        '<span class="upload-hub-go">上传错题 →</span>' +
+      '</a>' +
+      '<a class="upload-hub-card new" href="#/upload?mode=new">' +
+        '<span class="upload-hub-ico">📘</span>' +
+        '<strong>上传新题</strong>' +
+        '<p>把好题/新题分享给题库，先存入收题箱，维护者审核通过后进入总题库。</p>' +
+        '<span class="upload-hub-go">上传新题 →</span>' +
+      '</a>' +
+    '</section>' +
+    '<section class="upload-hub-links">' +
+      '<a class="btn" href="#/uploads">我的上传 / 收题箱</a>' +
+      '<a class="btn" href="#/submit?view=share">新题投喂（分享给同学）</a>' +
+      '<a class="btn" href="#/wrong">返回错题集</a>' +
+    '</section>';
+  window.scrollTo(0, 0);
 }
 function updateSubmitSelectionUi() {
   const all = submitSourceItems();

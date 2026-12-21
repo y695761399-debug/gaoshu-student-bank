@@ -238,18 +238,19 @@ function renderWrongView() {
   const wq = readHashQuery();
   const isFavTab = parseRoute().name === 'favs' || wq.tab === 'favs';
   if (isFavTab) { renderFavsInWrong(wq); return; }
+  if (typeof syncWrongNotebook === 'function') syncWrongNotebook();
   wrongState.chapter = wq.ch || '';
   const chapters = DATA.stats.chapters || [];
   const types = DATA.stats.types || [];
   const all = wrongSet.map(function (id) { return qById[id]; }).filter(Boolean);
   app.innerHTML = hero('错题复习', '我的错题集', all.length
-    ? '已收集 ' + all.length + ' 道错题；做题时答错的题目会自动加入，也可以随时手动加入或移除。'
+    ? '已收集 ' + all.length + ' 道错题；做题时答错的题目会自动加入，也可以随时手动加入或移除。支持三色批注、错因、便签和知识点关联。'
     : '还没有错题。做题时答错的题目会自动加入，也可以在题目卡片底部手动加入。') +
     wrongTabsHtml('wrong') +
     '<div class="practice-entry">' +
       (all.length ? '<a class="btn primary" href="#/wrong/practice" id="start-wrong-practice">重新做一遍错题（' + all.length + ' 题）→</a>' : '') +
-      '<a class="btn' + (all.length ? '' : ' primary') + '" href="#/uploads" id="upload-entry-wrong">＋ 上传不会的题</a>' +
-      '<span class="practice-entry-tip">' + (all.length ? '按错题集随机出题，答对后可选择移出错题集；收藏、上传题可一键进入对应列表' : '把不会的题拍照上传，写下自己的思路，保存到个人错题本') + '</span>' +
+      '<a class="btn' + (all.length ? '' : ' primary') + '" href="#/submit?mode=wrong" id="upload-entry-wrong">＋ 上传错题</a>' +
+      '<span class="practice-entry-tip">' + (all.length ? '按错题集随机出题，答对后可选择移出错题集；收藏、上传错题可一键进入对应列表' : '把不会的题拍照上传，写下自己的思路，直接加入错题集') + '</span>' +
     '</div>' +
     '<section class="toolbar" aria-label="错题筛选">' +
       '<div class="toolbar-row">' +
@@ -262,7 +263,7 @@ function renderWrongView() {
       '</div>' +
     '</section>' +
     '<p class="result-bar" id="wrong-result"></p>' +
-    '<div class="q-list" id="wrong-list"></div>';
+    '<div class="q-list nb-list" id="notebook-list"></div>';
   const search = document.getElementById('wrong-search');
   const chSel = document.getElementById('wrong-chapter');
   const tySel = document.getElementById('wrong-type');
@@ -289,6 +290,7 @@ function renderWrongView() {
   });
   const viewToggle = document.getElementById('wrong-view-toggle');
   if (viewToggle) viewToggle.addEventListener('click', function () { wrongViewMode = wrongViewMode === 'kp' ? 'list' : 'kp'; render(); });
+  if (typeof notebookBindPage === 'function') notebookBindPage();
   updateWrongList();
 }
 
@@ -338,7 +340,7 @@ function wrongKnowledgeHtml(items) {
 }
 
 function updateWrongList() {
-  const list = document.getElementById('wrong-list');
+  const list = document.getElementById('notebook-list');
   const bar = document.getElementById('wrong-result');
   if (!list) return;
   const all = wrongSet.map(function (id) { return qById[id]; }).filter(Boolean);
@@ -372,7 +374,12 @@ function updateWrongList() {
     list.innerHTML = '<div class="empty-state"><strong>' + (all.length ? '没有匹配的错题' : '错题集还是空的') + '</strong>' + (all.length ? '换一个关键词或筛选条件试试。' : '做题、模拟考试时答错的题目会自动收集到这里。') + '</div>';
     return;
   }
-  list.innerHTML = items.map(function (item) { return questionCard(item, { open: false }); }).join('');
+  syncWrongNotebook();
+  list.innerHTML = items.map(function (item) {
+    const entry = notebookEntryOf(item.id) || { qid: item.id };
+    return notebookEntryHtml(entry);
+  }).join('');
+  if (typeof notebookInitCanvases === 'function') notebookInitCanvases(list);
   bindAnswerDetails(list);
   typesetMath(list, true);
 }

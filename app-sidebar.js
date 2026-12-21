@@ -309,11 +309,14 @@ function renderSidebar(route) {
   const curPath = activeCh ? escapeHtml(curLabel) + (curEntryLabel ? ' → ' + escapeHtml(curEntryLabel) : '') : '站内导航';
 
   const tools = [
-    { href: '#/exam', ico: '🎯', label: '模拟考试', wide: false },
+    { action: 'note', ico: '📝', label: '笔记', wide: false },
     { href: '#/wrong', ico: '✗', label: '错题集', wide: false },
-    { href: '#/uploads', ico: '⇧', label: '上传 / 新题投喂', wide: true },
-    { href: '#/ai', ico: '✦', label: 'AI 识题设置', wide: false },
-    { href: '#/data', ico: '⚙', label: '数据管理', wide: false }
+    { href: '#/quiz', ico: '🎲', label: '随机练习', wide: false },
+    { href: '#/game', ico: '🎮', label: '游戏乐园', wide: false },
+    { href: '#/exam', ico: '🎯', label: '模拟考试', wide: true },
+    { href: '#/submit', ico: '⇧', label: '上传', wide: true },
+    { disabled: true, ico: '✦', label: 'AI 识题设置（未上线功能）', wide: true },
+    { href: '#/data', ico: '⚙', label: '数据管理', wide: true }
   ];
 
   box.innerHTML =
@@ -327,10 +330,17 @@ function renderSidebar(route) {
     '<div class="dir-chapters">' + chapterEntries.map(chapterHtml).join('') + '</div>' +
     '<div class="dir-toolbox"><div class="dir-section-title dir-toolbox-title"><span>工具箱</span><span>个人功能</span></div><div class="dir-tool-grid">' +
       tools.map(function (t) {
+        if (t.disabled) return '<span class="dir-tool disabled' + (t.wide ? ' wide' : '') + '" aria-disabled="true"><span class="dir-tool-ico">' + t.ico + '</span>' + t.label + '</span>';
+        if (t.action === 'note') return '<button type="button" class="dir-tool' + (t.wide ? ' wide' : '') + '" data-open-note-drawer="1"><span class="dir-tool-ico">' + t.ico + '</span>' + t.label + '</button>';
         return '<a class="dir-tool' + (t.wide ? ' wide' : '') + '" href="' + t.href + '"><span class="dir-tool-ico">' + t.ico + '</span>' + t.label + '</a>';
       }).join('') +
     '</div></div>' +
     '<p class="dir-foot">点击章节自动进入上次入口，默认为「知识点」；空章节保持灰显。</p>';
+  const noteBtn = box.querySelector('[data-open-note-drawer]');
+  if (noteBtn) noteBtn.addEventListener('click', function () {
+    if (typeof closeMobileNav === 'function') closeMobileNav();
+    if (typeof setNoteDrawer === 'function') setNoteDrawer(true);
+  });
   if (typeof updateNavPath === 'function') updateNavPath();
 }
 

@@ -27,7 +27,8 @@
     lastView: 'gaoshu_last_view_v2',
     readPositions: 'gaoshu_read_positions_v2',
     notebook: 'gaoshu_notebook_v2',
-    game: 'gaoshu_game_v2'
+    game: 'gaoshu_game_v2',
+    customWrong: 'gaoshu_custom_wrong_questions_v2'
   };
   const LEGACY_KEYS = {
     notes: 'gaoshu_user_notes_v1',

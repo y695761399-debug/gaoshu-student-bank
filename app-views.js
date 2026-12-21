@@ -103,7 +103,7 @@ function questionCard(q, opts) {
     '<div class="q-head">' +
       '<h3 class="q-title">' + escapeHtml(q.title) + '</h3>' +
       '<div class="q-head-tools">' +
-        ((opts && opts.hint && !q.isUpload) ? hintButtonHtml(q) : '') +
+        (!q.isUpload ? hintButtonHtml(q) : '') +
         cheatButtonHtml(q) +
         (q.isUpload ? '' : '<button type="button" class="wrong-toggle wrong-top' + (isWrong(q.id) ? ' active' : '') + '" data-wrong-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isWrong(q.id) ? 'true' : 'false') + '" title="' + (isWrong(q.id) ? '移出错题集' : '加入错题集') + '">' + (isWrong(q.id) ? '★ 已在错题集' : '☆ 加入错题集') + '</button>') +
         '<div class="badges">' +
@@ -129,7 +129,6 @@ function questionCard(q, opts) {
         '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'mastered' ? ' active' : '') + '" data-progress="mastered" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为会了">✓ 会了</button>' +
         '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'fuzzy' ? ' active' : '') + '" data-progress="fuzzy" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为不太熟">◐ 不太熟</button>' +
         '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'unknown' ? ' active' : '') + '" data-progress="unknown" data-progress-qid="' + escapeHtml(q.id) + '" title="标记为不会">✗ 不会</button>' +
-        '<button type="button" class="fav-toggle fav-candy' + (isFav(q.id) ? ' active' : '') + '" data-fav-toggle="' + escapeHtml(q.id) + '" data-fav-qid="' + escapeHtml(q.id) + '" aria-pressed="' + (isFav(q.id) ? 'true' : 'false') + '">' + (isFav(q.id) ? '★ 已收藏' : '☆ 收藏') + '</button>' +
         '<span class="q-id">编号：' + escapeHtml(q.id) + '</span>' +
       '</div>' +
     '</div>' +
@@ -777,8 +776,7 @@ function renderQuestionsView() {
     '<option value="unknown"' + (state.q.mastery === 'unknown' ? ' selected' : '') + '>不会（' + masteryCounts.unknown + '）</option>' +
     '<option value="fuzzy"' + (state.q.mastery === 'fuzzy' ? ' selected' : '') + '>不太熟（' + masteryCounts.fuzzy + '）</option>' +
     '<option value="mastered"' + (state.q.mastery === 'mastered' ? ' selected' : '') + '>会了（' + masteryCounts.mastered + '）</option>';
-  const sortOptions = '<option value=""' + (!state.q.sort ? ' selected' : '') + '>默认排序（教材顺序）</option>' +
-    '<option value="asc"' + (state.q.sort === 'asc' ? ' selected' : '') + '>由易到难</option>' +
+  const sortOptions = '<option value="asc"' + (state.q.sort !== 'desc' ? ' selected' : '') + '>难易程度排序</option>' +
     '<option value="desc"' + (state.q.sort === 'desc' ? ' selected' : '') + '>由难到易</option>';
   app.innerHTML = hero('高职高专 / 专升本 · 高等数学', '《高等数学》学生题库', totalQuestions + ' 道题' + (uploadCount ? '（内置 ' + questions.length + ' 道 + 我的上传 ' + uploadCount + ' 道）' : '') + '，内置题答案与详细解析点击展开；配套 ' + DATA.notes.length + ' 篇知识点讲解笔记。') +
     continueCardHtml() +
@@ -787,30 +785,23 @@ function renderQuestionsView() {
     todayCardHtml() +
     '<section class="toolbar" aria-label="题目筛选">' +
       '<div class="toolbar-row">' +
-        '<div class="search-box"><input id="q-search" type="search" placeholder="搜索题目、答案、解析、知识点、我的错题…" value="' + escapeHtml(state.q.search) + '" aria-label="搜索题目"></div>' +
         '<select id="q-chapter" aria-label="按章节筛选">' + chapterOptions + '</select>' +
         '<select id="q-level" aria-label="按难度等级筛选">' + levelOptions + '</select>' +
         '<select id="q-mastery" aria-label="按掌握度筛选">' + masteryOptions + '</select>' +
         '<select id="q-sort" aria-label="题目排序">' + sortOptions + '</select>' +
-        '<button type="button" class="btn" id="q-expand">' + (state.q.expanded ? '收起全部答案' : '展开全部答案') + '</button>' +
-        '<button type="button" class="btn" id="q-reset">重置筛选</button>' +
       '</div>' +
-      '<div class="chips" id="q-types" aria-label="按题型筛选">' + tyChips + '</div>' +
-      '<p class="shortcut-hint">快捷键：<kbd>/</kbd> 或 <kbd>Ctrl</kbd>+<kbd>K</kbd> 聚焦搜索 · <kbd>Enter</kbd>（聚焦题目时）展开答案 · <kbd>A</kbd> 全部答案 · <kbd>Esc</kbd> 关闭侧栏/抽屉</p>' +
+      '<div class="q-type-row">' +
+        '<div class="chips" id="q-types" aria-label="按题型筛选">' + tyChips + '</div>' +
+        '<div class="q-type-actions">' +
+          '<button type="button" class="btn" id="q-expand">' + (state.q.expanded ? '收起全部答案' : '展开全部答案') + '</button>' +
+          '<button type="button" class="btn" id="q-reset">重置筛选</button>' +
+        '</div>' +
+      '</div>' +
+      '<p class="shortcut-hint">快捷键：<kbd>/</kbd> 或 <kbd>Ctrl</kbd>+<kbd>K</kbd> 聚焦侧栏搜索 · <kbd>Enter</kbd>（聚焦题目时）展开答案 · <kbd>A</kbd> 全部答案 · <kbd>Esc</kbd> 关闭侧栏/抽屉</p>' +
     '</section>' +
     '<p class="result-bar" id="q-result"></p>' +
     '<div class="q-list" id="q-list"></div>';
 
-  const search = document.getElementById('q-search');
-  const onSearch = debounce(function (e) {
-    state.q.search = e.target.value;
-    state.q.limit = 24;
-    if (state.q.search.trim()) ensureSearchIndexLoaded();
-    syncQuestionUrl();
-    updateQuestionList();
-  }, 200);
-  search.addEventListener('input', onSearch);
-  search.addEventListener('focus', function () { ensureSearchIndexLoaded(); });
   document.getElementById('q-level').addEventListener('change', function (e) {
     state.q.level = e.target.value || '';
     state.q.limit = 24;
@@ -825,7 +816,7 @@ function renderQuestionsView() {
     updateQuestionList();
   });
   document.getElementById('q-sort').addEventListener('change', function (e) {
-    state.q.sort = e.target.value || '';
+    state.q.sort = e.target.value || 'asc';
     state.q.limit = 24;
     syncQuestionUrl();
     updateQuestionList();
@@ -847,11 +838,10 @@ function renderQuestionsView() {
     state.q.mastery = '';
     state.q.sort = '';
     state.q.limit = 24;
-    search.value = '';
     const chSel = document.getElementById('q-chapter'); if (chSel) chSel.value = '';
     const lvSel = document.getElementById('q-level'); if (lvSel) lvSel.value = '';
     const mSel = document.getElementById('q-mastery'); if (mSel) mSel.value = '';
-    const sortSel = document.getElementById('q-sort'); if (sortSel) sortSel.value = '';
+    const sortSel = document.getElementById('q-sort'); if (sortSel) sortSel.value = 'asc';
     syncChips('q-types', 'type', '');
     syncQuestionUrl();
     updateQuestionList();
@@ -911,8 +901,8 @@ function filteredQuestions() {
   });
   const baseItems = items.filter(function (q) { return !q.isUpload; });
   const uploadItemsFiltered = items.filter(function (q) { return q.isUpload; });
-  if (state.q.sort === 'asc' || state.q.sort === 'desc') {
-    const sign = state.q.sort === 'asc' ? 1 : -1;
+  {
+    const sign = state.q.sort === 'desc' ? -1 : 1;
     baseItems.sort(function (a, b) {
       const d = ((Number(a.difficulty_level) || 5) - (Number(b.difficulty_level) || 5)) * sign;
       return d !== 0 ? d : (qIndex[a.id] - qIndex[b.id]);
@@ -934,7 +924,7 @@ function updateQuestionList() {
   if (state.q.type) filters.push('题型：' + state.q.type);
   if (state.q.level) filters.push('难度：' + levelLabel(state.q.level));
   if (state.q.mastery) filters.push('掌握度：' + masteryFilterLabel(state.q.mastery));
-  if (state.q.sort === 'asc') filters.push('排序：由易到难');
+  if (state.q.sort === 'asc') filters.push('排序：难易程度');
   if (state.q.sort === 'desc') filters.push('排序：由难到易');
   if (state.q.search.trim()) filters.push('关键词：「' + state.q.search.trim() + '」');
   const bankUploadCount = uploadsAsQuestions().length;

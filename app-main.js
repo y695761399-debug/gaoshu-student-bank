@@ -122,9 +122,11 @@ function render() {
     document.title = '随机练习 · 《高等数学》学生题库';
     renderQuizView();
   } else if (r.name === 'notebook') {
-    document.title = '电子错题本 · 《高等数学》学生题库';
-    if (typeof renderNotebookView === 'function') renderNotebookView();
-    else app.innerHTML = '<div class="empty-state"><strong>电子错题本模块尚未加载</strong></div>';
+    try { history.replaceState(null, '', '#/wrong'); } catch (e) {}
+    document.title = '错题与收藏 · 《高等数学》学生题库';
+    setActiveNav('wrong');
+    renderSidebar(parseRoute());
+    renderWrongView();
   } else if (r.name === 'paper') {
     document.title = '我的纸质笔记 · 《高等数学》学生题库';
     if (typeof renderPaperNotesView === 'function') renderPaperNotesView();
@@ -152,7 +154,6 @@ function render() {
   typesetMath(app);
   if (typeof initProgressBattle === 'function') initProgressBattle();
   if (r.name === 'question' && typeof initQuestionDetailPlus === 'function') initQuestionDetailPlus(r.id);
-  if (r.name === 'notebook' && typeof notebookBindPage === 'function') notebookBindPage();
   if (r.name === 'paper' && typeof paperBindPage === 'function') paperBindPage();
   updateMobileResumeBar();
 }

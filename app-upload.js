@@ -374,9 +374,13 @@ function uploadNotFoundHtml(msg) {
 }
 function renderUploadFormBody(editing) {
   uploadFormActive = true;
-  app.innerHTML = hero('上传不会的题 · 个人错题本', editing ? '编辑上传题' : '上传不会的题', '把题目和答案拍照上传，写下自己的思路；保存后先进入收题箱，确认入库后再进入题库、相关题和今日复习。数据只保存在当前浏览器。') +
+  const wrongMode = !editing && typeof readHashQuery === 'function' && readHashQuery().mode === 'wrong';
+  const backHref = editing ? '#/upload/' + encodeURIComponent(uploadEditingId) : (wrongMode ? '#/wrong' : '#/submit');
+  app.innerHTML = hero(wrongMode ? '上传错题 · 错题集存档' : (editing ? '编辑上传题' : '上传新题 · 公共题库投稿'), editing ? '编辑上传题' : (wrongMode ? '上传错题' : '上传新题'), wrongMode
+    ? '把不会的题拍照或写文字上传，保存后直接加入错题集，支持三色批注、错因和便签。数据只保存在当前浏览器。'
+    : '把好题或新题拍照上传，写下题目和思路；保存后进入收题箱，维护者审核通过后进入总题库。数据只保存在当前浏览器。') +
     '<section class="detail upload-form-page">' +
-      '<a class="back-link" href="' + (editing ? '#/upload/' + encodeURIComponent(uploadEditingId) : '#/uploads') + '">← 返回</a>' +
+      '<a class="back-link" href="' + backHref + '">← 返回</a>' +
       '<form id="upload-form" class="upload-form" autocomplete="off">' +
         '<label class="upload-field"><span>题目标题 <em>（标题和思路至少填一项）</em></span><input id="up-title" type="text" maxlength="100" placeholder="例如：用等价无穷小求极限" value="' + escapeHtml(uploadDraft.title) + '"></label>' +
         '<div class="upload-form-row">' +
@@ -392,8 +396,8 @@ function renderUploadFormBody(editing) {
         '<label class="upload-field"><span>我的思路 <em>（标题和思路至少填一项；上传图片时用标题/思路自动匹配章节）</em></span><textarea id="up-thought" rows="7" maxlength="20000" placeholder="先写自己的解题思路，再上传答案图片或补充文字…">' + escapeHtml(uploadDraft.thought) + '</textarea></label>' +
         (typeof uploadAiPanelHtml === 'function' ? uploadAiPanelHtml() : '') +
         '<div class="upload-form-actions">' +
-          '<button type="button" class="btn primary" id="up-save">保存到收题箱</button>' +
-          '<a class="btn" href="' + (editing ? '#/upload/' + encodeURIComponent(uploadEditingId) : '#/uploads') + '">取消</a>' +
+          '<button type="button" class="btn primary" id="up-save">' + (editing ? '保存修改' : (wrongMode ? '保存到错题集' : '保存并提交审核')) + '</button>' +
+          '<a class="btn" href="' + backHref + '">取消</a>' +
           '<span class="upload-form-status" id="up-form-status" aria-live="polite"></span>' +
         '</div>' +
       '</form>' +
@@ -479,6 +483,7 @@ function applyUploadAutoMatch(explicit) {
 function saveUploadForm() {
   if (!uploadFormActive) return;
   const draft = uploadDraft;
+  const wrongMode = !uploadEditingId && typeof readHashQuery === 'function' && readHashQuery().mode === 'wrong';
   if (!uploadDraftHasText()) {
     setUploadFormStatus(uploadDraftHasImages() ? '已上传图片：请至少填写题目标题或我的思路，用于自动匹配章节' : '请至少填写题目标题或我的思路', 'bad');
     const focusEl = document.getElementById('up-title');
@@ -502,6 +507,51 @@ function saveUploadForm() {
     createdAt: existing ? existing.createdAt : now, updatedAt: now
   });
   if (!item) { setUploadFormStatus('请至少填写题目标题或我的思路', 'bad'); return; }
+  if (wrongMode) {
+    const nowW = Date.now();
+    const qid = 'wrongup_' + nowW;
+    const qImgsHtml = (draft.questionImages || []).map(function (im, i) { return '<figure class="public-sub-figure"><img src="' + escapeHtml(im.dataUrl) + '" alt="上传错题图片 ' + (i + 1) + '" loading="lazy"></figure>'; }).join('');
+    const aImgsHtml = (draft.answerImages || []).map(function (im, i) { return '<figure class="public-sub-figure"><img src="' + escapeHtml(im.dataUrl) + '" alt="上传答案图片 ' + (i + 1) + '" loading="lazy"></figure>'; }).join('');
+    const thoughtHtml = draft.thought ? escapeHtml(draft.thought).replace(/\n/g, '<br>') : '';
+    const titleW = (draft.title || '').trim() || ('上传错题 ' + new Date(nowW).toLocaleDateString('zh-CN'));
+    const customQ = {
+      id: qid, title: titleW, chapter: draft.chapter || '补充内容', type: '上传错题',
+      difficulty: '上传题', difficulty_level: 5, score: 5, tags: splitUploadTags(draft.tagsText),
+      kps: draft.kpId ? [draft.kpId] : [],
+      question_html: '<div class="public-sub-question">' + qImgsHtml + (thoughtHtml && !qImgsHtml ? '<p>' + thoughtHtml + '</p>' : '') + '</div>',
+      answer_html: aImgsHtml || '<p class="public-sub-empty">暂无答案图片，可在错题集里补充自己的想法。</p>',
+      explanation_html: '<p class="public-sub-note">这是你上传的错题，暂无标准解析；可以在错题集里补充便签与批注。</p>',
+      think_html: thoughtHtml || '', rule: '', correct: '', isCustomWrong: true
+    };
+    const storedMap = STORAGE.get('customWrong', {}) || {};
+    storedMap[qid] = customQ;
+    STORAGE.set('customWrong', storedMap);
+    qById[qid] = customQ;
+    loadWrongSet();
+    if (wrongSet.indexOf(qid) < 0) wrongSet.push(qid);
+    saveWrongSet();
+    if (typeof addToNotebook === 'function') addToNotebook(qid, { reason: '上传错题', note: draft.thought || '' });
+    const reviewItem = sanitizeUploadItem({
+      id: qid, title: titleW, chapter: customQ.chapter, kpId: draft.kpId, tags: customQ.tags,
+      thought: draft.thought, questionImages: draft.questionImages, answerImages: draft.answerImages,
+      status: 'pending', createdAt: nowW, updatedAt: nowW
+    });
+    const rec = { key: 'wrongupload:' + qid, item: reviewItem, reviewStatus: 'pending', reviewNote: '', importedAt: nowW, updatedAt: nowW, filename: '上传错题（隐藏审核）' };
+    const endpoint = window.GAOSHU_ADMIN_REVIEW_ENDPOINT || '';
+    if (endpoint) {
+      try {
+        fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'wrong-upload', record: rec, question: customQ }) }).catch(function () {});
+      } catch (e) {}
+    }
+    if (typeof loadAppModule === 'function') {
+      loadAppModule('submit').then(function () {
+        if (typeof submitSaveReviewRecords === 'function') return submitSaveReviewRecords([rec], '上传错题隐藏审核');
+      }).catch(function () {});
+    }
+    uploadFormActive = false;
+    if (location.hash === '#/wrong') render(); else location.hash = '#/wrong';
+    return;
+  }
   setUploadFormStatus('正在保存到本机…');
   STORAGE.uploads.putMany([item]).then(function () {
     if (uploadsError) uploadsError = '';

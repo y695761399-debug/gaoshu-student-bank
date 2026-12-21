@@ -55,6 +55,18 @@ function notebookHas(qid) {
 function notebookEntryOf(qid) {
   return loadNotebookData().find(function (e) { return e.qid === qid; }) || null;
 }
+function syncWrongNotebook() {
+  loadNotebookData();
+  if (typeof wrongSet === 'undefined') return;
+  let changed = false;
+  plusNotebook.forEach(function (e) {
+    if (e && e.qid && qById[e.qid] && wrongSet.indexOf(e.qid) < 0) { wrongSet.push(e.qid); changed = true; }
+  });
+  if (changed && typeof saveWrongSet === 'function') saveWrongSet();
+  wrongSet.forEach(function (id) {
+    if (qById[id] && !notebookHas(id)) addToNotebook(id);
+  });
+}
 function updateNotebookButtons() {
   document.querySelectorAll('[data-notebook-add]').forEach(function (btn) {
     const id = btn.getAttribute('data-notebook-add');
@@ -141,6 +153,12 @@ function notebookEntryHtml(e) {
     '<div class="nb-meta-edit">' +
       '<label class="nb-field"><span>错因</span><select data-nb-reason="' + plusEscapeAttr(q.id) + '">' + reasonOpts + '</select></label>' +
       '<div class="nb-field nb-kp"><span>相关知识点</span><div class="kp-links">' + kpHtml + '</div></div>' +
+    '</div>' +
+    '<div class="nb-mastery-row">' +
+      '<span class="progress-label ' + plusEscapeAttr(progressStateOf(q.id)) + '">' + escapeHtml(masteryLabel(q.id) || '未标记') + '</span>' +
+      '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'mastered' ? ' active' : '') + '" data-nb-mastery="mastered" data-nb-mastery-qid="' + plusEscapeAttr(q.id) + '">✓ 会了</button>' +
+      '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'fuzzy' ? ' active' : '') + '" data-nb-mastery="fuzzy" data-nb-mastery-qid="' + plusEscapeAttr(q.id) + '">◐ 不太熟</button>' +
+      '<button type="button" class="progress-btn' + (masteryOf(q.id) === 'unknown' ? ' active' : '') + '" data-nb-mastery="unknown" data-nb-mastery-qid="' + plusEscapeAttr(q.id) + '">✗ 不会</button>' +
     '</div>' +
     '<label class="nb-note-label">便签 / 自己的思路<textarea class="nb-note" data-nb-note="' + plusEscapeAttr(q.id) + '" rows="2" placeholder="写下错因、关键公式或老师提醒……">' + escapeHtml(e.note || '') + '</textarea></label>' +
   '</article>';
@@ -318,6 +336,15 @@ function notebookBindPage() {
     const card = e.target.closest('.nb-card'); if (!card) return;
     const qid = card.getAttribute('data-nb-card');
     const entry = notebookEntryOf(qid); if (!entry) return;
+    const mb = e.target.closest('[data-nb-mastery]');
+    if (mb) {
+      const val = mb.getAttribute('data-nb-mastery');
+      if (masteryOf(qid) === val) clearQuestionProgress(qid);
+      else recordMastery(qid, val);
+      if (parseRoute().name === 'wrong') render();
+      else updateNotebookList();
+      return;
+    }
     const annotate = e.target.closest('[data-nb-annotate]');
     if (annotate) {
       card.classList.toggle('is-annotating');
@@ -343,7 +370,15 @@ function notebookBindPage() {
     }
     const rm = e.target.closest('[data-nb-remove]');
     if (rm) {
-      if (!confirm('把这道题移出电子错题本？')) return;
+      if (!confirm('把这道题移出错题集？')) return;
+      if (parseRoute().name === 'wrong' && typeof wrongSet !== 'undefined') {
+        const wi = wrongSet.indexOf(qid);
+        if (wi >= 0) { wrongSet.splice(wi, 1); saveWrongSet(); }
+        removeFromNotebook(qid);
+        render();
+        plusToast('已移出错题集');
+        return;
+      }
       removeFromNotebook(qid); updateNotebookList(); plusToast('已移出电子错题本'); return;
     }
   });
@@ -694,7 +729,7 @@ let plusQuizStreak = null;
 function gameDefaultState() {
   const bosses = {};
   (DATA.stats.chapters || []).forEach(function (c) { bosses[c.name] = { damage: 0, defeated: false }; });
-  return { stars: 0, totalStars: 0, bombs: 0, combo: 0, bestCombo: 0, bosses: bosses, badges: [], enabled: true, updatedAt: 0 };
+  return { stars: 0, totalStars: 0, bombs: 0, combo: 0, bestCombo: 0, bosses: bosses, badges: [], awarded: {}, enabled: true, updatedAt: 0 };
 }
 function loadGameState() {
   if (plusGame) return plusGame;
@@ -718,6 +753,47 @@ function loadGameState() {
         }
       });
     }
+    if (raw.awarded && typeof raw.awarded === 'object' && !Array.isArray(raw.awarded)) {
+      base.awarded = raw.awarded;
+    }
+  }
+  // 旧版游戏进度没有按题目去重记录；首次加载时按当前“会了”的题目校准，防止反复切换刷星/击杀 Boss。
+  if (raw && (!raw.awarded || typeof raw.awarded !== 'object' || Array.isArray(raw.awarded))) {
+    const masteredIds = Object.keys(typeof qById !== 'undefined' ? qById : {}).filter(function (id) {
+      return typeof masteryOf === 'function' && masteryOf(id) === 'mastered';
+    });
+    const legit = masteredIds.length;
+    const masteredSet = {};
+    masteredIds.forEach(function (id) { masteredSet[id] = true; });
+    base.awarded = masteredSet;
+    base.totalStars = legit;
+    base.stars = legit % 5;
+    base.bombs = Math.min(Math.max(0, Number(raw.bombs) || 0), Math.floor(legit / 5));
+    base.combo = 0;
+    base.bestCombo = 0;
+    Object.keys(base.bosses).forEach(function (ch) { base.bosses[ch] = { damage: 0, defeated: false }; });
+    masteredIds.forEach(function (id) {
+      const q = qById[id];
+      if (!q || !base.bosses[q.chapter]) return;
+      base.bosses[q.chapter].damage = Math.min(5, base.bosses[q.chapter].damage + 1);
+    });
+    Object.keys(base.bosses).forEach(function (ch) {
+      base.bosses[ch].defeated = base.bosses[ch].damage >= 5;
+    });
+    base.badges = (base.badges || []).filter(function (b) {
+      const bid = String((b && b.id) || '');
+      if (bid.indexOf('boss:') === 0) {
+        const ch = bid.slice(5);
+        return !!(base.bosses[ch] && base.bosses[ch].defeated);
+      }
+      if (bid === 'combo3' || bid === 'combo5' || bid === 'combo10') return false;
+      if (bid === 'stars10') return legit >= 10;
+      if (bid === 'stars50') return legit >= 50;
+      if (bid === 'stars100') return legit >= 100;
+      return true;
+    });
+    base.updatedAt = Date.now();
+    STORAGE.set('game', base);
   }
   plusGame = base;
   return plusGame;
@@ -736,6 +812,13 @@ function plusOnMastery(id, level) {
   if (!q) return;
   const g = loadGameState();
   if (level === 'mastered') {
+    if (!g.awarded || typeof g.awarded !== 'object') g.awarded = {};
+    if (g.awarded[id]) {
+      saveGameState();
+      refreshGameWidgets();
+      return;
+    }
+    g.awarded[id] = true;
     g.stars += 1; g.totalStars += 1; g.combo += 1;
     g.bestCombo = Math.max(g.bestCombo, g.combo);
     if (g.stars >= 5) { g.stars -= 5; g.bombs += 1; plusToast('能量星满 5 格，合成了一颗炸弹！'); }
@@ -961,7 +1044,44 @@ function closeHintMenus() {
     if (btn) btn.setAttribute('aria-expanded', 'false');
   });
 }
-function openDetailHintChoice(mode) {
+function openDetailHintChoice(mode, source) {
+  const sourceEl = source && source.closest ? source : null;
+  const sourceCard = sourceEl ? sourceEl.closest('.q-card') : null;
+  const inDetail = !!(sourceCard && sourceCard.closest('.detail'));
+  if (!inDetail && sourceCard) {
+    const d = sourceCard.querySelector('details.answer');
+    const qid = d ? d.getAttribute('data-qid') : '';
+    const q = qid && typeof qById !== 'undefined' ? qById[qid] : null;
+    if (mode === 'full') {
+      if (d) {
+        d.open = true;
+        try { ensureAnswer(d); } catch (e) {}
+        d.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return;
+    }
+    function showCardHint() {
+      if (!sourceCard.isConnected) return;
+      const sec = (q && typeof plusSplitExplanation === 'function') ? plusSplitExplanation(q.explanation_html || '') : { point: '', idea: '' };
+      let box = sourceCard.querySelector('.card-hint-box');
+      if (!box) {
+        box = document.createElement('div');
+        box.className = 'card-hint-box';
+        const anchor = sourceCard.querySelector('details.answer');
+        if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor);
+        else sourceCard.appendChild(box);
+      }
+      box.innerHTML = '<div class="card-hint-title">💡 提示考点与思路</div>' +
+        '<div class="card-hint-row"><b>考点</b><div>' + (sec.point || '先看清题目问什么，再回忆对应章节的定义和公式。') + '</div></div>' +
+        '<div class="card-hint-row"><b>思路</b><div>' + (sec.idea || '把已知条件逐条翻译成公式，按课本例题的方法往下走。') + '</div></div>' +
+        '<div class="card-hint-foot"><button type="button" class="btn" data-card-hint-close="1">收起提示</button><button type="button" class="btn primary" data-card-open-full="1">看完整解析 ↓</button></div>';
+      if (typeof typesetMath === 'function') { try { typesetMath(box); } catch (e) {} }
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    if (typeof ensureAnswersLoaded === 'function') ensureAnswersLoaded().then(showCardHint).catch(showCardHint);
+    else showCardHint();
+    return;
+  }
   let tries = 0;
   function go() {
     const detail = document.querySelector('.detail');
@@ -1009,7 +1129,26 @@ function initPlusGlobal() {
       e.preventDefault();
       const mode = hintChoice.getAttribute('data-hint-choice') || 'hint';
       closeHintMenus();
-      openDetailHintChoice(mode);
+      openDetailHintChoice(mode, hintChoice);
+      return;
+    }
+    const cardHintClose = e.target.closest('[data-card-hint-close]');
+    if (cardHintClose) {
+      e.preventDefault();
+      const box = cardHintClose.closest('.card-hint-box');
+      if (box) box.remove();
+      return;
+    }
+    const cardOpenFull = e.target.closest('[data-card-open-full]');
+    if (cardOpenFull) {
+      e.preventDefault();
+      const card = cardOpenFull.closest('.q-card');
+      const d = card && card.querySelector('details.answer');
+      if (d) {
+        d.open = true;
+        try { ensureAnswer(d); } catch (err) {}
+        d.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
       return;
     }
     if (!e.target.closest('.hint-wrap')) closeHintMenus();

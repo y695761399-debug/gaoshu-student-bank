@@ -2679,3 +2679,141 @@ body.home-page .main-nav a.home-back-btn { display: none; }
   .sidebar .dir-folder-chev { width: 24px; height: 24px; flex-basis: 24px; font-size: 0.95rem; }
   .wrong-tabs { margin-top: 2px; }
 }
+
+/* 2026-12-21 工具箱加大与六排布局 */
+.sidebar .dir-toolbox { margin-top: 0.8rem; padding-top: 0.55rem; }
+.sidebar .dir-tool-grid { display: grid !important; grid-template-columns: 1fr 1fr; gap: 0.45rem !important; }
+.sidebar .dir-tool {
+  display: flex !important; align-items: center !important; gap: 0.45rem !important;
+  border: 1px solid #d8ccb4 !important; background: #fffaf0 !important;
+  border-radius: 10px !important; padding: 0.62rem 0.7rem !important;
+  font-size: 0.86rem !important; line-height: 1.2 !important; color: #33495c !important;
+  font-family: inherit; cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden;
+  min-height: 2.55rem; box-shadow: 0 1px 2px rgba(100,75,30,.05);
+}
+.sidebar .dir-tool:hover { background: #f5ead5 !important; border-color: #cbb995 !important; text-decoration: none; }
+.sidebar .dir-tool.wide { grid-column: 1 / -1; }
+.sidebar .dir-tool-ico { color: #3f6f9b; font-size: 1.02rem; flex: none; width: 1.35rem; text-align: center; }
+.sidebar .dir-tool.disabled, .sidebar .dir-tool[aria-disabled="true"] {
+  background: #efede8 !important; border-color: #d9d6cf !important; color: #a3a09a !important;
+  cursor: not-allowed; filter: grayscale(1); box-shadow: none;
+}
+.sidebar .dir-tool.disabled .dir-tool-ico { color: #b0ada6 !important; }
+@media (max-width: 900px) {
+  .sidebar .dir-tool { font-size: 0.92rem !important; min-height: 2.75rem; padding: 0.68rem 0.72rem !important; }
+  .sidebar .dir-tool-ico { font-size: 1.06rem; }
+}
+
+/* 2026-12-21 上传中心与合并错题本 */
+.upload-hub { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0 0 1rem; }
+.upload-hub-card {
+  display: flex; flex-direction: column; gap: 0.55rem; padding: 1.1rem 1.1rem 0.95rem;
+  border: 1px solid #d8ccb4; border-radius: 14px; background: #fffaf0; color: #2f4a60;
+  text-decoration: none; box-shadow: 0 2px 8px rgba(100,75,30,.06); transition: transform .15s, box-shadow .15s;
+}
+.upload-hub-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(100,75,30,.12); text-decoration: none; }
+.upload-hub-card.wrong { border-top: 4px solid #b85a52; }
+.upload-hub-card.new { border-top: 4px solid #3f6f9b; }
+.upload-hub-ico { font-size: 1.7rem; line-height: 1; }
+.upload-hub-card strong { font-size: 1.15rem; color: #1f3a52; }
+.upload-hub-card p { margin: 0; font-size: 0.86rem; color: #6a5b45; line-height: 1.7; }
+.upload-hub-go { margin-top: auto; font-weight: 700; color: #2f638c; font-size: 0.86rem; }
+.upload-hub-card.wrong .upload-hub-go { color: #9a3f39; }
+.upload-hub-links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0 0 1.2rem; }
+.nb-mastery-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.45rem 0 0.1rem; }
+.nb-mastery-row .progress-label { font-size: 0.72rem; padding: 0.12rem 0.5rem; border-radius: 999px; background: #f4efe3; color: #6a5b45; }
+.nb-mastery-row .progress-btn { font-size: 0.76rem; padding: 0.28rem 0.65rem; border-radius: 999px; }
+.nb-list .nb-card { margin-bottom: 1rem; }
+@media (max-width: 720px) {
+  .upload-hub { grid-template-columns: 1fr; gap: 0.75rem; }
+  .upload-hub-card { padding: 0.9rem; }
+}
+
+/* ---------- 题目工具栏精简 & 题卡提示/按钮（2026-12-22） ---------- */
+.toolbar .toolbar-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+.toolbar .toolbar-row select {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 32px;
+  padding: 4px 26px 4px 10px;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+.toolbar .q-type-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 10px;
+}
+.toolbar .q-type-row #q-types {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.toolbar .q-type-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.toolbar .q-type-actions .btn {
+  height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.q-head-tools .hint-wrap { display: inline-flex; align-items: center; }
+.q-head-tools .hint-btn,
+.q-head-tools .cheat-btn,
+.q-head-tools .wrong-top {
+  height: 30px;
+  min-height: 30px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  line-height: 1;
+}
+.q-head-tools .cheat-btn { padding: 0 12px 0 8px; }
+.q-head-tools .hint-btn { padding: 0 .6rem; }
+.q-head-tools .wrong-top { padding: 0 .65rem; }
+
+.card-hint-box {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #e5d3a8;
+  border-left: 4px solid #d9a43e;
+  border-radius: 10px;
+  background: #fffaf0;
+  color: #4b3b24;
+  font-size: 0.86rem;
+  line-height: 1.75;
+}
+.card-hint-title { margin-bottom: 6px; font-weight: 700; color: #8a5a18; }
+.card-hint-row { display: flex; gap: 8px; margin-bottom: 5px; }
+.card-hint-row b { flex: 0 0 auto; color: #7b4a25; }
+.card-hint-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.card-hint-foot .btn { height: 30px; padding: 4px 10px; font-size: 12px; line-height: 1.2; border-radius: 999px; }
+
+@media (max-width: 720px) {
+  .toolbar .toolbar-row { flex-wrap: wrap; gap: 6px; }
+  .toolbar .toolbar-row select { flex: 1 1 calc(50% - 4px); height: 34px; font-size: 13px; }
+  .toolbar .q-type-row { flex-wrap: wrap; gap: 8px; }
+  .toolbar .q-type-actions { width: 100%; justify-content: flex-end; }
+  .q-head-tools .hint-btn,
+  .q-head-tools .cheat-btn,
+  .q-head-tools .wrong-top { height: 28px; min-height: 28px; }
+}

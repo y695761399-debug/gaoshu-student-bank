@@ -120,7 +120,7 @@ function focusSearchShortcut() {
     const ns = document.getElementById('note-search');
     if (ns) { ns.focus(); if (ns.select) ns.select(); return; }
   }
-  const ids = ['q-search', 'n-search', 'wrong-search', 'fav-search'];
+  const ids = ['q-search', 'n-search', 'wrong-search', 'fav-search', 'side-search-input'];
   for (let i = 0; i < ids.length; i++) {
     const el = document.getElementById(ids[i]);
     if (el && el.offsetParent !== null) { el.focus(); if (el.select) el.select(); return; }
