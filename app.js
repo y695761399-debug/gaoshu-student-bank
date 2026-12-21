@@ -909,7 +909,8 @@ function parseRoute() {
   const rawFull = location.hash.replace(/^#\/?/, '');
   const qi = rawFull.indexOf('?');
   const raw = qi >= 0 ? rawFull.slice(0, qi) : rawFull;
-  if (!raw || raw === 'questions' || raw === 'questions/') return { name: 'questions' };
+  if (!raw || raw === 'home' || raw === 'home/') return { name: 'home' };
+  if (raw === 'questions' || raw === 'questions/') return { name: 'questions' };
   if (raw === 'notes' || raw === 'notes/') return { name: 'notes' };
   if (raw === 'rules' || raw === 'rules/') return { name: 'rules' };
   if (raw === 'graph' || raw === 'graph/') return { name: 'graph' };

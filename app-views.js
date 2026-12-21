@@ -504,6 +504,172 @@ function masteryFilterLabel(value) {
   return '';
 }
 
+// ---------- 首页 ----------
+function homeEntryCardsHtml(mastered, total, pct, due, notesTotal, chapterCount, wrongCount, uploadCount, userNotes) {
+  const icons = {
+    today: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8L6 18M18 6l1.8-1.8"/></svg>',
+    bank: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M5 6a2 2 0 0 1 2-2M9 8h5M9 12h5M9 16h3"/></svg>',
+    know: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M8.5 15.5a6 6 0 1 1 7 0c-.7.6-1 1.4-1 2.5h-5c0-1.1-.3-1.9-1-2.5z"/></svg>',
+    wrong: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-3.2L6 20V5a1 1 0 0 1 1-1z"/><path d="M9.5 8.5l5 5M14.5 8.5l-5 5"/></svg>',
+    note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><path d="M16 4v4h3M8 12h8M8 16h5"/></svg>',
+    feed: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/><rect x="3.5" y="3.5" width="17" height="17" rx="3"/></svg>'
+  };
+  const cards = [
+    { cls: 'e-today', icon: 'today', idx: '01', title: '今日先看', desc: '根据掌握度推荐今天最该回看的几道题。', meta: due ? due + ' 项待复习' : '今天已清空', href: '#/review', go: '开始今日复习' },
+    { cls: 'e-bank', icon: 'bank', idx: '02', title: '题库', desc: total + ' 道题按章节、难度、掌握度刷题。', meta: '已掌握 ' + mastered + ' / ' + total, href: '#/questions', go: '进入题库', progress: pct },
+    { cls: 'e-know', icon: 'know', idx: '03', title: '知识点', desc: notesTotal + ' 篇概念、方法笔记，配有例题与交互图。', meta: chapterCount + ' 个章节 · 含公式口袋卡', href: '#/notes', go: '查看知识点' },
+    { cls: 'e-wrong', icon: 'wrong', idx: '04', title: '错题集', desc: '收进错题、做批注，集中复习薄弱点。', meta: wrongCount ? wrongCount + ' 道待复习' : '暂无错题，做错了自动收录', href: '#/wrong', go: '查看错题' },
+    { cls: 'e-note', icon: 'note', idx: '05', title: '笔记', desc: '电子错题本、纸质笔记和我的笔记都在这里。', meta: userNotes + ' 条笔记', href: '#/notebook', go: '打开笔记' },
+    { cls: 'e-feed', icon: 'feed', idx: '06', title: '新题投喂', desc: '拍照、截图或输入新题，补充自己的题库。', meta: uploadCount ? '已有 ' + uploadCount + ' 道上传题' : '等待上传 · 支持图片识别', href: '#/submit', go: '投喂新题' }
+  ];
+  return cards.map(function (c) {
+    return '<a class="home-entry ' + c.cls + '" href="' + c.href + '">' +
+      '<span class="home-entry-head"><span class="home-entry-icon">' + icons[c.icon] + '</span><span class="home-entry-idx">' + c.idx + '</span></span>' +
+      '<h3>' + c.title + '</h3>' +
+      '<p>' + c.desc + '</p>' +
+      '<span class="home-entry-status"><span class="home-status-dot"></span>' + c.meta + '</span>' +
+      (c.progress !== undefined ? '<span class="home-mini-progress"><span style="width:' + Math.min(100, Math.max(0, c.progress)) + '%"></span></span>' : '') +
+      '<span class="home-entry-go"><span>' + c.go + '</span><span class="home-entry-arrow" aria-hidden="true">→</span></span>' +
+    '</a>';
+  }).join('');
+}
+
+function homeChestHtml() {
+  return '<div class="home-chest-wrap" id="home-chest-wrap">' +
+    '<span class="home-rec-tag">推荐先读</span>' +
+    '<span class="home-chest-spark sp1" aria-hidden="true">✦</span><span class="home-chest-spark sp2" aria-hidden="true">✧</span>' +
+    '<span class="home-chest-spark sp3" aria-hidden="true">✦</span><span class="home-chest-spark sp4" aria-hidden="true">✧</span>' +
+    '<div class="home-chest-halo" aria-hidden="true"></div>' +
+    '<div class="home-chest-rays" aria-hidden="true"></div>' +
+    '<button type="button" class="home-chest-btn" id="home-chest-btn" aria-label="打开秘籍手册">' +
+      '<svg class="home-chest-svg" viewBox="0 0 240 178" aria-hidden="true">' +
+        '<defs>' +
+          '<linearGradient id="homeWoodBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a252b"/><stop offset="1" stop-color="#591117"/></linearGradient>' +
+          '<linearGradient id="homeWoodLid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bd3538"/><stop offset="1" stop-color="#74171d"/></linearGradient>' +
+          '<linearGradient id="homeGoldBand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc8e"/><stop offset=".5" stop-color="#d2a63e"/><stop offset="1" stop-color="#9d7520"/></linearGradient>' +
+          '<linearGradient id="homeGoldPlate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9c667"/><stop offset="1" stop-color="#bd9130"/></linearGradient>' +
+        '</defs>' +
+        '<ellipse cx="120" cy="166" rx="94" ry="9" fill="rgba(92,67,28,.16)"/>' +
+        '<g class="home-chest-lid">' +
+          '<path d="M27 82 C27 37 69 17 120 17 C171 17 213 37 213 82 L213 92 L27 92 Z" fill="url(#homeWoodLid)" stroke="#3e0c11" stroke-width="2"/>' +
+          '<path d="M31 70 C39 40 74 25 120 25 C166 25 201 40 209 70" fill="none" stroke="url(#homeGoldBand)" stroke-width="5" stroke-linecap="round"/>' +
+          '<path d="M27 84 H213" stroke="url(#homeGoldBand)" stroke-width="9"/>' +
+          '<rect x="60" y="23" width="13" height="69" rx="3" fill="url(#homeGoldBand)" stroke="#8b671b" stroke-width="1"/>' +
+          '<rect x="167" y="23" width="13" height="69" rx="3" fill="url(#homeGoldBand)" stroke="#8b671b" stroke-width="1"/>' +
+          '<circle cx="120" cy="50" r="12" fill="#254c70" stroke="url(#homeGoldBand)" stroke-width="4"/>' +
+          '<circle cx="120" cy="50" r="4.5" fill="#72c7d3"/>' +
+          '<circle cx="66.5" cy="32" r="2.4" fill="#fff0b0"/><circle cx="173.5" cy="32" r="2.4" fill="#fff0b0"/>' +
+        '</g>' +
+        '<g class="home-chest-body">' +
+          '<rect x="28" y="88" width="184" height="75" rx="8" fill="url(#homeWoodBody)" stroke="#3e0c11" stroke-width="2"/>' +
+          '<rect x="28" y="92" width="184" height="10" fill="url(#homeGoldBand)" opacity=".9"/>' +
+          '<rect x="60" y="103" width="13" height="60" rx="3" fill="url(#homeGoldBand)" stroke="#8b671b" stroke-width="1"/>' +
+          '<rect x="167" y="103" width="13" height="60" rx="3" fill="url(#homeGoldBand)" stroke="#8b671b" stroke-width="1"/>' +
+          '<rect x="38" y="145" width="168" height="10" rx="4" fill="url(#homeGoldBand)" opacity=".9"/>' +
+          '<path d="M104 92 H136 V122 C136 132 128 137 120 137 C112 137 104 132 104 122 Z" fill="url(#homeGoldPlate)" stroke="#8a6418" stroke-width="1.5"/>' +
+          '<path d="M120 104 a5 5 0 0 0 -2 9 l-1 8 h6 l-1 -8 a5 5 0 0 0 -2 -9z" fill="#5e4515"/>' +
+          '<rect x="70" y="116" width="42" height="28" rx="4" fill="rgba(255,236,168,.10)" stroke="rgba(246,220,142,.55)" stroke-width="1"/>' +
+          '<path d="M76 124 l7 8 -7 8 M83 124 l-7 8 7 8" fill="none" stroke="rgba(246,220,142,.55)" stroke-width="1.5" stroke-linecap="round"/>' +
+          '<circle cx="31" cy="90" r="3" fill="#f3d274"/><circle cx="209" cy="90" r="3" fill="#f3d274"/>' +
+          '<circle cx="31" cy="160" r="3" fill="#e6bd54"/><circle cx="209" cy="160" r="3" fill="#e6bd54"/>' +
+        '</g>' +
+      '</svg>' +
+      '<span class="home-chest-label">秘籍手册</span>' +
+      '<span class="home-chest-sub">第一次用 · 先点这里</span>' +
+      '<span class="home-chest-cta" id="home-chest-cta">点击开启宝箱 →</span>' +
+    '</button>' +
+  '</div>';
+}
+
+function renderHomeView() {
+  const total = questions.length;
+  let mastered = 0;
+  questions.forEach(function (q) { if (masteryOf(q.id) === 'mastered') mastered += 1; });
+  const pct = total ? Math.round(mastered / total * 100) : 0;
+  const due = dueReviewItems().length;
+  const notesTotal = (typeof notes !== 'undefined' && notes) ? notes.length : 0;
+  const chapterCount = (DATA.stats && DATA.stats.chapters) ? DATA.stats.chapters.length : 0;
+  const wrongCount = wrongSet.length;
+  const uploadCount = uploadsAsQuestions().length;
+  const userNotes = (typeof userNoteCount === 'function') ? userNoteCount() : 0;
+  const dailyQ = (typeof dailyChallengeQuestion === 'function') ? dailyChallengeQuestion() : null;
+  const dailyHref = dailyQ ? '#/q/' + encodeURIComponent(dailyQ.id) + '?daily=1' : '#/questions?level=7-10';
+  const dailyTitle = dailyQ ? escapeHtml(dailyQ.title) : '今日难题';
+  const dailyLv = (dailyQ && dailyQ.difficulty_level) ? dailyQ.difficulty_level : 7;
+  const myBoxLinks = [
+    ['错题集', wrongCount, '#/wrong'],
+    ['我的收藏', favSet.length, '#/favs'],
+    ['上传错题', uploadCount, '#/uploads'],
+    ['新题投喂', '', '#/submit'],
+    ['收题箱', (typeof collectPendingCount === 'function') ? collectPendingCount() : 0, '#/collect']
+  ];
+  const otherLinks = [
+    ['知识图谱', '#/graph'],
+    ['模拟考试', '#/exam'],
+    ['随机练习', '#/quiz'],
+    ['AI 识题设置', '#/ai'],
+    ['数据管理', '#/data']
+  ];
+  function linksHtml(list) {
+    return list.map(function (it) {
+      const count = it.length > 2 ? it[1] : '';
+      const href = it.length > 2 ? it[2] : it[1];
+      return '<a class="home-moved-link" href="' + href + '"><span>' + it[0] + '</span>' + (count !== '' ? '<span class="home-mcnt">' + count + '</span>' : '') + '</a>';
+    }).join('');
+  }
+  app.innerHTML = '<div class="home-wrap">' +
+    '<section class="home-hero">' +
+      '<div class="home-hero-title">' +
+        '<div class="home-eyebrow">首页 · 学习目录</div>' +
+        '<h1 class="home-title">高等数学</h1>' +
+        '<div class="home-hero-line"><b>学生题库</b> · <b>' + total + ' 道题</b> · <b>' + notesTotal + ' 篇知识点</b> · <b>' + (typeof rules !== 'undefined' ? rules.length : 15) + ' 条规律</b></div>' +
+        '<div class="home-hero-note">先看手册，再选入口；今天学什么，从这里一眼看清。</div>' +
+        '<div class="home-summary-strip">' +
+          '<span class="home-summary-chip"><b>' + pct + '%</b> 已掌握 ' + mastered + '/' + total + '</span>' +
+          '<span class="home-summary-chip warn"><b>' + wrongCount + '</b> 错题</span>' +
+          '<span class="home-summary-chip"><b>' + due + '</b> 今日待复习</span>' +
+          '<span class="home-summary-chip gold"><b>' + userNotes + '</b> 条笔记</span>' +
+        '</div>' +
+      '</div>' +
+      homeChestHtml() +
+      '<a class="home-daily" href="' + dailyHref + '" aria-label="每日挑战">' +
+        '<span class="home-daily-top"><span class="home-daily-title">每日挑战</span><span class="home-daily-lv">Lv.' + dailyLv + '</span></span>' +
+        '<span class="home-daily-q">' + dailyTitle + '</span>' +
+        '<span class="home-daily-sub">今天这道难题，敢不敢来试试？<br>自想 3 分钟，再看分步提示。</span>' +
+        '<span class="home-daily-btn">开战 →</span>' +
+        '<span class="home-daily-stamp" aria-hidden="true">今日<br>挑战</span>' +
+      '</a>' +
+    '</section>' +
+    '<div class="home-grid-head"><div><span class="home-grid-title">学习入口</span><span class="home-grid-sub">从最需要的开始</span></div><span class="home-grid-count">共 6 个入口</span></div>' +
+    '<div class="home-grid">' + homeEntryCardsHtml(mastered, total, pct, due, notesTotal, chapterCount, wrongCount, uploadCount, userNotes) + '</div>' +
+    '<div class="home-moved-row">' +
+      '<section class="home-moved-card home-mybox" aria-label="我的题匣">' +
+        '<div class="home-moved-head"><span class="home-moved-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-3.2L6 20V5a1 1 0 0 1 1-1z"/><path d="M9.5 8.5l5 5M14.5 8.5l-5 5"/></svg></span><div><div class="home-moved-title">我的题匣</div><div class="home-moved-sub">错题、收藏和上传的题都在这里</div></div><span class="home-moved-tag">移自目录</span></div>' +
+        '<div class="home-moved-links">' + linksHtml(myBoxLinks) + '</div>' +
+      '</section>' +
+      '<section class="home-moved-card home-otherbox" aria-label="其他">' +
+        '<div class="home-moved-head"><span class="home-moved-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></span><div><div class="home-moved-title">其他</div><div class="home-moved-sub">图谱、考试、练习与设置</div></div><span class="home-moved-tag">移自目录</span></div>' +
+        '<div class="home-moved-links">' + linksHtml(otherLinks) + '</div>' +
+      '</section>' +
+    '</div>' +
+    '<div class="home-battle-wrap">' + progressBattleHtml(mastered, total) + '</div>' +
+  '</div>';
+
+  const chestBtn = document.getElementById('home-chest-btn');
+  if (chestBtn) chestBtn.addEventListener('click', function () {
+    const wrap = document.getElementById('home-chest-wrap');
+    if (wrap && !wrap.classList.contains('is-open')) {
+      wrap.classList.add('is-open');
+      const cta = document.getElementById('home-chest-cta');
+      if (cta) cta.textContent = '金光已开启 · 进入秘籍手册 →';
+      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      setTimeout(function () { location.hash = '#/about'; }, reduce ? 60 : 520);
+    } else {
+      location.hash = '#/about';
+    }
+  });
+}
+
 // ---------- 题库页 ----------
 function renderQuestionsView() {
   const chapters = DATA.stats.chapters;

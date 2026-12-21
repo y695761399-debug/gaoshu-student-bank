@@ -46,7 +46,11 @@ function render() {
   }
   setActiveNav(r.name);
   renderSidebar(r);
-  if (r.name === 'question') {
+  document.body.classList.toggle('home-page', r.name === 'home');
+  if (r.name === 'home') {
+    document.title = '首页 · 《高等数学》学生题库';
+    renderHomeView();
+  } else if (r.name === 'question') {
     document.title = '题目详情 · 《高等数学》学生题库';
     renderQuestionDetail(r.id);
     setActiveNav(r.name);
@@ -149,7 +153,7 @@ function init() {
   // 题干 HTML 可能随首屏并行预载，进入应用时合并到题目对象
   if (window.GAOSHU_QUESTION_HTML && typeof mergeQuestionHtml === 'function') mergeQuestionHtml();
   if (!location.hash) {
-    try { history.replaceState(null, '', '#/questions'); } catch (e) { location.hash = '#/questions'; }
+    try { history.replaceState(null, '', '#/home'); } catch (e) { location.hash = '#/home'; }
   }
   const sidebarEl = document.getElementById('sidebar');
   const toggleBtn = document.getElementById('nav-toggle');

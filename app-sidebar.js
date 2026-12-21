@@ -196,23 +196,7 @@ function renderSidebar(route) {
       '<p class="tree-section-title">同类题型规律<span class="tree-section-count">' + rules.length + ' 条</span></p>' +
       '<a class="tree-doc-link' + (rAllActive ? ' active' : '') + '" href="#/rules" data-side-all-rules="1"><span class="tree-dot"></span><span class="tree-text">规律总览</span><span class="tree-count">' + rules.length + '</span></a>' +
       ruleTree +
-    '</div>' : '') +
-    '<div class="tree-group">' +
-      '<p class="tree-section-title">我的题匣</p>' +
-      '<a class="tree-doc-link' + ((route.name === 'wrong' || route.name === 'wrongPractice') ? ' active' : '') + '" href="#/wrong"><span class="tree-dot"></span><span class="tree-text">错题集</span><span class="tree-count">' + wrongSet.length + '</span></a>' +
-      '<a class="tree-doc-link' + (route.name === 'favs' ? ' active' : '') + '" href="#/favs"><span class="tree-dot"></span><span class="tree-text">我的收藏</span><span class="tree-count">' + favSet.length + '</span></a>' +
-      '<a class="tree-doc-link' + ((route.name === 'uploads' || route.name === 'upload' || route.name === 'uploadNew' || route.name === 'uploadEdit') ? ' active' : '') + '" href="#/uploads"><span class="tree-dot"></span><span class="tree-text">上传错题</span><span class="tree-count">' + uploadItems.length + '</span></a>' +
-      '<a class="tree-doc-link' + (route.name === 'submit' ? ' active' : '') + '" href="#/submit"><span class="tree-dot"></span><span class="tree-text">新题投喂</span></a>' +
-      '<a class="tree-doc-link' + (route.name === 'collect' ? ' active' : '') + '" href="#/collect" data-side-collect="1"><span class="tree-dot"></span><span class="tree-text">收题箱</span><span class="tree-count">' + (typeof collectPendingCount === 'function' ? collectPendingCount() : 0) + '</span></a>' +
-    '</div>' +
-    '<div class="tree-group">' +
-      '<p class="tree-section-title">其他</p>' +
-      '<a class="tree-doc-link' + (route.name === 'graph' ? ' active' : '') + '" href="#/graph"><span class="tree-dot"></span><span class="tree-text">知识图谱</span></a>' +
-      '<a class="tree-doc-link' + ((route.name === 'exam' || route.name === 'examResult') ? ' active' : '') + '" href="#/exam"><span class="tree-dot"></span><span class="tree-text">模拟考试</span></a>' +
-      '<a class="tree-doc-link' + (route.name === 'quiz' ? ' active' : '') + '" href="#/quiz"><span class="tree-dot"></span><span class="tree-text">随机练习</span></a>' +
-      '<a class="tree-doc-link' + (route.name === 'ai' ? ' active' : '') + '" href="#/ai" data-side-ai="1"><span class="tree-dot"></span><span class="tree-text">AI 识题设置</span></a>' +
-      '<a class="tree-doc-link' + (route.name === 'data' ? ' active' : '') + '" href="#/data" data-side-data="1"><span class="tree-dot"></span><span class="tree-text">数据管理</span></a>' +
-    '</div>';
+    '</div>' : '');
 }
 
 // 侧栏题目状态直接设置掌握度
