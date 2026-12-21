@@ -2505,3 +2505,177 @@ body.home-page .main-nav a.home-back-btn { display: none; }
   .sidebar .dir-tool { font-size: 0.76rem; }
   .sidebar .dir-head .side-close { display: block; }
 }
+
+/* ---------- 目录优化：多章节展开、大箭头、顶栏当前位置、提示浮层、错题收藏合并 ---------- */
+.sidebar .dir-chev {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  line-height: 1;
+  border-radius: 6px;
+}
+.sidebar .dir-folder-chev {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  line-height: 1;
+  border-radius: 5px;
+}
+.sidebar .dir-folder-arrow { width: 14px; font-size: 0.84rem; }
+.sidebar .dir-folder-chev:hover, .sidebar .dir-chev:hover { background: rgba(63, 111, 155, 0.12); color: var(--accent); }
+
+/* 顶部导航高亮 */
+.main-nav > a.active,
+.main-nav .nav-group.has-active > .nav-group-toggle {
+  background: #2f638c !important;
+  color: #fff !important;
+  border-color: #244f73 !important;
+  box-shadow: inset 0 -2px 0 #d6ad5f !important;
+}
+.main-nav > a.active:hover,
+.main-nav .nav-group.has-active > .nav-group-toggle:hover { background: #28577d !important; color: #fff !important; }
+.main-nav .nav-group.has-active > .nav-group-toggle .nav-chevron { color: #f3e2b8; }
+.nav-path-group { position: relative; display: inline-flex; align-items: center; }
+.nav-path-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #d7cdb8;
+  background: #fffaf0;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 0.74rem;
+  color: #3e566b;
+  cursor: pointer;
+  max-width: 250px;
+  white-space: nowrap;
+}
+.nav-path-toggle:hover, .nav-path-group.open .nav-path-toggle { border-color: #9dbbd0; background: #f2e8d3; }
+.nav-path-kicker { font-size: 0.6rem; color: #8a7c63; }
+.nav-path-text { font-weight: 700; color: #2f5d8b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 155px; }
+.nav-path-toggle .nav-chevron { transition: transform 0.16s ease; }
+.nav-path-group.open .nav-path-toggle .nav-chevron { transform: rotate(180deg); }
+.nav-path-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  width: 300px;
+  max-width: min(300px, calc(100vw - 24px));
+  background: #fffaf0;
+  border: 1px solid #cdbfa3;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(42, 38, 28, 0.2);
+  padding: 12px;
+  z-index: 130;
+}
+.nav-path-menu[hidden], .nav-path-group[hidden] { display: none !important; }
+.nav-path-group:not(.open) > .nav-path-menu { display: none !important; }
+.nav-path-menu-kicker { font-size: 0.64rem; color: #8a7c63; letter-spacing: 0.04em; }
+.nav-path-menu-current { margin: 3px 0 8px; color: #244c73; font-weight: 700; font-size: 0.86rem; line-height: 1.4; }
+.nav-path-links { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.nav-path-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid #e0d6c1;
+  border-radius: 6px;
+  background: #fffdf7;
+  color: #526170;
+  font-size: 0.72rem;
+  text-decoration: none;
+}
+.nav-path-link:hover { background: #f3e9d3; text-decoration: none; color: #244c73; }
+.nav-path-link.active { background: #2f638c; color: #fff; border-color: #2f638c; }
+.nav-path-menu-foot { margin-top: 9px; padding-top: 7px; border-top: 1px dashed #d6cbb6; display: flex; justify-content: space-between; font-size: 0.66rem; color: #7d7565; }
+
+/* 提示下拉浮层 */
+.hint-wrap { position: relative; display: inline-flex; align-items: center; z-index: 5; }
+.hint-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #d9b877;
+  background: #fff7e4;
+  color: #8a5a1f;
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.hint-btn:hover, .hint-wrap.open .hint-btn { background: #fff0cf; border-color: #c6974f; }
+.hint-ico { font-size: 0.84rem; line-height: 1; }
+.hint-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 292px;
+  max-width: calc(100vw - 32px);
+  background: #fffbf2;
+  border: 1px solid #d3c3a4;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(42, 38, 28, 0.2);
+  padding: 10px;
+  z-index: 160;
+}
+.hint-menu[hidden] { display: none !important; }
+.hint-menu-kicker { font-size: 0.64rem; color: #8a7c63; margin: 1px 2px 6px; }
+.hint-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+  background: #fffdf7;
+  border: 1px solid #e4dac6;
+  border-radius: 8px;
+  padding: 8px;
+  margin-top: 5px;
+  cursor: pointer;
+  color: #384b5c;
+}
+.hint-menu-item:hover { background: #f6ecd8; border-color: #d7bf91; }
+.hint-menu-ico { font-size: 1rem; line-height: 1.2; flex: none; }
+.hint-menu-item b { display: block; font-size: 0.78rem; color: #244c73; margin-bottom: 2px; }
+.hint-menu-item small { display: block; font-size: 0.66rem; color: #7c7361; line-height: 1.45; }
+
+/* 错题 / 收藏合并页签 */
+.wrong-tabs { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.wrong-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #d9cfbb;
+  border-radius: 999px;
+  background: #fffaf0;
+  color: #526170;
+  padding: 6px 14px;
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+.wrong-tab:hover { background: #f4ead6; text-decoration: none; }
+.wrong-tab.active { background: #2f638c; color: #fff; border-color: #2f638c; font-weight: 700; }
+.wrong-tab b { font-size: 0.72rem; opacity: 0.9; }
+
+@media (max-width: 900px) {
+  .main-nav .nav-path-group { flex: 0 0 auto; }
+  .nav-path-toggle { padding: 5px 8px; font-size: 0.7rem; max-width: 190px; }
+  .nav-path-kicker { display: none; }
+  .nav-path-text { max-width: 128px; }
+  .nav-path-menu { position: fixed; top: 108px; left: 12px; right: 12px; width: auto; max-width: none; }
+  .hint-menu { right: -6px; width: 270px; }
+  .sidebar .dir-chev { width: 28px; height: 28px; flex-basis: 28px; font-size: 1.05rem; }
+  .sidebar .dir-folder-chev { width: 24px; height: 24px; flex-basis: 24px; font-size: 0.95rem; }
+  .wrong-tabs { margin-top: 2px; }
+}

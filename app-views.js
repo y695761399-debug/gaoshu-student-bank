@@ -103,6 +103,7 @@ function questionCard(q, opts) {
     '<div class="q-head">' +
       '<h3 class="q-title">' + escapeHtml(q.title) + '</h3>' +
       '<div class="q-head-tools">' +
+        ((opts && opts.hint && !q.isUpload) ? hintButtonHtml(q) : '') +
         cheatButtonHtml(q) +
         (q.isUpload ? '' : '<button type="button" class="wrong-toggle wrong-top' + (isWrong(q.id) ? ' active' : '') + '" data-wrong-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isWrong(q.id) ? 'true' : 'false') + '" title="' + (isWrong(q.id) ? '移出错题集' : '加入错题集') + '">' + (isWrong(q.id) ? '★ 已在错题集' : '☆ 加入错题集') + '</button>') +
         '<div class="badges">' +
@@ -157,6 +158,18 @@ function cheatButtonHtml(q) {
   const names = cards.map(function (rule) { return formulaCardsDisplayTitle(noteById[rule.id]); }).join('、');
   return '<button type="button" class="cheat-btn" data-cheat-qid="' + escapeHtml(q.id) + '" title="不离开本题，快速查看：' + escapeHtml(names) + '">' +
     '<span class="cheat-icon" aria-hidden="true">☢</span><span>作弊器</span></button>';
+}
+function hintButtonHtml(q) {
+  return '<div class="hint-wrap">' +
+    '<button type="button" class="hint-btn" data-hint-toggle="' + escapeHtml(q.id) + '" aria-haspopup="true" aria-expanded="false" title="先看提示，不直接给答案">' +
+      '<span class="hint-ico" aria-hidden="true">💡</span><span>提示</span></button>' +
+    '<div class="hint-menu" role="menu" hidden>' +
+      '<div class="hint-menu-kicker">选择提示方式</div>' +
+      '<button type="button" class="hint-menu-item" data-hint-choice="hint" role="menuitem">' +
+        '<span class="hint-menu-ico" aria-hidden="true">💡</span><span><b>提示考点与思路</b><small>只看考点和解题思路，不直接给答案</small></span></button>' +
+      '<button type="button" class="hint-menu-item" data-hint-choice="full" role="menuitem">' +
+        '<span class="hint-menu-ico" aria-hidden="true">📖</span><span><b>完整解析</b><small>答案、白话解析、步骤与易错提醒</small></span></button>' +
+    '</div></div>';
 }
 let formulaModalEl = null;
 let formulaModalSeq = 0;
@@ -1005,7 +1018,7 @@ function renderQuestionDetail(id) {
       '<div class="tri-row"><span class="tri-label">相关知识点</span><div class="tri-links">' + kpHtml + '</div></div>' +
       '<div class="tri-row"><span class="tri-label">前置知识</span><div class="tri-links">' + preHtml + '</div></div>' +
     '</section>' +
-    '<div class="q-list">' + questionCard(q, { focus: true, open: true }) + '</div>' +
+    '<div class="q-list">' + questionCard(q, { focus: true, open: true, hint: true }) + '</div>' +
     '</div>';
   bindAnswerDetails(app);
   window.scrollTo(0, 0);

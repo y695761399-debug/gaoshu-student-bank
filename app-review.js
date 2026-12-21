@@ -144,8 +144,100 @@ function renderReviewView() {
   window.scrollTo(0, 0);
 }
 
+function wrongTabsHtml(active) {
+  return '<div class="wrong-tabs" role="tablist" aria-label="错题与收藏">' +
+    '<a class="wrong-tab' + (active === 'wrong' ? ' active' : '') + '" role="tab" aria-selected="' + (active === 'wrong' ? 'true' : 'false') + '" href="#/wrong"><span aria-hidden="true">✗</span> 错题集 <b>' + wrongSet.length + '</b></a>' +
+    '<a class="wrong-tab' + (active === 'favs' ? ' active' : '') + '" role="tab" aria-selected="' + (active === 'favs' ? 'true' : 'false') + '" href="#/wrong?tab=favs"><span aria-hidden="true">★</span> 我的收藏 <b>' + favSet.length + '</b></a>' +
+  '</div>';
+}
+
+function updateFavsMergedList() {
+  const list = document.getElementById('fav-list');
+  const bar = document.getElementById('fav-result');
+  if (!list) return;
+  const all = favSet.map(function (id) { return qById[id]; }).filter(Boolean).reverse();
+  const s = favState.search.trim().toLowerCase();
+  const items = all.filter(function (q) {
+    if (favState.chapter && q.chapter !== favState.chapter) return false;
+    if (!s) return true;
+    const kpNames = (q.kps || []).map(noteTitle).join(' ');
+    const hay = [q.title, q.chapter, q.type, q.difficulty, (q.tags || []).join(' '), kpNames, stripTags(q.question_html), searchExtra('questions', q.id)].join(' ').toLowerCase();
+    return hay.indexOf(s) >= 0;
+  });
+  if (bar) bar.innerHTML = '共收藏 <strong>' + all.length + '</strong> 道题，当前显示 <strong>' + items.length + '</strong> 道';
+  if (!items.length) {
+    list.innerHTML = '<div class="empty-state"><strong>' + (all.length ? '没有匹配的收藏题目' : '还没有收藏题目') + '</strong>' +
+      (all.length ? '换一个关键词试试。' : '去题库里看到想稍后再做的题，点一下“☆ 收藏”就会出现在这里。') + '</div>';
+    return;
+  }
+  list.innerHTML = items.map(function (q) { return questionCard(q, { open: false }); }).join('');
+  bindAnswerDetails(list);
+  typesetMath(list, true);
+}
+
+function renderFavsInWrong(wq) {
+  favState.chapter = wq.ch || '';
+  const all = favSet.map(function (id) { return qById[id]; }).filter(Boolean).reverse();
+  const chapters = DATA.stats.chapters || [];
+  const favChCount = {};
+  all.forEach(function (q) { favChCount[q.chapter || '未分类'] = (favChCount[q.chapter || '未分类'] || 0) + 1; });
+  const chapterOptions = '<option value="">全部章节</option>' + chapters.filter(function (c) {
+    return (favChCount[c.name] || 0) > 0 || favState.chapter === c.name;
+  }).map(function (c, i) {
+    const label = typeof sidebarChapterTitle === 'function' ? sidebarChapterTitle(c.name, i) : c.name;
+    return '<option value="' + escapeHtml(c.name) + '"' + (favState.chapter === c.name ? ' selected' : '') + '>' + escapeHtml(label) + '（' + (favChCount[c.name] || 0) + '）</option>';
+  }).join('');
+  const hashFor = function (extra) {
+    const parts = [];
+    if (extra && extra.ch) parts.push('ch=' + encodeURIComponent(extra.ch));
+    return '#/wrong?tab=favs' + (parts.length ? '&' + parts.join('&') : '');
+  };
+  app.innerHTML = hero('错题与收藏', '我的收藏', all.length
+    ? '已收藏 ' + all.length + ' 道题，随时可以回来集中练习；在题目卡片底部点击“☆ 收藏”即可添加。'
+    : '还没有收藏题目。在任意题目卡片底部点击“☆ 收藏”，把想稍后再做的题目集中到这里。') +
+    wrongTabsHtml('favs') +
+    '<section class="toolbar" aria-label="收藏筛选">' +
+      '<div class="toolbar-row">' +
+        '<div class="search-box"><input id="fav-search" type="search" placeholder="搜索收藏的题目…" value="' + escapeHtml(favState.search) + '" aria-label="搜索收藏"></div>' +
+        '<select id="fav-chapter" aria-label="收藏章节">' + chapterOptions + '</select>' +
+        '<button type="button" class="btn" id="fav-reset">重置搜索</button>' +
+      '</div>' +
+    '</section>' +
+    '<p class="result-bar" id="fav-result"></p>' +
+    '<div class="q-list" id="fav-list"></div>';
+  const search = document.getElementById('fav-search');
+  if (search) {
+    search.addEventListener('input', function () {
+      favState.search = search.value || '';
+      if (favState.search.trim()) ensureSearchIndexLoaded();
+      updateFavsMergedList();
+    });
+    search.addEventListener('focus', function () { ensureSearchIndexLoaded(); });
+  }
+  const chSel = document.getElementById('fav-chapter');
+  if (chSel) chSel.addEventListener('change', function () {
+    favState.chapter = chSel.value || '';
+    try { history.replaceState(null, '', hashFor({ ch: favState.chapter })); } catch (e) {}
+    updateFavsMergedList();
+    renderSidebar(parseRoute());
+  });
+  const reset = document.getElementById('fav-reset');
+  if (reset) reset.addEventListener('click', function () {
+    favState.search = '';
+    favState.chapter = '';
+    if (search) search.value = '';
+    if (chSel) chSel.value = '';
+    try { history.replaceState(null, '', hashFor({})); } catch (e) {}
+    updateFavsMergedList();
+    renderSidebar(parseRoute());
+  });
+  updateFavsMergedList();
+}
+
 function renderWrongView() {
   const wq = readHashQuery();
+  const isFavTab = parseRoute().name === 'favs' || wq.tab === 'favs';
+  if (isFavTab) { renderFavsInWrong(wq); return; }
   wrongState.chapter = wq.ch || '';
   const chapters = DATA.stats.chapters || [];
   const types = DATA.stats.types || [];
@@ -153,10 +245,10 @@ function renderWrongView() {
   app.innerHTML = hero('错题复习', '我的错题集', all.length
     ? '已收集 ' + all.length + ' 道错题；做题时答错的题目会自动加入，也可以随时手动加入或移除。'
     : '还没有错题。做题时答错的题目会自动加入，也可以在题目卡片底部手动加入。') +
+    wrongTabsHtml('wrong') +
     '<div class="practice-entry">' +
       (all.length ? '<a class="btn primary" href="#/wrong/practice" id="start-wrong-practice">重新做一遍错题（' + all.length + ' 题）→</a>' : '') +
       '<a class="btn' + (all.length ? '' : ' primary') + '" href="#/uploads" id="upload-entry-wrong">＋ 上传不会的题</a>' +
-      '<a class="btn" href="#/favs" id="fav-entry-wrong">★ 我的收藏</a>' +
       '<span class="practice-entry-tip">' + (all.length ? '按错题集随机出题，答对后可选择移出错题集；收藏、上传题可一键进入对应列表' : '把不会的题拍照上传，写下自己的思路，保存到个人错题本') + '</span>' +
     '</div>' +
     '<section class="toolbar" aria-label="错题筛选">' +

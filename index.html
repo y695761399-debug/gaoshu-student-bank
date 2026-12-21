@@ -14,8 +14,8 @@
     (function () {
       var host = location.hostname;
       var online = location.protocol === 'https:' && host === 'y695761399-debug.github.io';
-      var commit = '09eb5e454286916dea3c42ae36cd138dd7f192f8';
-      var ver = '202612212258';
+      var commit = '@@GAOSHU_COMMIT@@';
+      var ver = '202612212340';
       window.__GAOSHU_VER__ = ver;
       window.__GAOSHU_BASE__ = online
         ? 'https://cdn.jsdelivr.net/gh/y695761399-debug/gaoshu-student-bank@' + commit + '/'
@@ -105,6 +105,12 @@
         <a class="home-back-btn" href="#/home" aria-label="返回首页"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10.7V19h11v-8.3"/></svg>返回首页</a>
         <a href="#/questions" data-nav="questions">题库</a>
         <a href="#/review" data-nav="review">今日复习</a>
+        <div class="nav-path-group" id="nav-path-group" hidden>
+          <button type="button" class="nav-path-toggle" id="nav-path-toggle" aria-haspopup="true" aria-expanded="false" aria-label="当前位置与章节入口">
+            <span class="nav-path-kicker">当前位置</span><span class="nav-path-text" id="nav-path-text"></span><span class="nav-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="nav-path-menu" id="nav-path-menu" role="menu" aria-label="当前位置与章节入口"></div>
+        </div>
         <div class="nav-group" data-nav-group="knowledge">
           <button type="button" class="nav-group-toggle" data-nav-toggle="knowledge" aria-haspopup="true" aria-expanded="false">知识梳理<span class="nav-chevron" aria-hidden="true">▾</span></button>
           <div class="nav-group-menu" role="menu" aria-label="知识梳理">

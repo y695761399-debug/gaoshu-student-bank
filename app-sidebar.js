@@ -134,6 +134,57 @@ function sideRouteInfo(route) {
   return { ch: ch, entry: entry, query: query };
 }
 
+// ---------- 顶栏“当前位置”下拉菜单 ----------
+function navPathContext() {
+  const route = parseRoute();
+  const info = sideRouteInfo(route);
+  const ch = info.ch;
+  if (!ch) return null;
+  const chapters = DATA.stats.chapters || [];
+  const idx = chapters.findIndex(function (c) { return c.name === ch; });
+  const chapterLabel = sidebarChapterTitle(ch, idx);
+  const entry = info.entry || getSideEntry(ch) || 'notes';
+  const uploadQs = typeof uploadsAsQuestions === 'function' ? uploadsAsQuestions() : [];
+  const qs = questions.concat(uploadQs).filter(function (q) { return q.chapter === ch; });
+  const total = qs.length;
+  const mastered = qs.filter(function (q) { return masteryOf(q.id) === 'mastered'; }).length;
+  const pct = total ? Math.round(mastered / total * 100) : 0;
+  return { ch: ch, chapterLabel: chapterLabel, entry: entry, entryLabel: sideEntryLabel(entry), total: total, mastered: mastered, pct: pct };
+}
+function closeNavPathGroup() {
+  const group = document.getElementById('nav-path-group');
+  if (!group) return;
+  group.classList.remove('open');
+  const btn = document.getElementById('nav-path-toggle');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+function updateNavPath() {
+  const group = document.getElementById('nav-path-group');
+  if (!group) return;
+  closeNavPathGroup();
+  const ctx = navPathContext();
+  if (!ctx) { group.hidden = true; closeNavPathGroup(); return; }
+  group.hidden = false;
+  const text = document.getElementById('nav-path-text');
+  if (text) text.textContent = ctx.chapterLabel + ' · ' + ctx.entryLabel;
+  const menu = document.getElementById('nav-path-menu');
+  if (!menu) return;
+  const activeEntry = ctx.entry === 'favs' ? 'wrong' : ctx.entry;
+  const entries = [
+    { key: 'notes', ico: '📖', label: '知识点笔记' },
+    { key: 'rules', ico: '✨', label: '同类规律' },
+    { key: 'questions', ico: '📝', label: '题目' },
+    { key: 'wrong', ico: '✗', label: '错题 / 收藏' }
+  ];
+  menu.innerHTML =
+    '<div class="nav-path-menu-kicker">当前位置</div>' +
+    '<div class="nav-path-menu-current">' + escapeHtml(ctx.chapterLabel) + ' <span aria-hidden="true">›</span> ' + escapeHtml(ctx.entryLabel) + '</div>' +
+    '<div class="nav-path-links">' + entries.map(function (en) {
+      return '<a class="nav-path-link' + (activeEntry === en.key ? ' active' : '') + '" href="' + sideEntryHref(ctx.ch, en.key) + '" data-nav-path-ch="' + escapeHtml(ctx.ch) + '" data-nav-path-entry="' + en.key + '"><span aria-hidden="true">' + en.ico + '</span>' + en.label + '</a>';
+    }).join('') + '</div>' +
+    '<div class="nav-path-menu-foot"><span>已掌握 ' + ctx.mastered + ' / ' + ctx.total + '</span><span>本章进度 ' + ctx.pct + '%</span></div>';
+}
+
 function renderSidebar(route) {
   const box = document.getElementById('sidebar');
   if (!box) return;
@@ -145,20 +196,10 @@ function renderSidebar(route) {
   const activeEntry = info.entry;
   if (activeCh && activeEntry) rememberSideEntry(activeCh, activeEntry);
 
-  // 默认只展开当前所在章节；切换章节时收起其他章节
+  // 首次进入某个章节时自动展开；之后允许同时展开多个章节，不再强制收起其他章节
   if (activeCh && sideState.activeChapter !== activeCh) {
-    Object.keys(sideState.expanded).forEach(function (k) {
-      if (k.indexOf('ch:') === 0 || k.indexOf('chf:') === 0) sideState.expanded[k] = false;
-    });
-    sideState.expanded['ch:' + activeCh] = true;
+    if (sideState.expanded['ch:' + activeCh] === undefined) sideState.expanded['ch:' + activeCh] = true;
     sideState.activeChapter = activeCh;
-  } else if (!activeCh) {
-    if (sideState.activeChapter) {
-      Object.keys(sideState.expanded).forEach(function (k) {
-        if (k.indexOf('ch:') === 0 || k.indexOf('chf:') === 0) sideState.expanded[k] = false;
-      });
-    }
-    sideState.activeChapter = '';
   }
 
   const qsByCh = {};
@@ -251,7 +292,7 @@ function renderSidebar(route) {
     return '<div class="dir-chapter' + (open ? ' open' : '') + (isCurrent ? ' current' : '') + (empty ? ' empty' : '') + '">' +
       '<div class="dir-chapter-row">' +
         '<button type="button" class="dir-chev" data-toggle="' + escapeHtml('ch:' + ch) + '" aria-expanded="' + open + '" aria-label="展开或收起' + escapeHtml(entry.label) + '">' + (open ? '▾' : '▸') + '</button>' +
-        '<a class="dir-ch-name" href="' + sideEntryHref(ch, getSideEntry(ch)) + '" title="' + escapeHtml(entry.label) + '">' + escapeHtml(entry.label) + '</a>' +
+        '<a class="dir-ch-name" href="' + sideEntryHref(ch, getSideEntry(ch)) + '" data-side-chapter-name="' + escapeHtml(ch) + '" title="' + escapeHtml(entry.label) + '">' + escapeHtml(entry.label) + '</a>' +
         '<span class="dir-ch-count">' + escapeHtml(countText) + '</span>' +
       '</div>' +
       (total ? '<div class="dir-progress"><span class="dir-progress-bar"><i style="width:' + pct + '%"></i></span><span>已掌握 ' + mastered + ' / ' + total + '</span></div>' : '') +
@@ -290,6 +331,7 @@ function renderSidebar(route) {
       }).join('') +
     '</div></div>' +
     '<p class="dir-foot">点击章节自动进入上次入口，默认为「知识点」；空章节保持灰显。</p>';
+  if (typeof updateNavPath === 'function') updateNavPath();
 }
 
 // 侧栏题目状态直接设置掌握度

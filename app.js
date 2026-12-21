@@ -502,7 +502,7 @@ function toggleFav(id) {
   if (i >= 0) favSet.splice(i, 1); else favSet.push(id);
   saveFavSet();
   const r = parseRoute();
-  if (r.name === 'favs') { render(); return; }
+  if (r.name === 'favs' || (r.name === 'wrong' && readHashQuery().tab === 'favs')) { render(); return; }
   updateFavButtons();
   renderSidebar(r);
 }
@@ -1017,6 +1017,27 @@ function closeNavGroups() {
 function initNavGroups() {
   const nav = document.getElementById('main-nav');
   if (!nav) return;
+  const pathGroup = document.getElementById('nav-path-group');
+  if (pathGroup) {
+    pathGroup.addEventListener('click', function (e) {
+      const toggle = e.target.closest('#nav-path-toggle');
+      if (toggle) {
+        e.preventDefault();
+        const open = !pathGroup.classList.contains('open');
+        closeNavGroups();
+        pathGroup.classList.toggle('open', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        return;
+      }
+      const link = e.target.closest('[data-nav-path-entry]');
+      if (link) {
+        rememberSideEntry(link.getAttribute('data-nav-path-ch') || '', link.getAttribute('data-nav-path-entry') || 'notes');
+        const ch = link.getAttribute('data-nav-path-ch') || '';
+        if (ch) sideState.expanded['ch:' + ch] = true;
+        closeNavPathGroup();
+      }
+    });
+  }
   nav.addEventListener('click', function (e) {
     const toggle = e.target.closest('[data-nav-toggle]');
     if (toggle) {
@@ -1035,12 +1056,19 @@ function initNavGroups() {
   });
   document.addEventListener('click', function (e) {
     if (!e.target.closest('#main-nav .nav-group')) closeNavGroups();
+    if (!e.target.closest('#nav-path-group')) closeNavPathGroup();
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') closeNavGroups();
+    if (e.key === 'Escape') { closeNavGroups(); closeNavPathGroup(); }
   });
   window.addEventListener('resize', closeNavGroups);
   window.addEventListener('scroll', closeNavGroups, { passive: true });
+  let lastNavScrollY = window.scrollY || 0;
+  window.addEventListener('scroll', function () {
+    const y = window.scrollY || 0;
+    if (y > lastNavScrollY + 4) closeNavPathGroup();
+    lastNavScrollY = y;
+  }, { passive: true });
 }
 
 

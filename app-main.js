@@ -38,6 +38,7 @@ function render() {
   examCardOpen = false;
   examCardCurrent = null;
   closeZoom();
+  if (typeof closeHintMenus === 'function') closeHintMenus();
   if (graphCleanup) {
     graphCleanup();
     graphCleanup = null;
@@ -115,8 +116,8 @@ function render() {
     document.title = '编辑上传题 · 《高等数学》学生题库';
     renderUploadFormView(r.id);
   } else if (r.name === 'favs') {
-    document.title = '我的收藏 · 《高等数学》学生题库';
-    renderFavsView();
+    document.title = '错题与收藏 · 《高等数学》学生题库';
+    renderWrongView();
   } else if (r.name === 'quiz') {
     document.title = '随机练习 · 《高等数学》学生题库';
     renderQuizView();
@@ -312,7 +313,9 @@ function init() {
         clearQuestionProgress(id);
         renderKeepingScroll();
       } else {
-        if (val === 'mastered' || val === 'fuzzy' || val === 'unknown') recordMastery(id, val);
+        if ((val === 'mastered' || val === 'fuzzy' || val === 'unknown') && masteryOf(id) === val) {
+          clearQuestionProgress(id);
+        } else if (val === 'mastered' || val === 'fuzzy' || val === 'unknown') recordMastery(id, val);
         else recordQuestionResult(id, val === 'correct');
         renderKeepingScroll();
       }
@@ -338,16 +341,19 @@ function init() {
       if (toggle) {
         const key = toggle.getAttribute('data-toggle');
         const wasOpen = !!sideState.expanded[key];
-        if (key.indexOf('ch:') === 0) {
-          Object.keys(sideState.expanded).forEach(function (k) {
-            if (k.indexOf('ch:') === 0 || k.indexOf('chf:') === 0) sideState.expanded[k] = false;
-          });
-          sideState.expanded[key] = !wasOpen;
-        } else {
-          sideState.expanded[key] = !wasOpen;
-        }
+        sideState.expanded[key] = !wasOpen;
         renderSidebar(parseRoute());
         return;
+      }
+      const chName = e.target.closest('[data-side-chapter-name]');
+      if (chName) {
+        const ch = chName.getAttribute('data-side-chapter-name') || '';
+        if (ch) sideState.expanded['ch:' + ch] = true;
+        if (chName.getAttribute('href') === location.hash) {
+          e.preventDefault();
+          renderSidebar(parseRoute());
+          return;
+        }
       }
       const qAll = e.target.closest('[data-side-all-questions]');
       if (qAll) {

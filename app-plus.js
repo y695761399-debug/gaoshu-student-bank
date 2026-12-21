@@ -952,12 +952,67 @@ function plusOpenAnswerInCard(card) {
 }
 
 let plusGlobalBound = false;
+function closeHintMenus() {
+  document.querySelectorAll('.hint-wrap.open').forEach(function (wrap) {
+    wrap.classList.remove('open');
+    const menu = wrap.querySelector('.hint-menu');
+    if (menu) menu.hidden = true;
+    const btn = wrap.querySelector('[data-hint-toggle]');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  });
+}
+function openDetailHintChoice(mode) {
+  let tries = 0;
+  function go() {
+    const detail = document.querySelector('.detail');
+    if (!detail) return;
+    if (mode === 'full') {
+      const d = detail.querySelector('details.answer');
+      if (d) { d.open = true; try { ensureAnswer(d); } catch (e) {} d.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      return;
+    }
+    const host = document.getElementById('detail-plus');
+    const card = host && host.querySelector('.plus-hint-card');
+    if (!host || !card) {
+      if (tries++ < 30) setTimeout(go, 120);
+      return;
+    }
+    host.querySelectorAll('[data-plus-hint]').forEach(function (b) { b.classList.add('active'); });
+    host.querySelectorAll('[data-plus-hint-body]').forEach(function (el) { el.classList.add('show'); });
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  go();
+}
 function initPlusGlobal() {
   if (plusGlobalBound) return;
   plusGlobalBound = true;
   loadNotebookData();
   loadGameState();
   document.addEventListener('click', function (e) {
+    const hintToggle = e.target.closest('[data-hint-toggle]');
+    if (hintToggle) {
+      e.preventDefault();
+      const wrap = hintToggle.closest('.hint-wrap');
+      if (!wrap) return;
+      const wasOpen = wrap.classList.contains('open');
+      closeHintMenus();
+      if (!wasOpen) {
+        wrap.classList.add('open');
+        hintToggle.setAttribute('aria-expanded', 'true');
+        const menu = wrap.querySelector('.hint-menu');
+        if (menu) menu.hidden = false;
+      }
+      return;
+    }
+    const hintChoice = e.target.closest('[data-hint-choice]');
+    if (hintChoice) {
+      e.preventDefault();
+      const mode = hintChoice.getAttribute('data-hint-choice') || 'hint';
+      closeHintMenus();
+      openDetailHintChoice(mode);
+      return;
+    }
+    if (!e.target.closest('.hint-wrap')) closeHintMenus();
     const plusHint = e.target.closest('[data-plus-hint]');
     if (plusHint) {
       const n = plusHint.getAttribute('data-plus-hint');
@@ -1021,6 +1076,9 @@ function initPlusGlobal() {
     const zoomImg = e.target.closest('.paper-img');
     if (zoomImg && typeof openZoomImg === 'function') { e.preventDefault(); openZoomImg(zoomImg); return; }
   }, false);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeHintMenus();
+  });
   document.addEventListener('change', function (e) {
     if (e.target && e.target.id === 'game-enabled') {
       const g = loadGameState(); g.enabled = !!e.target.checked; saveGameState(); refreshGameWidgets(); plusToast(g.enabled ? '已开启游戏动画' : '已关闭游戏动画');
