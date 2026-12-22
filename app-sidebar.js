@@ -159,6 +159,7 @@ function closeNavPathGroup() {
   if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 let pendingNavPathOpen = false;
+let navPathOpenedAt = 0;
 function requestOpenNavPath() {
   pendingNavPathOpen = true;
 }
@@ -167,6 +168,7 @@ function openNavPathGroup() {
   if (!group || group.hidden) return;
   if (typeof closeNavGroups === 'function') closeNavGroups();
   group.classList.add('open');
+  navPathOpenedAt = Date.now();
   const btn = document.getElementById('nav-path-toggle');
   if (btn) btn.setAttribute('aria-expanded', 'true');
 }

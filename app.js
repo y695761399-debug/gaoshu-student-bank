@@ -1075,7 +1075,10 @@ function initNavGroups() {
   let lastNavScrollY = window.scrollY || 0;
   window.addEventListener('scroll', function () {
     const y = window.scrollY || 0;
-    if (y > lastNavScrollY + 4) closeNavPathGroup();
+    if (y > lastNavScrollY + 4) {
+      // 刚由侧栏或顶部点击打开时，忽略布局变化带来的一次滚动，避免菜单瞬间被关掉
+      if (typeof navPathOpenedAt === 'undefined' || Date.now() - navPathOpenedAt > 450) closeNavPathGroup();
+    }
     lastNavScrollY = y;
   }, { passive: true });
 }
