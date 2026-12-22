@@ -58,10 +58,13 @@
 .nb-tool.is-active { background: var(--plus-blue); color: #fff; border-color: var(--plus-blue); }
 .nb-tool-red { color: #b83a32; }
 .nb-tool-blue { color: #2f5d8a; }
-.nb-tool-hl { background: #fff2b6; }
+.nb-tool-hl { background: #fffdf7; }
 .nb-tool-red.is-active { background: #c94b42; border-color: #c94b42; color: #fff; }
 .nb-tool-blue.is-active { background: #2f6fae; border-color: #2f6fae; color: #fff; }
 .nb-tool-hl.is-active { background: #e8b92d; border-color: #e8b92d; color: #3a2d0f; }
+.nb-size-control { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border: 1px solid #d7c9b0; border-radius: 999px; background: #fffdf7; }
+.nb-size { width: 86px; height: 22px; accent-color: var(--plus-blue); cursor: pointer; }
+.nb-size-value { min-width: 34px; text-align: right; font-size: 12px; color: #3c4a59; font-variant-numeric: tabular-nums; }
 .nb-answer { margin: 8px 0; }
 .nb-meta-edit { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; margin-top: 8px; }
 .nb-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #6d5c48; }

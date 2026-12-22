@@ -143,6 +143,10 @@ function notebookEntryHtml(e) {
       '<button type="button" class="nb-tool nb-tool-blue" data-nb-tool="blue" title="蓝色笔">● 蓝笔</button>' +
       '<button type="button" class="nb-tool nb-tool-hl" data-nb-tool="highlighter" title="浅黄荧光笔">▍荧光笔</button>' +
       '<button type="button" class="nb-tool" data-nb-tool="eraser" title="橡皮">◌ 橡皮</button>' +
+      '<label class="nb-size-control" title="调节当前工具粗细"><span class="nb-tools-label">粗细</span>' +
+        '<input class="nb-size" type="range" min="2" max="40" step="1" value="3" data-nb-size="1" aria-label="笔触粗细">' +
+        '<span class="nb-size-value" data-nb-size-value="1">3px</span>' +
+      '</label>' +
       '<button type="button" class="nb-tool" data-nb-undo="1">↶ 撤销</button>' +
       '<button type="button" class="nb-tool" data-nb-clear="1">清空批注</button>' +
     '</div>' +
@@ -208,6 +212,28 @@ function renderNotebookView() {
   plusNotebookFilter = { q: '', reason: '', chapter: '' };
   updateNotebookList();
 }
+function nbWidthKey(tool) {
+  const t = tool || 'black';
+  return 'nbWidth' + t.charAt(0).toUpperCase() + t.slice(1);
+}
+function nbDefaultWidth(tool) {
+  if (tool === 'highlighter') return 16;
+  if (tool === 'eraser') return 18;
+  return 3;
+}
+function nbToolWidth(card, tool) {
+  const v = Number(card.dataset[nbWidthKey(tool)]);
+  return (v >= 2 && v <= 40) ? v : nbDefaultWidth(tool);
+}
+function nbSyncSizeUi(card) {
+  const tool = card.dataset.nbActiveTool || 'black';
+  const range = card.querySelector('[data-nb-size]');
+  const val = card.querySelector('[data-nb-size-value]');
+  if (!range) return;
+  range.value = String(nbToolWidth(card, tool));
+  if (val) val.textContent = range.value + 'px';
+  range.setAttribute('aria-label', tool === 'eraser' ? '橡皮粗细' : (tool === 'highlighter' ? '荧光笔粗细' : '笔触粗细'));
+}
 function notebookInitCanvases(root) {
   const host = root || document;
   loadNotebookData();
@@ -218,7 +244,7 @@ function notebookInitCanvases(root) {
     const canvas = card.querySelector('.nb-canvas');
     const wrap = card.querySelector('.nb-question-wrap');
     if (!canvas || !wrap) return;
-    card.dataset.nbTool = 'black';
+    card.dataset.nbActiveTool = 'black';
     function entry() { return notebookEntryOf(qid); }
     function setupCanvas() {
       const e = entry(); if (!e) return;
@@ -262,11 +288,11 @@ function notebookInitCanvases(root) {
       try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
       const e = entry(); if (!e) return;
       const rect = canvas.getBoundingClientRect();
-      const tool = card.dataset.nbTool || 'black';
+      const tool = card.dataset.nbActiveTool || 'black';
       const colorMap = { black: '#1f2933', red: '#d6453d', blue: '#2f6fae', highlighter: 'rgba(255,214,64,.42)', eraser: '#000' };
       stroke = {
         color: colorMap[tool] || '#1f2933',
-        width: tool === 'highlighter' ? 16 : (tool === 'eraser' ? 18 : 3),
+        width: nbToolWidth(card, tool),
         erase: tool === 'eraser',
         points: [[(ev.clientX - rect.left) / rect.width, (ev.clientY - rect.top) / rect.height]]
       };
@@ -350,12 +376,14 @@ function notebookBindPage() {
       card.classList.toggle('is-annotating');
       annotate.classList.toggle('active', card.classList.contains('is-annotating'));
       annotate.textContent = card.classList.contains('is-annotating') ? '✓ 完成批注' : '✎ 开始批注';
+      if (card.classList.contains('is-annotating')) nbSyncSizeUi(card);
       return;
     }
-    const tool = e.target.closest('[data-nb-tool]');
+    const tool = e.target.closest('button[data-nb-tool]');
     if (tool) {
-      card.dataset.nbTool = tool.getAttribute('data-nb-tool') || 'black';
-      card.querySelectorAll('[data-nb-tool]').forEach(function (b) { b.classList.toggle('is-active', b === tool); });
+      card.dataset.nbActiveTool = tool.getAttribute('data-nb-tool') || 'black';
+      card.querySelectorAll('button[data-nb-tool]').forEach(function (b) { b.classList.toggle('is-active', b === tool); });
+      nbSyncSizeUi(card);
       return;
     }
     if (e.target.closest('[data-nb-undo]')) {
@@ -393,6 +421,16 @@ function notebookBindPage() {
     entry.updatedAt = Date.now(); saveNotebookData();
   });
   list.addEventListener('input', function (e) {
+    const size = e.target.closest('[data-nb-size]');
+    if (size) {
+      const card = size.closest('.nb-card'); if (!card) return;
+      const tool = card.dataset.nbActiveTool || 'black';
+      const v = Math.max(2, Math.min(40, Number(size.value) || nbDefaultWidth(tool)));
+      card.dataset[nbWidthKey(tool)] = String(v);
+      const out = card.querySelector('[data-nb-size-value]');
+      if (out) out.textContent = v + 'px';
+      return;
+    }
     const note = e.target.closest('[data-nb-note]');
     if (!note) return;
     const entry = notebookEntryOf(note.getAttribute('data-nb-note'));
@@ -416,7 +454,7 @@ function redrawNotebookCard(card) {
     ctx.save();
     ctx.globalCompositeOperation = st.erase ? 'destination-out' : 'source-over';
     ctx.strokeStyle = st.color; ctx.fillStyle = st.color; ctx.lineWidth = Number(st.width) || 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    if (st.points.length === 1) { const p = st.points[0]; ctx.beginPath(); ctx.arc(p[0] * w, p[1] * h, 2, 0, Math.PI * 2); ctx.fill(); }
+    if (st.points.length === 1) { const p = st.points[0]; ctx.beginPath(); ctx.arc(p[0] * w, p[1] * h, Math.max(1, (Number(st.width) || 3) / 2), 0, Math.PI * 2); ctx.fill(); }
     else { ctx.beginPath(); st.points.forEach(function (p, i) { if (!i) ctx.moveTo(p[0] * w, p[1] * h); else ctx.lineTo(p[0] * w, p[1] * h); }); ctx.stroke(); }
     ctx.restore();
   });
