@@ -32,14 +32,14 @@ function exportSectionData(sectionId) {
   });
 }
 function backupDataKeys(sectionId) {
-  if (sectionId === 'all') return ['notes', 'progress', 'favorites', 'wrongSet', 'examHistory', 'activeExam', 'lastView', 'readPositions', 'uploads', 'notebook', 'paperNotes', 'game'];
+  if (sectionId === 'all') return ['notes', 'progress', 'favorites', 'wrongSet', 'examHistory', 'activeExam', 'lastView', 'readPositions', 'practiceSession', 'uploads', 'notebook', 'paperNotes', 'game'];
   const map = {
     notes: ['notes'],
     progress: ['progress'],
     favorites: ['favorites'],
     wrong: ['wrongSet'],
     exams: ['examHistory', 'activeExam'],
-    resume: ['lastView', 'readPositions'],
+    resume: ['lastView', 'readPositions', 'practiceSession'],
     uploads: ['uploads'],
     notebook: ['notebook'],
     paper: ['paperNotes'],
@@ -159,6 +159,15 @@ function mergeLearningData(data, sectionId) {
     pruneReadPositions();
     saveReadPositions();
     parts.push('阅读位置 ' + mergedPositions + ' 条');
+  }
+  if (data.practiceSession && typeof data.practiceSession === 'object' && !Array.isArray(data.practiceSession)) {
+    const ps = data.practiceSession;
+    const valid = ps.version === 1 && Array.isArray(ps.queueIds) && ps.queueIds.every(function (id) { return typeof id === 'string'; });
+    if (valid && (!practiceSession || (Number(ps.updatedAt) || 0) >= (Number(practiceSession.updatedAt) || 0))) {
+      practiceSession = normalizePracticeSession(ps);
+      savePracticeSession();
+      parts.push('练习队列 1 条');
+    }
   }
   let uploadSaveError = '';
   let uploadSavePromise = Promise.resolve();
@@ -655,7 +664,7 @@ function resetMemoryForSection(sectionId) {
     loadExamHistory();
     loadActiveExam();
   }
-  if (sectionId === 'all' || sectionId === 'resume') { loadLastView(); loadReadPositions(); }
+  if (sectionId === 'all' || sectionId === 'resume') { loadLastView(); loadReadPositions(); loadPracticeSession(); }
   if (sectionId === 'all' || sectionId === 'uploads') {
     uploadItems = [];
     uploadsLoaded = true;

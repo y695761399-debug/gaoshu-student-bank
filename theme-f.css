@@ -2987,3 +2987,21 @@ body.study-font-xl .q-card, body.study-font-xl .note-card, body.study-font-xl .n
   .materials-info h3 { font-size: 19px; }
   .materials-actions .btn { width: 100%; justify-content: center; }
 }
+
+/* 连续练习队列：题目标题入口、详情上一题/下一题、列表高亮与继续卡片 */
+.q-title-link { color: inherit; text-decoration: none; }
+.q-title-link:hover { color: #2f638c; text-decoration: underline; text-underline-offset: 3px; }
+.q-card.is-practice-current { box-shadow: 0 0 0 2px rgba(47,99,140,.30), 0 4px 14px rgba(47,99,140,.10); }
+.practice-nav { display: flex; align-items: center; gap: .7rem; margin: .65rem 0 .75rem; padding: .6rem .8rem; border: 1px solid #e0d5bd; border-radius: 12px; background: #fffaf0; flex-wrap: wrap; }
+.practice-nav-info { flex: 1; min-width: 140px; text-align: center; font-size: .86rem; color: #6b5d45; line-height: 1.5; }
+.practice-nav-label { display: block; font-size: .76rem; color: #8a7a5e; }
+.practice-nav .btn { min-height: 2.1rem; padding: .35rem .7rem; font-size: .82rem; }
+.practice-nav .btn[disabled] { opacity: .45; cursor: not-allowed; }
+.resume-card.resume-practice-card { border-color: #d9c39b; }
+.resume-practice-list { white-space: nowrap; }
+@media (max-width: 640px) {
+  .practice-nav { gap: .4rem; padding: .5rem; }
+  .practice-nav-info { order: -1; flex-basis: 100%; }
+  .practice-nav .btn { flex: 1; }
+  .resume-practice-list { width: 100%; }
+}

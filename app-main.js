@@ -194,7 +194,10 @@ function init() {
   }, true);
   window.addEventListener('resize', closeSideMasteryMenu);
   document.addEventListener('scroll', function () { closeSideMasteryMenu(); }, true);
-  window.addEventListener('scroll', debounce(captureReadPosition, 180), { passive: true });
+  window.addEventListener('scroll', debounce(function () {
+    captureReadPosition();
+    if (typeof updatePracticeListScroll === 'function') updatePracticeListScroll();
+  }, 180), { passive: true });
   window.addEventListener('beforeunload', captureReadPosition);
   window.addEventListener('wheel', function () { if (resumeTarget) finishResumeRestore(); }, { passive: true });
   window.addEventListener('touchmove', function () { if (resumeTarget) finishResumeRestore(); }, { passive: true });
@@ -206,6 +209,7 @@ function init() {
   loadActiveExam();
   loadLastView();
   loadReadPositions();
+  loadPracticeSession();
   initNotesDrawer();
   initNavGroups();
   if (typeof initThemeSettings === 'function') initThemeSettings();
@@ -219,6 +223,30 @@ function init() {
     if (handleUploadClick(e)) return;
     if (typeof handleCollectClick === 'function' && handleCollectClick(e)) return;
     if (typeof handleSubmitClick === 'function' && handleSubmitClick(e)) return;
+    const qOpen = e.target.closest('[data-q-open]');
+    if (qOpen) {
+      e.preventDefault();
+      const qid = qOpen.getAttribute('data-q-open');
+      if (qid) {
+        if (typeof startPracticeFromList === 'function') startPracticeFromList(qid);
+        location.hash = '#/q/' + encodeURIComponent(qid);
+      }
+      return;
+    }
+    const pStep = e.target.closest('[data-practice-step]');
+    if (pStep) {
+      e.preventDefault();
+      const qid = pStep.getAttribute('data-practice-step-qid') || '';
+      const nid = typeof practiceStep === 'function' ? practiceStep(qid, Number(pStep.getAttribute('data-practice-step')) || 0) : '';
+      if (nid) location.hash = '#/q/' + encodeURIComponent(nid);
+      return;
+    }
+    const pBack = e.target.closest('[data-practice-back]');
+    if (pBack) {
+      const href = pBack.getAttribute('href') || '#/questions';
+      if (location.hash === href) { e.preventDefault(); render(); }
+      return;
+    }
     const progressOpen = e.target.closest('[data-progress-modal-open]');
     if (progressOpen) {
       e.preventDefault();

@@ -597,6 +597,130 @@ function loadReadPositions() {
 function saveReadPositions() {
   STORAGE.set('readPositions', readPositions);
 }
+/* ---------- 连续练习队列（第一期：题库列表） ---------- */
+const PRACTICE_MAX_ITEMS = 300;
+let practiceSession = null;
+function normalizePracticeSession(obj) {
+  if (!obj || typeof obj !== 'object' || obj.version !== 1 || obj.type !== 'questions' || !Array.isArray(obj.queueIds)) return null;
+  const seen = {};
+  const ids = [];
+  obj.queueIds.forEach(function (id) {
+    if (typeof id !== 'string' || seen[id] || !qById[id] || ids.length >= PRACTICE_MAX_ITEMS) return;
+    seen[id] = true;
+    ids.push(id);
+  });
+  if (!ids.length) return null;
+  let idx = Math.max(0, Math.min(ids.length - 1, Number(obj.currentIndex) || 0));
+  let qid = (typeof obj.currentQid === 'string' && ids.indexOf(obj.currentQid) >= 0) ? obj.currentQid : ids[idx];
+  idx = ids.indexOf(qid);
+  return {
+    version: 1,
+    type: 'questions',
+    contextHash: String(obj.contextHash || '#/questions'),
+    label: String(obj.label || '题库列表').slice(0, 80),
+    queueIds: ids,
+    currentIndex: idx,
+    currentQid: qid,
+    listScrollY: Math.max(0, Number(obj.listScrollY) || 0),
+    limit: Math.max(24, Number(obj.limit) || 24),
+    updatedAt: Number(obj.updatedAt) || Date.now()
+  };
+}
+function loadPracticeSession() {
+  practiceSession = normalizePracticeSession(STORAGE.get('practiceSession', null));
+  if (!practiceSession) STORAGE.remove('practiceSession');
+}
+function savePracticeSession() {
+  if (practiceSession) STORAGE.set('practiceSession', practiceSession);
+  else STORAGE.remove('practiceSession');
+}
+function clearPracticeSession() {
+  practiceSession = null;
+  STORAGE.remove('practiceSession');
+}
+function startPracticeFromList(qid) {
+  if (!qById[qid] || typeof filteredQuestions !== 'function' || typeof state === 'undefined') return;
+  const ids = filteredQuestions().filter(function (q) { return !q.isUpload; }).map(function (q) { return q.id; }).slice(0, PRACTICE_MAX_ITEMS);
+  const idx = ids.indexOf(qid);
+  if (idx < 0) return;
+  const parts = [];
+  parts.push(state.q.chapter || '全部题目');
+  if (state.q.type) parts.push(state.q.type);
+  if (state.q.level) parts.push(levelLabel(state.q.level));
+  if (state.q.search && state.q.search.trim()) parts.push('搜索：' + state.q.search.trim());
+  practiceSession = {
+    version: 1,
+    type: 'questions',
+    contextHash: typeof questionHashFromState === 'function' ? questionHashFromState() : '#/questions',
+    label: parts.join(' · '),
+    queueIds: ids,
+    currentIndex: idx,
+    currentQid: qid,
+    listScrollY: Math.max(0, Math.round(window.scrollY || 0)),
+    limit: Math.max(24, Number(state.q.limit) || 24),
+    updatedAt: Date.now()
+  };
+  savePracticeSession();
+}
+function practiceNavInfo(qid) {
+  const s = practiceSession;
+  if (!s) return null;
+  const i = s.queueIds.indexOf(qid);
+  if (i < 0) return null;
+  return {
+    index: i,
+    total: s.queueIds.length,
+    prevId: i > 0 ? s.queueIds[i - 1] : '',
+    nextId: i < s.queueIds.length - 1 ? s.queueIds[i + 1] : '',
+    label: s.label,
+    contextHash: s.contextHash
+  };
+}
+function practiceStep(qid, delta) {
+  const s = practiceSession;
+  if (!s) return '';
+  const i = s.queueIds.indexOf(qid);
+  const ni = i + Number(delta || 0);
+  if (i < 0 || ni < 0 || ni >= s.queueIds.length) return '';
+  const nid = s.queueIds[ni];
+  s.currentIndex = ni;
+  s.currentQid = nid;
+  s.updatedAt = Date.now();
+  savePracticeSession();
+  return nid;
+}
+function updatePracticeListScroll() {
+  const s = practiceSession;
+  if (!s || typeof parseRoute !== 'function' || parseRoute().name !== 'questions') return;
+  if (location.hash !== s.contextHash) return;
+  const y = Math.max(0, Math.round(window.scrollY || 0));
+  if (Math.abs(y - s.listScrollY) < 20) return;
+  s.listScrollY = y;
+  savePracticeSession();
+}
+function preparePracticeListRestore() {
+  const s = practiceSession;
+  if (!s || location.hash !== s.contextHash) return;
+  const idx = s.queueIds.indexOf(s.currentQid);
+  if (idx < 0 || typeof state === 'undefined') return;
+  state.q.limit = Math.max(24, Number(s.limit) || 24, Math.ceil((idx + 1) / 24) * 24);
+}
+function finishPracticeListRestore() {
+  const s = practiceSession;
+  if (!s || location.hash !== s.contextHash) return;
+  const run = function () {
+    const card = document.getElementById('q-' + s.currentQid);
+    document.querySelectorAll('.q-card.is-practice-current').forEach(function (c) { c.classList.remove('is-practice-current'); });
+    if (!card) return;
+    card.classList.add('is-practice-current');
+    window.scrollTo(0, Math.max(0, Number(s.listScrollY) || 0));
+    setTimeout(function () {
+      const r = card.getBoundingClientRect();
+      if (r.top < 70 || r.bottom > window.innerHeight - 20) card.scrollIntoView({ block: 'center' });
+    }, 80);
+  };
+  requestAnimationFrame(function () { setTimeout(run, 60); });
+}
 function viewHashFor(kind, id) {
   const base = kind === 'question' ? '#/q/' : kind === 'note' ? '#/note/' : '#/rule/';
   return base + encodeURIComponent(id);
@@ -622,23 +746,32 @@ function lastViewInfo() {
   };
 }
 function continueCardHtml() {
-  const t = lastViewInfo();
+  const ps = (practiceSession && qById[practiceSession.currentQid]) ? practiceSession : null;
+  const t = ps ? (function () {
+    const q = qById[ps.currentQid];
+    return { kind: 'question', id: ps.currentQid, ts: ps.updatedAt, section: '', chapter: q.chapter || '', title: q.title || q.id };
+  })() : lastViewInfo();
   if (!t) return '';
   const pos = readPositions[readKey(t.kind, t.id)];
   const pct = pos ? normalizePct(pos.pct) : 0;
   const place = pct >= 99 ? '末尾' : (pct > 0 ? '约 ' + Math.round(pct) + '% 处' : '开头');
-  const meta = [t.chapter, t.section].filter(Boolean).join(' · ');
+  const meta = ps ? ps.label : [t.chapter, t.section].filter(Boolean).join(' · ');
   const hash = escapeHtml(resumeHashFor(t.kind, t.id));
-  return '<section class="resume-card" aria-label="继续上次学习">' +
+  const practiceIdx = ps ? ps.queueIds.indexOf(ps.currentQid) : -1;
+  const detailText = ps
+    ? '练习队列：第 ' + (practiceIdx + 1) + ' / ' + ps.queueIds.length + ' 题 · 上次看到：' + place + ' · ' + escapeHtml(formatAgo(ps.updatedAt)) + ' · 仅保存在当前浏览器'
+    : '上次看到：' + place + ' · ' + escapeHtml(formatAgo(t.ts)) + ' · 仅保存在当前浏览器';
+  const listButton = ps ? '<a class="btn resume-practice-list" href="' + escapeHtml(ps.contextHash) + '" data-practice-back="1">回题库列表</a>' : '';
+  return '<section class="resume-card' + (ps ? ' resume-practice-card' : '') + '" aria-label="' + (ps ? '继续练习' : '继续上次学习') + '">' +
     '<div class="resume-main">' +
-      '<p class="resume-eyebrow">继续上次学习</p>' +
-      '<div class="resume-title-row"><span class="resume-kind">' + escapeHtml(READ_KIND_LABELS[t.kind]) + '</span>' +
+      '<p class="resume-eyebrow">' + (ps ? '继续练习' : '继续上次学习') + '</p>' +
+      '<div class="resume-title-row"><span class="resume-kind">' + escapeHtml(ps ? '题目' : READ_KIND_LABELS[t.kind]) + '</span>' +
         (meta ? '<span class="resume-meta">' + escapeHtml(meta) + '</span>' : '') + '</div>' +
       '<h2 class="resume-title"><a href="' + hash + '">' + escapeHtml(t.title) + '</a></h2>' +
-      '<p class="resume-detail">上次看到：' + place + ' · ' + escapeHtml(formatAgo(t.ts)) + ' · 仅保存在当前浏览器</p>' +
+      '<p class="resume-detail">' + detailText + '</p>' +
     '</div>' +
     '<div class="resume-actions">' +
-      '<a class="btn btn-primary resume-go" href="' + hash + '">继续学习 →' +
+      '<a class="btn btn-primary resume-go" href="' + hash + '">' + (ps ? '继续做题 →' : '继续学习 →') +
         '<span class="sword-clash" aria-hidden="true">' +
           '<svg viewBox="0 0 64 52" focusable="false">' +
             '<g class="sword-left">' +
@@ -659,6 +792,7 @@ function continueCardHtml() {
           '</svg>' +
         '</span>' +
       '</a>' +
+      listButton +
       '<button type="button" class="btn resume-clear resume-eraser" id="resume-clear" title="清除上次学习记录" aria-label="清除上次学习记录">' +
         '<span class="eraser-ico" aria-hidden="true">' +
           '<svg viewBox="0 0 36 30" focusable="false">' +
@@ -678,16 +812,21 @@ function continueCardHtml() {
   '</section>';
 }
 function clearLastView() {
-  if (!lastView) return;
-  delete readPositions[readKey(lastView.kind, lastView.id)];
-  lastView = null;
-  saveLastView();
-  saveReadPositions();
+  if (lastView) {
+    delete readPositions[readKey(lastView.kind, lastView.id)];
+    lastView = null;
+    saveLastView();
+    saveReadPositions();
+  }
+  clearPracticeSession();
 }
 function updateMobileResumeBar() {
   const bar = document.getElementById('mobile-resume-bar');
   if (!bar) return;
-  const t = lastViewInfo();
+  const ps = (practiceSession && qById[practiceSession.currentQid]) ? practiceSession : null;
+  const t = ps
+    ? { kind: 'question', id: ps.currentQid, ts: ps.updatedAt, title: qById[ps.currentQid].title || ps.currentQid }
+    : lastViewInfo();
   const r = parseRoute();
   const onExam = r.name === 'exam' || r.name === 'examResult';
   const same = !!(t && activeRead && activeRead.kind === t.kind && activeRead.id === t.id);
@@ -698,10 +837,13 @@ function updateMobileResumeBar() {
     return;
   }
   const hash = escapeHtml(resumeHashFor(t.kind, t.id));
-  const label = READ_KIND_LABELS[t.kind] + ' · ' + t.title;
+  const label = ps
+    ? '继续练习 · 第 ' + (ps.queueIds.indexOf(ps.currentQid) + 1) + '/' + ps.queueIds.length + ' 题 · ' + t.title
+    : READ_KIND_LABELS[t.kind] + ' · ' + t.title;
+  const kicker = ps ? '继续练习' : '继续上次学习';
   bar.innerHTML = '<div class="mobile-resume-inner">' +
     '<a class="mobile-resume-link" href="' + hash + '">' +
-      '<span class="mobile-resume-kicker">继续上次学习</span>' +
+      '<span class="mobile-resume-kicker">' + kicker + '</span>' +
       '<span class="mobile-resume-title">' + escapeHtml(label) + '</span>' +
     '</a>' +
     '<button type="button" class="mobile-resume-clear" id="mobile-resume-clear" aria-label="清除上次学习记录">×</button>' +

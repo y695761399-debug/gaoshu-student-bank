@@ -103,7 +103,7 @@ function questionCard(q, opts) {
   const focusClass = opts && opts.focus ? ' focus' : '';
   return '<article class="q-card' + focusClass + '" id="q-' + escapeHtml(q.id) + '" tabindex="0" aria-label="' + escapeHtml(q.title) + '，按回车展开答案">' +
     '<div class="q-head">' +
-      '<h3 class="q-title">' + escapeHtml(q.title) + '</h3>' +
+      '<h3 class="q-title">' + ((opts && opts.detail) ? escapeHtml(q.title) : '<a class="q-title-link" href="#/q/' + encodeURIComponent(q.id) + '" data-q-open="' + escapeHtml(q.id) + '" title="打开题目详情">' + escapeHtml(q.title) + '</a>') + '</h3>' +
       '<div class="q-head-tools">' +
         (!q.isUpload ? hintButtonHtml(q) : '') +
         cheatButtonHtml(q) +
@@ -714,6 +714,7 @@ function renderHomeView() {
         '<span class="home-daily-stamp" aria-hidden="true">今日<br>挑战</span>' +
       '</a>' +
     '</section>' +
+    continueCardHtml() +
     '<div class="home-grid-head"><div><span class="home-grid-title">学习入口</span><span class="home-grid-sub">从最需要的开始</span></div><span class="home-grid-count">共 6 个入口</span></div>' +
     '<div class="home-grid">' + homeEntryCardsHtml(mastered, total, pct, due, notesTotal, chapterCount, wrongCount, uploadCount, userNotes) + '</div>' +
     '<div class="home-moved-row">' +
@@ -873,8 +874,10 @@ function renderQuestionsView() {
   });
   syncChips('q-types', 'type', state.q.type);
   state.q.limit = 24;
+  if (typeof preparePracticeListRestore === 'function') preparePracticeListRestore();
   updateQuestionList();
   window.scrollTo(0, 0);
+  if (typeof finishPracticeListRestore === 'function') finishPracticeListRestore();
 }
 
 function syncChips(containerId, attr, value) {
@@ -1009,14 +1012,24 @@ function renderQuestionDetail(id) {
   const preHtml = preIds.length
     ? preIds.map(function (nid) { return noteLink(nid, noteTitle(nid)); }).join('')
     : '<span class="tri-empty">暂无前置知识</span>';
+  const pNav = typeof practiceNavInfo === 'function' ? practiceNavInfo(id) : null;
+  const backHref = pNav ? escapeHtml(pNav.contextHash) : '#/questions';
+  const practiceNavHtml = pNav
+    ? '<div class="practice-nav" aria-label="练习队列导航">' +
+        '<button type="button" class="btn practice-prev" data-practice-step="-1" data-practice-step-qid="' + escapeHtml(id) + '"' + (pNav.prevId ? '' : ' disabled') + '>← 上一题</button>' +
+        '<span class="practice-nav-info">连续练习 · 第 ' + (pNav.index + 1) + ' / ' + pNav.total + ' 题<span class="practice-nav-label">' + escapeHtml(pNav.label) + '</span></span>' +
+        '<button type="button" class="btn practice-next" data-practice-step="1" data-practice-step-qid="' + escapeHtml(id) + '"' + (pNav.nextId ? '' : ' disabled') + '>下一题 →</button>' +
+      '</div>'
+    : '';
   app.innerHTML = '<div class="detail">' +
-    '<a class="back-link" href="#/questions">← 返回题库</a>' +
+    '<a class="back-link" href="' + backHref + '"' + (pNav ? ' data-practice-back="1"' : '') + '>← 返回题库</a>' +
     '<section class="tri-nav" aria-label="知识位置导航">' +
       '<div class="tri-row"><span class="tri-label">所属规律</span><div class="tri-links">' + ruleHtml + '</div></div>' +
       '<div class="tri-row"><span class="tri-label">相关知识点</span><div class="tri-links">' + kpHtml + '</div></div>' +
       '<div class="tri-row"><span class="tri-label">前置知识</span><div class="tri-links">' + preHtml + '</div></div>' +
     '</section>' +
-    '<div class="q-list">' + questionCard(q, { focus: true, open: true, hint: true }) + '</div>' +
+    practiceNavHtml +
+    '<div class="q-list">' + questionCard(q, { focus: true, open: true, hint: true, detail: true }) + '</div>' +
     '</div>';
   bindAnswerDetails(app);
   window.scrollTo(0, 0);

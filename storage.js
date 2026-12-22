@@ -28,7 +28,8 @@
     readPositions: 'gaoshu_read_positions_v2',
     notebook: 'gaoshu_notebook_v2',
     game: 'gaoshu_game_v2',
-    customWrong: 'gaoshu_custom_wrong_questions_v2'
+    customWrong: 'gaoshu_custom_wrong_questions_v2',
+    practiceSession: 'gaoshu_practice_session_v2'
   };
   const LEGACY_KEYS = {
     notes: 'gaoshu_user_notes_v1',
@@ -49,7 +50,7 @@
     { id: 'favorites', label: '我的收藏', unit: '条', desc: '收藏 / 稍后再做的题目。', local: ['favorites'], dataKeys: ['favorites'] },
     { id: 'wrong', label: '错题集', unit: '条', desc: '手动加入或模拟考试、错题重练产生的错题。', local: ['wrong'], dataKeys: ['wrongSet'] },
     { id: 'exams', label: '模拟考试', unit: '条', desc: '模拟考试历史记录和正在进行的考试进度。', local: ['examHistory', 'activeExam'], dataKeys: ['examHistory', 'activeExam'] },
-    { id: 'resume', label: '学习位置', unit: '条', desc: '上次学习位置、继续学习卡片，以及题目/笔记/规律的阅读滚动位置。', local: ['lastView', 'readPositions'], dataKeys: ['lastView', 'readPositions'] },
+    { id: 'resume', label: '学习位置', unit: '条', desc: '上次学习位置、继续学习卡片、连续练习队列，以及题目/笔记/规律的阅读滚动位置。', local: ['lastView', 'readPositions', 'practiceSession'], dataKeys: ['lastView', 'readPositions', 'practiceSession'] },
     { id: 'uploads', label: '我的错题（含图片）', unit: '道', desc: '个人错题本里的上传题文字、题目图片、答案图片、思路和标签。', idb: true, dataKeys: ['uploads'] },
     { id: 'notebook', label: '电子错题本', unit: '条', desc: '收进电子错题本的题目、三色批注、荧光笔、错因、知识点和便签。', local: ['notebook'], dataKeys: ['notebook'] },
     { id: 'paper', label: '纸质笔记', unit: '篇', desc: '拍照上传的纸质笔记图片、标题、章节、标签、文字和 OCR 内容。', idb: true, dataKeys: ['paperNotes'] },
@@ -492,6 +493,7 @@
       activeExam: data.activeExam || null,
       lastView: data.lastView || null,
       readPositions: data.readPositions || {},
+      practiceSession: data.practiceSession || null,
       notebook: data.notebook || [],
       game: data.game || {}
     };
