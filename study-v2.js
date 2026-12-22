@@ -122,7 +122,7 @@
       '<h3>' + v2Esc(title) + '</h3>' +
       '<p class="study-v2-desc">把题目、答案、解析或配图的问题记下来，保存在本机，后续统一处理。</p>' +
       '<label class="study-v2-label">问题类型</label>' +
-      '<select class="study-v2-select" id="study-report-type"><option value="题干有误">题干有误</option><option value="答案有误">答案有误</option><option value="解析有误">解析有误</option><option value="配图有误">配图有误</option><option value="其他">其他</option></select>' +
+      '<select class="study-v2-select" id="study-report-type"><option value="题目错误">题目错误</option><option value="答案错误">答案错误</option><option value="解析错误">解析错误</option><option value="公式错误">公式错误</option><option value="选项错误">选项错误</option><option value="其他">其他</option></select>' +
       '<textarea class="study-v2-textarea" id="study-report-text" rows="4" placeholder="请描述具体哪里不对、应该是什么……"></textarea>' +
       '<div class="study-v2-actions"><button type="button" class="btn" data-study-v2-dismiss>取消</button><button type="button" class="btn btn-primary" id="study-report-save">提交报错记录</button></div>',
       'study-report-modal'
@@ -132,10 +132,38 @@
       const text = modal.querySelector('#study-report-text').value.trim();
       if (!text) { v2Toast('请填写具体问题'); return; }
       const list = v2StorageGet(REPORT_KEY, []);
-      list.push({ qid: qid, title: title, type: modal.querySelector('#study-report-type').value, text: text, at: Date.now() });
+      const record = { qid: qid, title: title, type: modal.querySelector('#study-report-type').value, text: text, at: Date.now() };
+      list.push(record);
       v2StorageSet(REPORT_KEY, list.slice(-100));
-      v2Toast('报错已记录在本机');
-      modal.remove(); document.body.classList.remove('study-v2-modal-open');
+      const summary = '【高数题库报错】\n题目：' + title + '\n类型：' + record.type + '\n说明：' + record.text + '\n时间：' + new Date(record.at).toLocaleString();
+      const box = modal.querySelector('.study-report-result');
+      if (!box) {
+        const done = document.createElement('div');
+        done.className = 'study-report-result';
+        done.innerHTML = '<p class="study-report-ok">反馈已记录到本机，可复制发给管理员或导出反馈文件。</p>' +
+          '<textarea class="study-v2-textarea" id="study-report-copy-text" rows="4" readonly>' + v2Esc(summary) + '</textarea>' +
+          '<div class="study-v2-actions"><button type="button" class="btn" id="study-report-copy">复制反馈内容</button>' +
+          '<button type="button" class="btn" id="study-report-export">导出反馈文件</button></div>';
+        modal.querySelector('.study-v2-dialog').appendChild(done);
+        done.querySelector('#study-report-copy').addEventListener('click', function () {
+          const ta = done.querySelector('#study-report-copy-text');
+          ta.select();
+          let copied = false;
+          try { copied = document.execCommand('copy'); } catch (e) {}
+          if (!copied && navigator.clipboard) { navigator.clipboard.writeText(summary).catch(function () {}); copied = true; }
+          v2Toast(copied ? '反馈内容已复制' : '请手动复制文本框内容');
+        });
+        done.querySelector('#study-report-export').addEventListener('click', function () {
+          const blob = new Blob([JSON.stringify(list, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = '高数题库报错反馈-' + new Date().toISOString().slice(0, 10) + '.json';
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        });
+      }
+      v2Toast('反馈已记录');
     });
   }
 
@@ -191,38 +219,48 @@
   /* ---------- 打印错题小卷 / 公式卡 ---------- */
   function buildPrintHtml(opts) {
     const chapters = opts.chapters || [];
+    const kps = opts.kps || [];
     const questionsToPrint = (typeof questions !== 'undefined' ? questions : []).filter(function (q) {
       const isW = (typeof isWrong === 'function' && isWrong(q.id)) || (typeof wrongSet !== 'undefined' && wrongSet.indexOf(q.id) >= 0);
       const isF = typeof favSet !== 'undefined' && favSet.indexOf(q.id) >= 0;
       if (!(isW || isF)) return false;
-      return !opts.onlyChapters || !chapters.length || chapters.indexOf(q.chapter) >= 0;
+      if (opts.onlyChapters && chapters.length && chapters.indexOf(q.chapter) < 0) return false;
+      if (opts.onlyKps && kps.length) {
+        const qk = Array.isArray(q.kps) ? q.kps : [];
+        if (!qk.some(function (k) { return kps.indexOf(k) >= 0; })) return false;
+      }
+      return true;
     });
     const cards = [];
     if (opts.formulaCards && typeof notes !== 'undefined') {
       notes.forEach(function (n) {
-        if (n && /口袋卡/.test(n.title || '') && (!opts.onlyChapters || !chapters.length || chapters.indexOf(n.chapter) >= 0)) cards.push(n);
+        if (!n || !/口袋卡/.test(n.title || '')) return;
+        if (opts.onlyChapters && chapters.length && chapters.indexOf(n.chapter) < 0) return;
+        cards.push(n);
       });
     }
-    let html = '<div class="study-print-doc"><h1>' + (opts.mode === 'formula' ? '公式口袋卡' : '错题小卷') + '</h1><div class="study-print-meta">生成时间：' + v2Esc(new Date().toLocaleString()) + ' · 范围：' + (opts.onlyChapters && chapters.length ? v2Esc(chapters.join('、')) : '全部范围') + '</div>';
-    if (opts.mode !== 'formula' || !opts.formulaCards) {
+    let html = '<div class="study-print-doc"><h1>' + (opts.onlyFormula ? '公式口袋卡' : '错题小卷') + '</h1><div class="study-print-meta">生成时间：' + v2Esc(new Date().toLocaleString()) + ' · 范围：' + (opts.onlyChapters && chapters.length ? v2Esc(chapters.join('、')) : (opts.onlyKps && kps.length ? '知识点：' + v2Esc(kps.join('、')) : '全部范围')) + '</div>';
+    let answerHtml = '';
+    if (!opts.onlyFormula) {
       html += '<h2>题目复习</h2>';
       if (!questionsToPrint.length) html += '<p>当前范围内没有错题/收藏。</p>';
       questionsToPrint.forEach(function (q, i) {
         html += '<section class="study-print-q"><h3>' + (i + 1) + '. ' + v2Esc(q.title) + '</h3><div class="study-print-meta">' + v2Esc(q.chapter) + ' · ' + v2Esc(q.type) + ' · Lv.' + v2Esc(q.level || '') + '</div>' +
           '<div class="study-print-body">' + (q.isUpload ? (q.question_html || '') : (q.type === '选择题' ? (typeof choiceOptionsHtml === 'function' ? choiceOptionsHtml(q) : (q.question_html || '')) : (q.question_html || ''))) + '</div>';
-        if (opts.answers) {
-          html += '<div class="study-print-answer"><strong>答案：</strong>' + (q.answer_html || v2Esc(q.answer || '')) + '<div class="study-print-analysis"><strong>解析：</strong>' + (q.analysis_html || v2Esc(q.analysis || '')) + '</div></div>';
-        } else {
-          html += '<div class="study-print-lines">' + Array(5).join('<div></div>') + '</div>';
-        }
+        if (opts.blankSpace) html += '<div class="study-print-lines">' + Array(6).join('<div></div>') + '</div>';
+        const ansInner = '<strong>答案：</strong>' + (q.answer_html || v2Esc(q.answer || '')) + (opts.analysis ? '<div class="study-print-analysis"><strong>解析：</strong>' + (q.analysis_html || v2Esc(q.analysis || '')) + '</div>' : '');
+        if (opts.answers && !opts.answersSeparate) html += '<div class="study-print-answer">' + ansInner + '</div>';
+        if (opts.answers && opts.answersSeparate) answerHtml += '<div class="study-print-ans-item"><h3>' + (i + 1) + '. ' + v2Esc(q.title) + '</h3><div class="study-print-answer">' + ansInner + '</div></div>';
         html += '</section>';
       });
+      if (opts.answers && opts.answersSeparate && answerHtml) html += '<div class="study-print-answer-page"><h2>参考答案与解析</h2>' + answerHtml + '</div>';
     }
     if (opts.formulaCards && cards.length) {
-      html += '<h2>公式口袋卡</h2>';
+      html += '<h2>公式口袋卡</h2><div class="study-print-cards-grid">';
       cards.forEach(function (n) {
         html += '<section class="study-print-card"><h3>' + v2Esc(n.title || n.id) + '</h3><div>' + (n.body_html || v2Esc(n.summary || '')) + '</div></section>';
       });
+      html += '</div>';
     }
     html += '</div>';
     return html;
@@ -230,6 +268,16 @@
   function openPrintDialog() {
     const allChapters = [];
     (typeof questions !== 'undefined' ? questions : []).forEach(function (q) { if (q.chapter && allChapters.indexOf(q.chapter) < 0) allChapters.push(q.chapter); });
+    const kpMap = {};
+    (typeof questions !== 'undefined' ? questions : []).forEach(function (q) {
+      const isW = (typeof isWrong === 'function' && isWrong(q.id)) || (typeof wrongSet !== 'undefined' && wrongSet.indexOf(q.id) >= 0);
+      const isF = typeof favSet !== 'undefined' && favSet.indexOf(q.id) >= 0;
+      if (!(isW || isF) || !Array.isArray(q.kps)) return;
+      q.kps.forEach(function (k) { kpMap[k] = (typeof noteTitle === 'function' && noteTitle(k)) || k; });
+    });
+    const allKps = Object.keys(kpMap);
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem('gaoshu_study_print_opts_v2') || '{}'); } catch (e) {}
     const modal = v2Modal(
       '<div class="study-v2-kicker">打印中心</div>' +
       '<h3>打印错题小卷 / 公式卡</h3>' +
@@ -237,22 +285,64 @@
       '<div class="study-print-options">' +
         '<label><input type="radio" name="study-print-scope" value="all" checked> 全部错题范围</label>' +
         '<label><input type="radio" name="study-print-scope" value="chapters"> 按章节勾选（期末范围可自行勾选）</label>' +
+        (allKps.length ? '<label><input type="radio" name="study-print-scope" value="kps"> 按知识点勾选</label>' : '') +
       '</div>' +
       '<div class="study-print-chapters">' + allChapters.map(function (ch) { return '<label><input type="checkbox" value="' + v2Esc(ch) + '"> ' + v2Esc(ch) + '</label>'; }).join('') + '</div>' +
+      (allKps.length ? '<div class="study-print-kps">' + allKps.map(function (k) { return '<label><input type="checkbox" value="' + v2Esc(k) + '"> ' + v2Esc(kpMap[k]) + '</label>'; }).join('') + '</div>' : '') +
       '<div class="study-print-checks">' +
-        '<label><input type="checkbox" id="study-print-answers" checked> 附带答案与解析</label>' +
+        '<label><input type="checkbox" id="study-print-blank" checked> 留答题空白</label>' +
+        '<label><input type="checkbox" id="study-print-answers" checked> 附带答案</label>' +
+        '<label><input type="checkbox" id="study-print-analysis" checked> 附带解析</label>' +
+        '<label><input type="checkbox" id="study-print-separate"> 答案单独成页</label>' +
         '<label><input type="checkbox" id="study-print-cards" checked> 附带公式口袋卡</label>' +
+        '<label><input type="checkbox" id="study-print-formula-only"> 只打印公式口袋卡</label>' +
       '</div>' +
       '<div class="study-v2-actions"><button type="button" class="btn" data-study-v2-dismiss>取消</button><button type="button" class="btn btn-primary" id="study-print-go">打印 / 保存 PDF</button></div>',
       'study-print-modal'
     );
+    // 记住上次打印选项
+    if (saved.scope) {
+      const sr = modal.querySelector('input[name="study-print-scope"][value="' + saved.scope + '"]');
+      if (sr) sr.checked = true;
+    }
+    ['blank', 'answers', 'analysis', 'separate', 'cards', 'formula-only'].forEach(function (k) {
+      const el = modal.querySelector('#study-print-' + k);
+      if (el && typeof saved[k] === 'boolean') el.checked = saved[k];
+    });
+    (saved.chapters || []).forEach(function (ch) {
+      const el = modal.querySelector('.study-print-chapters input[value="' + ch.replace(/"/g, '\\"') + '"]');
+      if (el) el.checked = true;
+    });
+    (saved.kps || []).forEach(function (k) {
+      const el = modal.querySelector('.study-print-kps input[value="' + k.replace(/"/g, '\\"') + '"]');
+      if (el) el.checked = true;
+    });
     modal.querySelector('[data-study-v2-dismiss]').addEventListener('click', function () { modal.remove(); document.body.classList.remove('study-v2-modal-open'); });
     modal.querySelector('.study-v2-close').addEventListener('click', function () { modal.remove(); document.body.classList.remove('study-v2-modal-open'); });
     modal.querySelector('#study-print-go').addEventListener('click', async function () {
       const scope = modal.querySelector('input[name="study-print-scope"]:checked').value;
       const chapters = scope === 'chapters' ? Array.from(modal.querySelectorAll('.study-print-chapters input:checked')).map(function (x) { return x.value; }) : [];
+      const kps = scope === 'kps' ? Array.from(modal.querySelectorAll('.study-print-kps input:checked')).map(function (x) { return x.value; }) : [];
       if (scope === 'chapters' && !chapters.length) { v2Toast('请至少勾选一个章节'); return; }
-      const opts = { onlyChapters: scope === 'chapters', chapters: chapters, answers: modal.querySelector('#study-print-answers').checked, formulaCards: modal.querySelector('#study-print-cards').checked, mode: modal.querySelector('#study-print-cards').checked && !modal.querySelector('#study-print-answers').checked ? 'formula' : 'wrong' };
+      if (scope === 'kps' && !kps.length) { v2Toast('请至少勾选一个知识点'); return; }
+      const onlyFormula = modal.querySelector('#study-print-formula-only').checked;
+      const opts = {
+        onlyChapters: scope === 'chapters', chapters: chapters,
+        onlyKps: scope === 'kps', kps: kps,
+        blankSpace: modal.querySelector('#study-print-blank').checked,
+        answers: modal.querySelector('#study-print-answers').checked,
+        analysis: modal.querySelector('#study-print-analysis').checked,
+        answersSeparate: modal.querySelector('#study-print-separate').checked,
+        formulaCards: modal.querySelector('#study-print-cards').checked || onlyFormula,
+        onlyFormula: onlyFormula
+      };
+      try {
+        localStorage.setItem('gaoshu_study_print_opts_v2', JSON.stringify({
+          scope: scope, chapters: chapters, kps: kps,
+          blank: opts.blankSpace, answers: opts.answers, analysis: opts.analysis,
+          separate: opts.answersSeparate, cards: modal.querySelector('#study-print-cards').checked, 'formula-only': onlyFormula
+        }));
+      } catch (e) {}
       if (typeof ensureAnswersLoaded === 'function') { try { await ensureAnswersLoaded(); } catch (e) {} }
       if (opts.formulaCards && typeof ensureNotesBodyLoaded === 'function') { try { await ensureNotesBodyLoaded(); } catch (e) {} }
       document.querySelectorAll('.study-print-area').forEach(function (x) { x.remove(); });
@@ -284,10 +374,29 @@
     const box = document.createElement('section');
     box.className = 'study-backup-center';
     box.innerHTML = '<div><strong>学习数据完整备份中心</strong><span>一键导出/导入本机所有学习数据（错题、笔记、考试记录、速度、上传题图片、纸质笔记等）。</span></div>' +
-      '<div class="study-backup-actions"><button type="button" class="btn btn-primary" id="study-backup-export">一键导出全部学习数据</button><button type="button" class="btn" id="study-backup-import">导入备份（合并）</button><input type="file" id="study-backup-file" accept="application/json,.json" hidden></div>';
+      '<div class="study-backup-meta" id="study-backup-meta"></div>' +
+      '<div class="study-backup-actions"><button type="button" class="btn btn-primary" id="study-backup-export">导出完整备份（含图片）</button><button type="button" class="btn" id="study-backup-import">导入备份（合并）</button><input type="file" id="study-backup-file" accept="application/json,.json" hidden></div>';
     if (first.className && /hero|detail|data-page/.test(first.className)) first.insertAdjacentElement('afterend', box);
     else host.insertBefore(box, first);
-    box.querySelector('#study-backup-export').addEventListener('click', function () { if (typeof exportAllLearningData === 'function') exportAllLearningData(); });
+    const meta = box.querySelector('#study-backup-meta');
+    if (meta) {
+      let wrongN = 0, favN = 0, noteN = 0, nbN = 0, examN = 0;
+      try { wrongN = (typeof wrongSet !== 'undefined' && wrongSet.length) || 0; } catch (e) {}
+      try { favN = (typeof favSet !== 'undefined' && favSet.length) || 0; } catch (e) {}
+      try { noteN = Object.keys(v2StorageGet('gaoshu_notes', {}) || {}).length; } catch (e) {}
+      try { nbN = v2StorageGet('gaoshu_notebook_v2', []).length; } catch (e) {}
+      try { examN = v2StorageGet('gaoshu_exam_history', []).length; } catch (e) {}
+      const last = localStorage.getItem('gaoshu_study_last_backup_v2') || '尚未导出';
+      meta.textContent = '当前本机：错题 ' + wrongN + ' · 收藏 ' + favN + ' · 我的笔记 ' + noteN + ' · 电子错题本 ' + nbN + ' · 考试记录 ' + examN + ' ｜ 上次导出：' + last;
+    }
+    box.querySelector('#study-backup-export').addEventListener('click', function () {
+      if (typeof exportAllLearningData === 'function') {
+        Promise.resolve(exportAllLearningData()).then(function () {
+          try { localStorage.setItem('gaoshu_study_last_backup_v2', new Date().toLocaleString()); } catch (e) {}
+          if (meta) meta.textContent = meta.textContent.replace(/上次导出：.*$/, '上次导出：' + new Date().toLocaleString());
+        });
+      }
+    });
     box.querySelector('#study-backup-import').addEventListener('click', function () { box.querySelector('#study-backup-file').click(); });
     box.querySelector('#study-backup-file').addEventListener('change', function (e) {
       const f = e.target.files && e.target.files[0];
@@ -304,7 +413,115 @@
     bar.innerHTML = '<button type="button" data-study-mobile="nav">目录</button><button type="button" data-study-mobile="filter">筛选</button><button type="button" data-study-mobile="top">回顶部</button><button type="button" data-study-mobile="font-sm">A-</button><button type="button" data-study-mobile="font-lg">A+</button>';
     document.body.appendChild(bar);
     const saved = localStorage.getItem(FONT_KEY);
-    if (saved === 'sm' || saved === 'lg') document.body.classList.add('study-font-' + saved);
+    if (saved === 'sm' || saved === 'lg' || saved === 'xl') document.body.classList.add('study-font-' + saved);
+  }
+
+  /* ---------- 题目元数据（来源/真题/频率/建议用时） ---------- */
+  function injectQuestionMeta(card, qid) {
+    if (!card || !qid || card.querySelector('.study-meta-strip')) return;
+    const q = typeof qById !== 'undefined' ? qById[qid] : null;
+    if (!q) return;
+    const source = q.source || q.source_note || q.book || '未标注';
+    const realRaw = (q.isReal !== undefined ? q.isReal : (q.is_real !== undefined ? q.is_real : q.real));
+    const real = realRaw === true ? '是' : (realRaw === false ? '否' : '未标注');
+    const freq = q.examFreq || q.frequency || q.exam_frequency || q.freq || q.heat || '未标注';
+    const time = q.suggestTime || q.suggest_time || q.duration || q.timeSpend || q.time_spend || '未标注';
+    const strip = document.createElement('div');
+    strip.className = 'study-meta-strip';
+    strip.setAttribute('aria-label', '题目元数据');
+    strip.innerHTML = '<span><b>来源</b>' + v2Esc(source) + '</span>' +
+      '<span><b>是否真题</b>' + v2Esc(real) + '</span>' +
+      '<span><b>考试频率</b>' + v2Esc(freq) + '</span>' +
+      '<span><b>建议用时</b>' + v2Esc(time) + '</span>';
+    const body = card.querySelector('.q-body');
+    if (body) body.insertAdjacentElement('beforebegin', strip);
+    else card.appendChild(strip);
+  }
+
+  /* ---------- 分层解析：精简版 / 完整版 ---------- */
+  const LAYER_KEY = 'gaoshu_study_answer_layer_v2';
+  function applyLayerMode(mode) {
+    const host = document.getElementById('detail-plus');
+    if (!host) return;
+    const want = mode === 'basic' ? 'basic' : 'standard';
+    const existing = host.querySelector('.plain-toggle-btn[data-plain-version="' + want + '"]');
+    if (existing && !existing.classList.contains('is-active')) existing.click();
+    host.querySelectorAll('.study-layer-btn').forEach(function (b) {
+      b.classList.toggle('is-active', b.getAttribute('data-layer-mode') === want);
+    });
+    try { localStorage.setItem(LAYER_KEY, want); } catch (e) {}
+  }
+  function initLayerBar() {
+    const host = document.getElementById('detail-plus');
+    if (!host) return;
+    const plain = host.querySelector('.plus-plain-card');
+    if (!plain) { setTimeout(initLayerBar, 250); return; }
+    if (host.querySelector('.study-layer-bar')) return;
+    const bar = document.createElement('div');
+    bar.className = 'study-layer-bar';
+    bar.innerHTML = '<span>解析显示</span>' +
+      '<button type="button" class="study-layer-btn" data-layer-mode="basic">精简版</button>' +
+      '<button type="button" class="study-layer-btn" data-layer-mode="standard">完整版</button>' +
+      '<small>默认展示核心结论与思路；完整版含详细步骤、易错点等</small>';
+    plain.parentNode.insertBefore(bar, plain);
+    const saved = localStorage.getItem(LAYER_KEY) ||
+      (window.matchMedia && window.matchMedia('(max-width: 760px)').matches ? 'basic' : 'standard');
+    applyLayerMode(saved);
+    bar.addEventListener('click', function (e) {
+      const b = e.target.closest('[data-layer-mode]');
+      if (b) applyLayerMode(b.getAttribute('data-layer-mode'));
+    });
+  }
+
+  /* ---------- 公式放大层 / 离线提示 ---------- */
+  function openFormulaZoom(katexEl) {
+    document.querySelectorAll('.study-formula-zoom').forEach(function (x) { x.remove(); });
+    const overlay = document.createElement('div');
+    overlay.className = 'study-formula-zoom';
+    overlay.innerHTML = '<div class="study-formula-zoom-box"><button type="button" class="study-formula-zoom-close" aria-label="关闭">×</button><div class="study-formula-zoom-content"></div><small>双击公式或点击关闭返回</small></div>';
+    overlay.querySelector('.study-formula-zoom-content').appendChild(katexEl.cloneNode(true));
+    document.body.appendChild(overlay);
+    function close() { overlay.remove(); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    overlay.addEventListener('click', function (e) { if (e.target === overlay || e.target.closest('.study-formula-zoom-close')) close(); });
+    document.addEventListener('keydown', onKey);
+  }
+  function initFormulaZoom() {
+    if (window.__gaoshuFormulaZoomBound) return;
+    window.__gaoshuFormulaZoomBound = true;
+    let lastTap = 0;
+    document.addEventListener('dblclick', function (e) {
+      const k = e.target.closest('.katex-display .katex, .katex-display');
+      if (!k) return;
+      e.preventDefault();
+      openFormulaZoom(k.closest('.katex-display') || k);
+    });
+    document.addEventListener('touchend', function (e) {
+      const k = e.target.closest && e.target.closest('.katex-display .katex, .katex-display');
+      if (!k) return;
+      const now = Date.now();
+      if (now - lastTap < 360) { e.preventDefault(); openFormulaZoom(k.closest('.katex-display') || k); }
+      lastTap = now;
+    }, { passive: false });
+  }
+  function initOfflineIndicator() {
+    function update() {
+      let bar = document.getElementById('study-offline-banner');
+      if (navigator.onLine) { if (bar) bar.remove(); return; }
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'study-offline-banner';
+        bar.className = 'study-offline-banner';
+        bar.textContent = '当前离线：已显示浏览器缓存内容，恢复网络后可继续同步与提交。';
+        document.body.appendChild(bar);
+      }
+    }
+    if (!window.__gaoshuOfflineBound) {
+      window.__gaoshuOfflineBound = true;
+      window.addEventListener('online', update);
+      window.addEventListener('offline', update);
+    }
+    update();
   }
 
   /* ---------- 页面增强入口 ---------- */
@@ -312,12 +529,16 @@
     if (window.__GAOSHU_STUDY_V2_PRINTING__) return;
     injectMobileBar();
     if (!onboardingSeen()) showOnboarding(false);
+    initFormulaZoom();
+    initOfflineIndicator();
     const r = route || (typeof parseRoute === 'function' ? parseRoute() : { name: '' });
     const host = document.getElementById('app');
     if (!host) return;
+    // 路由切换时清理遗留的 V2 弹窗，避免锁滚动
+    document.querySelectorAll('.study-v2-modal, .study-similar-modal, .study-formula-zoom').forEach(function (x) { x.remove(); });
+    document.body.classList.remove('study-v2-modal-open');
     // 所有题卡加“报错”入口
     host.querySelectorAll('.q-card').forEach(function (card) {
-      if (card.querySelector('.study-report-btn')) return;
       const tools = card.querySelector('.q-head-tools');
       if (!tools) return;
       let qid = '';
@@ -328,6 +549,8 @@
         if (prog) qid = prog.getAttribute('data-progress-qid');
       }
       if (!qid) return;
+      injectQuestionMeta(card, qid);
+      if (card.querySelector('.study-report-btn')) return;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'study-report-btn';
@@ -341,6 +564,7 @@
       const card = host.querySelector('.q-card');
       if (card && !card.querySelector('.study-question-tools')) {
         const qid = card.id && card.id.indexOf('q-') === 0 ? card.id.slice(2) : '';
+        injectQuestionMeta(card, qid);
         const box = document.createElement('div');
         box.className = 'study-question-tools';
         box.innerHTML = '<button type="button" class="btn" data-study-ask="' + v2Esc(qid) + '">我要提问</button>' +
@@ -348,6 +572,7 @@
           '<button type="button" class="btn" disabled title="当前版本尚未接入 AI 模型">AI 变式题（待接入模型）</button>';
         card.appendChild(box);
       }
+      initLayerBar();
     }
     // 笔记详情页：我要提问
     if (r.name === 'note') {
@@ -412,10 +637,15 @@
         document.body.classList.toggle('nav-open');
         if (typeof updateNavToggle === 'function') updateNavToggle();
       } else {
-        document.body.classList.remove('study-font-sm', 'study-font-lg');
-        const useLg = kind === 'font-lg';
-        document.body.classList.add(useLg ? 'study-font-lg' : 'study-font-sm');
-        try { localStorage.setItem(FONT_KEY, useLg ? 'lg' : 'sm'); } catch (err) {}
+        const levels = ['sm', 'md', 'lg', 'xl'];
+        const stored = localStorage.getItem(FONT_KEY) || 'md';
+        let idx = levels.indexOf(stored);
+        if (idx < 0) idx = 1;
+        idx = Math.max(0, Math.min(levels.length - 1, idx + (kind === 'font-lg' ? 1 : -1)));
+        const mode = levels[idx];
+        document.body.classList.remove('study-font-sm', 'study-font-lg', 'study-font-xl');
+        if (mode !== 'md') document.body.classList.add('study-font-' + mode);
+        try { localStorage.setItem(FONT_KEY, mode); } catch (err) {}
       }
     }
   });

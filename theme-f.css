@@ -2895,3 +2895,37 @@ body.study-font-sm .q-card, body.study-font-sm .note-card, body.study-font-sm .n
   body > .study-print-area { display: block !important; }
   .study-print-area { display: block !important; }
 }
+
+/* 学习体验 V2：元数据、分层解析、公式放大、离线提示、字号四档 */
+.study-meta-strip { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 10px; padding: 7px 10px; border: 1px dashed #d9cfb8; border-radius: 8px; background: #fbf7ec; font-size: 12px; color: #5e5442; }
+.study-meta-strip span { white-space: nowrap; }
+.study-meta-strip b { margin-right: 4px; color: #2f638c; font-weight: 600; }
+.study-layer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 8px; padding: 8px 10px; border: 1px solid #d8cfba; border-radius: 10px; background: #fffdf7; font-size: 13px; }
+.study-layer-bar > span { font-weight: 700; color: #1e3a55; }
+.study-layer-bar small { color: #7b6d55; font-size: 11px; }
+.study-layer-btn { border: 1px solid #cfc4ae; background: #fff; color: #4a4132; border-radius: 999px; padding: 4px 12px; font-size: 12px; cursor: pointer; }
+.study-layer-btn.is-active { background: #2f638c; color: #fff; border-color: #2f638c; }
+.study-question-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding-top: 10px; border-top: 1px dashed #ddd3bf; }
+.study-question-tools .btn { height: 34px; border-radius: 999px; padding: 3px 12px; font-size: 12px; }
+.study-report-result { margin-top: 12px; padding-top: 10px; border-top: 1px dashed #d8cfba; }
+.study-report-ok { margin: 0 0 8px; color: #2c6b3f; font-size: 13px; font-weight: 600; }
+.study-formula-zoom { position: fixed; inset: 0; z-index: 2200; background: rgba(20, 26, 34, .62); display: flex; align-items: center; justify-content: center; padding: 18px; }
+.study-formula-zoom-box { position: relative; max-width: min(94vw, 1000px); max-height: 88vh; overflow: auto; background: #fffdf7; border: 1px solid #d8cfba; border-radius: 14px; padding: 26px 22px 18px; box-shadow: 0 18px 50px rgba(0,0,0,.25); }
+.study-formula-zoom-box > small { display: block; margin-top: 10px; color: #8a7b64; font-size: 11px; text-align: center; }
+.study-formula-zoom-content { font-size: 1.55em !important; overflow-x: auto; padding: 4px 2px; }
+.study-formula-zoom-content .katex { font-size: 1.55em !important; }
+.study-formula-zoom-close { position: absolute; top: 8px; right: 10px; width: 30px; height: 30px; border: 1px solid #d8cfba; border-radius: 50%; background: #fff; color: #4a4132; font-size: 18px; line-height: 1; cursor: pointer; }
+.study-offline-banner { position: fixed; left: 50%; bottom: 66px; transform: translateX(-50%); z-index: 2100; max-width: 92vw; background: #3b3f46; color: #fff; border-radius: 999px; padding: 8px 14px; font-size: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.22); }
+body.study-font-xl .q-card, body.study-font-xl .note-card, body.study-font-xl .note-detail, body.study-font-xl .detail-plus { font-size: 1.16em; }
+.study-print-kps { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 8px 0; padding: 8px; border: 1px dashed #d8cfba; border-radius: 8px; font-size: 12px; }
+.study-print-cards-grid { column-count: 2; column-gap: 14px; }
+.study-print-cards-grid .study-print-card { break-inside: avoid; margin: 0 0 12px; }
+.study-print-answer-page { page-break-before: always; break-before: page; }
+.study-print-ans-item { margin: 0 0 14px; }
+.study-backup-meta { flex-basis: 100%; font-size: 12px; color: #6b5d45; }
+@media (max-width: 760px) {
+  .study-question-tools .btn { height: 32px; font-size: 12px; }
+  .study-meta-strip { font-size: 11px; gap: 4px 10px; }
+  .study-layer-bar { padding: 6px 8px; gap: 6px; }
+  .study-layer-bar small { flex-basis: 100%; }
+}
