@@ -2929,3 +2929,34 @@ body.study-font-xl .q-card, body.study-font-xl .note-card, body.study-font-xl .n
   .study-layer-bar { padding: 6px 8px; gap: 6px; }
   .study-layer-bar small { flex-basis: 100%; }
 }
+/* V2 补齐：导入预览、完整打印、手机题目操作、提问原题 */
+.study-import-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin: 10px 0 12px; padding: 10px 12px; border: 1px solid #e2d8c2; border-radius: 10px; background: #fbf6ea; }
+.study-import-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #4a4332; }
+.study-import-row b { color: #1e3a55; font-size: 14px; }
+.study-import-mode { display: grid; gap: 8px; margin: 8px 0 12px; }
+.study-import-mode label { display: flex; flex-direction: column; gap: 2px; padding: 9px 11px; border: 1px solid #e2d8c2; border-radius: 10px; background: #fffdf8; cursor: pointer; font-size: 13px; }
+.study-import-mode label:has(input:checked) { border-color: #2f638c; background: #f2f8fd; }
+.study-import-mode small { color: #6b5d45; font-size: 11.5px; line-height: 1.45; }
+.study-print-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.study-print-row label { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #4a4332; }
+.study-print-row .study-v2-select { height: 30px; border-radius: 8px; font-size: 12px; min-width: 84px; }
+.study-print-card-picks { margin: 8px 0; padding: 8px 10px; border: 1px dashed #d8c9ad; border-radius: 10px; display: grid; gap: 4px; font-size: 12px; max-height: 130px; overflow: auto; }
+.study-print-card-picks-title { font-weight: 700; color: #4a4332; margin-bottom: 2px; }
+.study-print-card-picks label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.study-print-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.study-print-section-head span { font-size: 12px; color: #6b5d45; }
+.study-print-page { page-break-after: always; break-after: page; }
+.study-print-page:last-child { page-break-after: auto; break-after: auto; }
+.study-print-answer-page, .study-print-card-page { page-break-before: always; break-before: page; }
+.study-ask-original, .study-report-question { margin: 6px 0 8px; padding: 8px 10px; border-left: 3px solid #2f638c; background: #f4f8fb; border-radius: 0 8px 8px 0; font-size: 12.5px; line-height: 1.55; color: #3c4b5d; max-height: 110px; overflow: auto; }
+.study-mobile-actions { display: none; }
+@media (max-width: 760px) {
+  .study-mobile-actions { display: flex; position: fixed; left: 0; right: 0; bottom: 50px; z-index: 899; padding: 4px 8px; gap: 6px; background: rgba(248, 243, 232, .97); border-top: 1px solid #e2d8c2; }
+  .study-mobile-actions button { flex: 1; min-height: 34px; border: 1px solid #d8cfba; border-radius: 999px; background: #fff; color: #2f4a63; font-size: 12px; }
+  body.study-has-mobile-actions { padding-bottom: 98px; }
+}
+@media print {
+  .study-print-page { page-break-after: always; break-after: page; }
+  .study-print-page:last-child { page-break-after: auto; break-after: auto; }
+  .study-print-answer-page, .study-print-card-page { page-break-before: always; break-before: page; }
+}

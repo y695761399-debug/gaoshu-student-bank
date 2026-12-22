@@ -1,4 +1,4 @@
-const SW_VERSION = '202612221847';
+const SW_VERSION = '202612221908';
 const CACHE = 'gaoshu-' + SW_VERSION;
 const SHELL = ['./', './index.html'];
 

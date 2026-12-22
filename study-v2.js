@@ -11,6 +11,11 @@
   function v2Esc(s) {
     return typeof escapeHtml === 'function' ? escapeHtml(String(s == null ? '' : s)) : String(s == null ? '' : s);
   }
+  function v2PlainText(html) {
+    const d = document.createElement('div');
+    d.innerHTML = String(html || '');
+    return (d.textContent || '').replace(/\s+/g, ' ').trim();
+  }
   function v2StorageGet(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
@@ -91,22 +96,28 @@
   }
 
   /* ---------- 我要提问（占位） ---------- */
-  function openAskDialog(context) {
+  function openAskDialog(context, original) {
     const drafts = v2StorageGet(ASK_KEY, []);
+    const existingIdx = drafts.findIndex(function (x) { return x && x.context === (context || '通用疑问'); });
+    const existing = existingIdx >= 0 ? drafts[existingIdx] : null;
     const modal = v2Modal(
       '<div class="study-v2-kicker">我要提问</div>' +
       '<h3>先记下这次疑问</h3>' +
       '<p class="study-v2-desc">正式匿名/老师问答功能会在后续方案中单独提供；当前先把问题保存在本机，之后可继续补充。</p>' +
       '<div class="study-ask-context">' + v2Esc(context || '通用疑问') + '</div>' +
+      (original ? '<div class="study-ask-original"><b>原题：</b>' + v2Esc(original) + '</div>' : '') +
+      (existing ? '<p class="study-v2-desc">已找到这道题的草稿，继续修改后保存会更新原草稿。</p>' : '') +
       '<textarea class="study-v2-textarea" id="study-ask-text" rows="5" placeholder="写下你卡在哪一步、试过什么、希望得到什么解释……"></textarea>' +
       '<div class="study-v2-actions"><button type="button" class="btn" data-study-v2-dismiss>稍后再写</button><button type="button" class="btn btn-primary" id="study-ask-save">保存草稿</button></div>',
       'study-ask-modal'
     );
+    if (existing) modal.querySelector('#study-ask-text').value = existing.text || '';
     modal.querySelector('[data-study-v2-dismiss]').addEventListener('click', function () { modal.remove(); document.body.classList.remove('study-v2-modal-open'); });
     modal.querySelector('#study-ask-save').addEventListener('click', function () {
       const text = modal.querySelector('#study-ask-text').value.trim();
       if (!text) { v2Toast('先写一点问题内容'); return; }
-      drafts.push({ text: text, context: context || '', at: Date.now() });
+      const rec = { text: text, context: context || '', original: original || (existing && existing.original) || '', at: Date.now() };
+      if (existingIdx >= 0) drafts[existingIdx] = rec; else drafts.push(rec);
       v2StorageSet(ASK_KEY, drafts.slice(-50));
       v2Toast('草稿已保存在本机');
       modal.remove(); document.body.classList.remove('study-v2-modal-open');
@@ -121,6 +132,7 @@
       '<div class="study-v2-kicker">题目报错</div>' +
       '<h3>' + v2Esc(title) + '</h3>' +
       '<p class="study-v2-desc">把题目、答案、解析或配图的问题记下来，保存在本机，后续统一处理。</p>' +
+      (q ? '<div class="study-report-question"><b>原题：</b>' + v2Esc(v2PlainText(q.question || q.question_html || '')) + '</div>' : '') +
       '<label class="study-v2-label">问题类型</label>' +
       '<select class="study-v2-select" id="study-report-type"><option value="题目错误">题目错误</option><option value="答案错误">答案错误</option><option value="解析错误">解析错误</option><option value="公式错误">公式错误</option><option value="选项错误">选项错误</option><option value="其他">其他</option></select>' +
       '<textarea class="study-v2-textarea" id="study-report-text" rows="4" placeholder="请描述具体哪里不对、应该是什么……"></textarea>' +
@@ -215,12 +227,32 @@
     if (typeof bindAnswerDetails === 'function') bindAnswerDetails(listEl);
     if (typeof typesetMath === 'function') typesetMath(listEl);
   }
+  function shouldShowSimilar(qid) {
+    if (!qid) return false;
+    try {
+      if (typeof isWrong === 'function' && isWrong(qid)) return true;
+      if (typeof wrongSet !== 'undefined' && Array.isArray(wrongSet) && wrongSet.indexOf(qid) >= 0) return true;
+      const nb = v2StorageGet('gaoshu_notebook_v2', []);
+      if (Array.isArray(nb) && nb.some(function (x) { return x && x.qid === qid; })) return true;
+      if (typeof masteryOf === 'function') {
+        const m = masteryOf(qid);
+        if (m === 'unknown' || m === 'fuzzy') return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+  function refreshSimilarButtons() {
+    document.querySelectorAll('[data-study-similar]').forEach(function (b) {
+      const qid = b.getAttribute('data-study-similar');
+      b.hidden = !shouldShowSimilar(qid);
+    });
+  }
 
   /* ---------- 打印错题小卷 / 公式卡 ---------- */
   function buildPrintHtml(opts) {
     const chapters = opts.chapters || [];
     const kps = opts.kps || [];
-    const questionsToPrint = (typeof questions !== 'undefined' ? questions : []).filter(function (q) {
+    let questionsToPrint = (typeof questions !== 'undefined' ? questions : []).filter(function (q) {
       const isW = (typeof isWrong === 'function' && isWrong(q.id)) || (typeof wrongSet !== 'undefined' && wrongSet.indexOf(q.id) >= 0);
       const isF = typeof favSet !== 'undefined' && favSet.indexOf(q.id) >= 0;
       if (!(isW || isF)) return false;
@@ -231,36 +263,62 @@
       }
       return true;
     });
+    const nbList = v2StorageGet('gaoshu_notebook_v2', []);
+    const nbMap = {};
+    (Array.isArray(nbList) ? nbList : []).forEach(function (n) { if (n && n.qid) nbMap[n.qid] = n; });
+    function activityTs(qid) {
+      const n = nbMap[qid];
+      if (n) return Number(n.updatedAt || n.createdAt) || 0;
+      try { if (typeof progressMap !== 'undefined' && progressMap[qid]) return Number(progressMap[qid].lastReviewAt) || 0; } catch (e) {}
+      return 0;
+    }
+    if (opts.timeDays && Number(opts.timeDays) > 0) {
+      const minTs = Date.now() - Number(opts.timeDays) * 86400000;
+      questionsToPrint = questionsToPrint.filter(function (q) { return activityTs(q.id) >= minTs; });
+    }
+    if (opts.order === 'levelAsc') questionsToPrint.sort(function (a, b) { return (Number(a.level) || 0) - (Number(b.level) || 0); });
+    else if (opts.order === 'levelDesc') questionsToPrint.sort(function (a, b) { return (Number(b.level) || 0) - (Number(a.level) || 0); });
+    else if (opts.order === 'newest') questionsToPrint.sort(function (a, b) { return activityTs(b.id) - activityTs(a.id); });
     const cards = [];
     if (opts.formulaCards && typeof notes !== 'undefined') {
       notes.forEach(function (n) {
         if (!n || !/口袋卡/.test(n.title || '')) return;
         if (opts.onlyChapters && chapters.length && chapters.indexOf(n.chapter) < 0) return;
+        if (Array.isArray(opts.cardIds) && opts.cardIds.length && opts.cardIds.indexOf(n.id) < 0) return;
         cards.push(n);
       });
     }
     let html = '<div class="study-print-doc"><h1>' + (opts.onlyFormula ? '公式口袋卡' : '错题小卷') + '</h1><div class="study-print-meta">生成时间：' + v2Esc(new Date().toLocaleString()) + ' · 范围：' + (opts.onlyChapters && chapters.length ? v2Esc(chapters.join('、')) : (opts.onlyKps && kps.length ? '知识点：' + v2Esc(kps.join('、')) : '全部范围')) + '</div>';
+    const orderText = { original: '原错题顺序', levelAsc: '由易到难', levelDesc: '由难到易', newest: '最近加入优先' };
+    const timeText = opts.timeDays ? ('最近 ' + opts.timeDays + ' 天内') : '全部时间';
+    html += '<div class="study-print-meta">题目顺序：' + v2Esc(orderText[opts.order] || '原错题顺序') + ' · 时间范围：' + v2Esc(timeText) + ' · 每页 ' + v2Esc(String(Math.max(1, Number(opts.perPage) || 4))) + ' 题</div>';
     let answerHtml = '';
     if (!opts.onlyFormula) {
-      html += '<h2>题目复习</h2>';
+      html += '<div class="study-print-section-head"><h2>题目复习</h2><span>共 ' + v2Esc(String(questionsToPrint.length)) + ' 道</span></div>';
       if (!questionsToPrint.length) html += '<p>当前范围内没有错题/收藏。</p>';
+      const qSections = [];
       questionsToPrint.forEach(function (q, i) {
-        html += '<section class="study-print-q"><h3>' + (i + 1) + '. ' + v2Esc(q.title) + '</h3><div class="study-print-meta">' + v2Esc(q.chapter) + ' · ' + v2Esc(q.type) + ' · Lv.' + v2Esc(q.level || '') + '</div>' +
+        let sec = '<section class="study-print-q"><h3>' + (i + 1) + '. ' + v2Esc(q.title) + '</h3><div class="study-print-meta">' + v2Esc(q.chapter) + ' · ' + v2Esc(q.type) + ' · Lv.' + v2Esc(q.level || '') + '</div>' +
           '<div class="study-print-body">' + (q.isUpload ? (q.question_html || '') : (q.type === '选择题' ? (typeof choiceOptionsHtml === 'function' ? choiceOptionsHtml(q) : (q.question_html || '')) : (q.question_html || ''))) + '</div>';
-        if (opts.blankSpace) html += '<div class="study-print-lines">' + Array(6).join('<div></div>') + '</div>';
+        if (opts.blankSpace) sec += '<div class="study-print-lines">' + Array(6).join('<div></div>') + '</div>';
         const ansInner = '<strong>答案：</strong>' + (q.answer_html || v2Esc(q.answer || '')) + (opts.analysis ? '<div class="study-print-analysis"><strong>解析：</strong>' + (q.analysis_html || v2Esc(q.analysis || '')) + '</div>' : '');
-        if (opts.answers && !opts.answersSeparate) html += '<div class="study-print-answer">' + ansInner + '</div>';
+        if (opts.answers && !opts.answersSeparate) sec += '<div class="study-print-answer">' + ansInner + '</div>';
         if (opts.answers && opts.answersSeparate) answerHtml += '<div class="study-print-ans-item"><h3>' + (i + 1) + '. ' + v2Esc(q.title) + '</h3><div class="study-print-answer">' + ansInner + '</div></div>';
-        html += '</section>';
+        sec += '</section>';
+        qSections.push(sec);
       });
+      const perPage = Math.max(1, Math.min(12, Number(opts.perPage) || 4));
+      for (let i = 0; i < qSections.length; i += perPage) {
+        html += '<div class="study-print-page">' + qSections.slice(i, i + perPage).join('') + '</div>';
+      }
       if (opts.answers && opts.answersSeparate && answerHtml) html += '<div class="study-print-answer-page"><h2>参考答案与解析</h2>' + answerHtml + '</div>';
     }
     if (opts.formulaCards && cards.length) {
-      html += '<h2>公式口袋卡</h2><div class="study-print-cards-grid">';
+      html += '<div class="study-print-card-page"><h2>公式口袋卡</h2><div class="study-print-cards-grid">';
       cards.forEach(function (n) {
         html += '<section class="study-print-card"><h3>' + v2Esc(n.title || n.id) + '</h3><div>' + (n.body_html || v2Esc(n.summary || '')) + '</div></section>';
       });
-      html += '</div>';
+      html += '</div></div>';
     }
     html += '</div>';
     return html;
@@ -276,6 +334,7 @@
       q.kps.forEach(function (k) { kpMap[k] = (typeof noteTitle === 'function' && noteTitle(k)) || k; });
     });
     const allKps = Object.keys(kpMap);
+    const allCards = (typeof notes !== 'undefined' && Array.isArray(notes) ? notes : []).filter(function (n) { return n && /口袋卡/.test(n.title || ''); });
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem('gaoshu_study_print_opts_v2') || '{}'); } catch (e) {}
     const modal = v2Modal(
@@ -289,6 +348,12 @@
       '</div>' +
       '<div class="study-print-chapters">' + allChapters.map(function (ch) { return '<label><input type="checkbox" value="' + v2Esc(ch) + '"> ' + v2Esc(ch) + '</label>'; }).join('') + '</div>' +
       (allKps.length ? '<div class="study-print-kps">' + allKps.map(function (k) { return '<label><input type="checkbox" value="' + v2Esc(k) + '"> ' + v2Esc(kpMap[k]) + '</label>'; }).join('') + '</div>' : '') +
+      '<div class="study-print-row">' +
+        '<label>时间范围 <select class="study-v2-select" id="study-print-time"><option value="0">全部时间</option><option value="7">最近 7 天</option><option value="30">最近 30 天</option></select></label>' +
+        '<label>题目顺序 <select class="study-v2-select" id="study-print-order"><option value="original">原错题顺序</option><option value="levelAsc">由易到难</option><option value="levelDesc">由难到易</option><option value="newest">最近加入优先</option></select></label>' +
+        '<label>每页题数 <select class="study-v2-select" id="study-print-perpage"><option value="2">2 题/页</option><option value="4" selected>4 题/页</option><option value="6">6 题/页</option><option value="8">8 题/页</option></select></label>' +
+      '</div>' +
+      (allCards.length ? '<div class="study-print-card-picks"><div class="study-print-card-picks-title">选择要打印的公式卡（不勾选则打印全部）：</div>' + allCards.map(function (n) { return '<label><input type="checkbox" value="' + v2Esc(n.id) + '"> ' + v2Esc(n.title || n.id) + '</label>'; }).join('') + '</div>' : '') +
       '<div class="study-print-checks">' +
         '<label><input type="checkbox" id="study-print-blank" checked> 留答题空白</label>' +
         '<label><input type="checkbox" id="study-print-answers" checked> 附带答案</label>' +
@@ -309,6 +374,15 @@
       const el = modal.querySelector('#study-print-' + k);
       if (el && typeof saved[k] === 'boolean') el.checked = saved[k];
     });
+    if (saved.time && modal.querySelector('#study-print-time')) modal.querySelector('#study-print-time').value = String(saved.time);
+    if (saved.order && modal.querySelector('#study-print-order')) modal.querySelector('#study-print-order').value = saved.order;
+    if (saved.perPage && modal.querySelector('#study-print-perpage')) modal.querySelector('#study-print-perpage').value = String(saved.perPage);
+    if (Array.isArray(saved.cardIds) && allCards.length) {
+      modal.querySelectorAll('.study-print-card-picks input').forEach(function (x) { x.checked = false; });
+      saved.cardIds.forEach(function (id) {
+        modal.querySelectorAll('.study-print-card-picks input').forEach(function (x) { if (x.value === id) x.checked = true; });
+      });
+    }
     (saved.chapters || []).forEach(function (ch) {
       const el = modal.querySelector('.study-print-chapters input[value="' + ch.replace(/"/g, '\\"') + '"]');
       if (el) el.checked = true;
@@ -326,6 +400,7 @@
       if (scope === 'chapters' && !chapters.length) { v2Toast('请至少勾选一个章节'); return; }
       if (scope === 'kps' && !kps.length) { v2Toast('请至少勾选一个知识点'); return; }
       const onlyFormula = modal.querySelector('#study-print-formula-only').checked;
+      const cardIds = Array.from(modal.querySelectorAll('.study-print-card-picks input:checked')).map(function (x) { return x.value; });
       const opts = {
         onlyChapters: scope === 'chapters', chapters: chapters,
         onlyKps: scope === 'kps', kps: kps,
@@ -334,13 +409,18 @@
         analysis: modal.querySelector('#study-print-analysis').checked,
         answersSeparate: modal.querySelector('#study-print-separate').checked,
         formulaCards: modal.querySelector('#study-print-cards').checked || onlyFormula,
-        onlyFormula: onlyFormula
+        onlyFormula: onlyFormula,
+        timeDays: Number(modal.querySelector('#study-print-time').value) || 0,
+        order: modal.querySelector('#study-print-order').value || 'original',
+        perPage: Number(modal.querySelector('#study-print-perpage').value) || 4,
+        cardIds: cardIds
       };
       try {
         localStorage.setItem('gaoshu_study_print_opts_v2', JSON.stringify({
           scope: scope, chapters: chapters, kps: kps,
           blank: opts.blankSpace, answers: opts.answers, analysis: opts.analysis,
-          separate: opts.answersSeparate, cards: modal.querySelector('#study-print-cards').checked, 'formula-only': onlyFormula
+          separate: opts.answersSeparate, cards: modal.querySelector('#study-print-cards').checked, 'formula-only': onlyFormula,
+          time: opts.timeDays, order: opts.order, perPage: opts.perPage, cardIds: cardIds
         }));
       } catch (e) {}
       if (typeof ensureAnswersLoaded === 'function') { try { await ensureAnswersLoaded(); } catch (e) {} }
@@ -355,6 +435,328 @@
       window.setTimeout(function () { window.print(); }, 150);
     });
     return modal;
+  }
+
+  /* ---------- 备份工具：轻量 JSON / 完整 ZIP / 导入预览 ---------- */
+  function v2DownloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  function v2DateStr() {
+    const d = new Date();
+    return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  }
+  function v2CollectExtras() {
+    return {
+      onboardingSeen: onboardingSeen(),
+      reports: v2StorageGet(REPORT_KEY, []),
+      askDrafts: v2StorageGet(ASK_KEY, []),
+      font: localStorage.getItem(FONT_KEY) || '',
+      printOpts: v2StorageGet('gaoshu_study_print_opts_v2', {}),
+      layer: localStorage.getItem(LAYER_KEY) || '',
+      theme: v2StorageGet('gaoshu_theme_prefs_v1', null)
+    };
+  }
+  function v2ApplyExtras(extras, overwrite) {
+    if (!extras || typeof extras !== 'object') return;
+    function mergeList(key, incoming) {
+      if (!Array.isArray(incoming) || !incoming.length) return;
+      if (overwrite) { v2StorageSet(key, incoming.slice(-100)); return; }
+      const cur = v2StorageGet(key, []);
+      const seen = {};
+      (Array.isArray(cur) ? cur : []).forEach(function (x) { seen[JSON.stringify(x)] = true; });
+      incoming.forEach(function (x) { const k = JSON.stringify(x); if (!seen[k]) { cur.push(x); seen[k] = true; } });
+      v2StorageSet(key, cur.slice(-100));
+    }
+    try {
+      if (overwrite) {
+        if (extras.onboardingSeen) localStorage.setItem(ONBOARD_KEY, '1');
+        else localStorage.removeItem(ONBOARD_KEY);
+        v2StorageSet(REPORT_KEY, Array.isArray(extras.reports) ? extras.reports.slice(-100) : []);
+        v2StorageSet(ASK_KEY, Array.isArray(extras.askDrafts) ? extras.askDrafts.slice(-100) : []);
+        if (extras.font) localStorage.setItem(FONT_KEY, extras.font); else localStorage.removeItem(FONT_KEY);
+        if (extras.layer) localStorage.setItem(LAYER_KEY, extras.layer); else localStorage.removeItem(LAYER_KEY);
+        if (extras.printOpts && Object.keys(extras.printOpts).length) v2StorageSet('gaoshu_study_print_opts_v2', extras.printOpts);
+        else localStorage.removeItem('gaoshu_study_print_opts_v2');
+        if (extras.theme) v2StorageSet('gaoshu_theme_prefs_v1', extras.theme); else localStorage.removeItem('gaoshu_theme_prefs_v1');
+        return;
+      }
+      if (extras.onboardingSeen) localStorage.setItem(ONBOARD_KEY, '1');
+      mergeList(REPORT_KEY, extras.reports);
+      mergeList(ASK_KEY, extras.askDrafts);
+      if (extras.font) { localStorage.setItem(FONT_KEY, extras.font); }
+      if (extras.layer) { localStorage.setItem(LAYER_KEY, extras.layer); }
+      if (extras.printOpts && Object.keys(extras.printOpts).length) v2StorageSet('gaoshu_study_print_opts_v2', overwrite ? extras.printOpts : Object.assign({}, v2StorageGet('gaoshu_study_print_opts_v2', {}), extras.printOpts));
+      if (extras.theme) v2StorageSet('gaoshu_theme_prefs_v1', overwrite ? extras.theme : Object.assign({}, v2StorageGet('gaoshu_theme_prefs_v1', {}), extras.theme));
+    } catch (e) {}
+  }
+  function v2MapDeep(v, fn) {
+    if (typeof v === 'string') return fn(v);
+    if (Array.isArray(v)) return v.map(function (x) { return v2MapDeep(x, fn); });
+    if (v && typeof v === 'object') {
+      const out = {};
+      Object.keys(v).forEach(function (k) { out[k] = v2MapDeep(v[k], fn); });
+      return out;
+    }
+    return v;
+  }
+  function v2IsDataImage(s) { return typeof s === 'string' && /^data:image\//i.test(s); }
+  function v2DataUrlToBytes(url) {
+    const m = /^data:([^;,]+)?;base64,(.*)$/i.exec(url);
+    if (!m) return null;
+    try {
+      const bin = atob(m[2]);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return { mime: m[1] || 'image/png', bytes: bytes };
+    } catch (e) { return null; }
+  }
+  function v2BytesToDataUrl(bytes, mime) {
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    return 'data:' + (mime || 'image/png') + ';base64,' + btoa(bin);
+  }
+  function v2ExtFromMime(mime) {
+    const m = String(mime || '').toLowerCase();
+    if (m.indexOf('jpeg') >= 0 || m.indexOf('jpg') >= 0) return 'jpg';
+    if (m.indexOf('webp') >= 0) return 'webp';
+    if (m.indexOf('gif') >= 0) return 'gif';
+    if (m.indexOf('svg') >= 0) return 'svg';
+    return 'png';
+  }
+  function v2MimeFromName(name) {
+    if (/\.jpg$/i.test(name)) return 'image/jpeg';
+    if (/\.webp$/i.test(name)) return 'image/webp';
+    if (/\.gif$/i.test(name)) return 'image/gif';
+    if (/\.svg$/i.test(name)) return 'image/svg+xml';
+    return 'image/png';
+  }
+  function v2CountDataImages(v) {
+    let n = 0;
+    (function walk(x) {
+      if (v2IsDataImage(x)) n++;
+      else if (Array.isArray(x)) x.forEach(walk);
+      else if (x && typeof x === 'object') Object.keys(x).forEach(function (k) { walk(x[k]); });
+    })(v);
+    return n;
+  }
+  function v2Crc32(u8) {
+    if (!v2Crc32.table) {
+      const table = [];
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+        table[n] = c >>> 0;
+      }
+      v2Crc32.table = table;
+    }
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < u8.length; i++) crc = v2Crc32.table[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function v2MakeZip(files) {
+    const enc = new TextEncoder();
+    const parts = [];
+    const centrals = [];
+    let offset = 0;
+    const now = new Date();
+    const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((Math.floor(now.getSeconds() / 2)) & 31);
+    const dosDate = (((now.getFullYear() - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+    files.forEach(function (f) {
+      const name = enc.encode(f.name);
+      const data = f.data instanceof Uint8Array ? f.data : new Uint8Array(f.data || []);
+      const crc = v2Crc32(data);
+      const local = new Uint8Array(30 + name.length);
+      const dv = new DataView(local.buffer);
+      dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint16(6, 0x0800, true);
+      dv.setUint16(8, 0, true); dv.setUint16(10, dosTime, true); dv.setUint16(12, dosDate, true);
+      dv.setUint32(14, crc, true); dv.setUint32(18, data.length, true); dv.setUint32(22, data.length, true);
+      dv.setUint16(26, name.length, true); dv.setUint16(28, 0, true);
+      local.set(name, 30);
+      parts.push(local, data);
+      const central = new Uint8Array(46 + name.length);
+      const cv = new DataView(central.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true); cv.setUint16(12, dosTime, true); cv.setUint16(14, dosDate, true);
+      cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
+      cv.setUint16(28, name.length, true); cv.setUint16(30, 0, true); cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true); cv.setUint16(36, 0, true); cv.setUint32(38, 0, true); cv.setUint32(42, offset, true);
+      central.set(name, 46);
+      centrals.push(central);
+      offset += local.length + data.length;
+    });
+    const centralSize = centrals.reduce(function (s, c) { return s + c.length; }, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+    ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
+    return new Blob(parts.concat(centrals, [eocd]), { type: 'application/zip' });
+  }
+  function v2Unzip(buf) {
+    const u8 = new Uint8Array(buf);
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('不是有效的 ZIP 文件');
+    const count = dv.getUint16(eocd + 10, true);
+    const cdOffset = dv.getUint32(eocd + 16, true);
+    let p = cdOffset;
+    const map = new Map();
+    const dec = new TextDecoder();
+    for (let i = 0; i < count; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP 目录损坏');
+      const method = dv.getUint16(p + 10, true);
+      const compSize = dv.getUint32(p + 20, true);
+      const nameLen = dv.getUint16(p + 28, true);
+      const extraLen = dv.getUint16(p + 30, true);
+      const commentLen = dv.getUint16(p + 32, true);
+      const localOff = dv.getUint32(p + 42, true);
+      const name = dec.decode(u8.subarray(p + 46, p + 46 + nameLen));
+      p += 46 + nameLen + extraLen + commentLen;
+      if (method !== 0) throw new Error('仅支持未压缩的 ZIP 备份');
+      if (dv.getUint32(localOff, true) !== 0x04034b50) throw new Error('ZIP 文件头损坏');
+      const lnLen = dv.getUint16(localOff + 26, true);
+      const leLen = dv.getUint16(localOff + 28, true);
+      const start = localOff + 30 + lnLen + leLen;
+      map.set(name, u8.subarray(start, start + compSize));
+    }
+    return map;
+  }
+  async function v2BuildBackupPayload() {
+    if (typeof STORAGE === 'undefined' || !STORAGE.exportAll) throw new Error('当前环境不支持备份导出');
+    const payload = await STORAGE.exportAll();
+    payload.data = payload.data || {};
+    payload.data.extras = v2CollectExtras();
+    return payload;
+  }
+  function v2BackupSummary(data) {
+    const d = data || {};
+    return [
+      ['错题', Array.isArray(d.wrongSet) ? d.wrongSet.length : 0],
+      ['收藏', Array.isArray(d.favorites) ? d.favorites.length : 0],
+      ['我的笔记', d.notes && typeof d.notes === 'object' ? Object.keys(d.notes).length : 0],
+      ['电子错题本', Array.isArray(d.notebook) ? d.notebook.length : 0],
+      ['考试记录', Array.isArray(d.examHistory) ? d.examHistory.length : 0],
+      ['上传题', Array.isArray(d.uploads) ? d.uploads.length : 0],
+      ['纸质笔记', Array.isArray(d.paperNotes) ? d.paperNotes.length : 0],
+      ['内嵌图片', v2CountDataImages(d)]
+    ];
+  }
+  async function v2ExportBackup(kind) {
+    const payload = await v2BuildBackupPayload();
+    const stamp = v2DateStr();
+    if (kind === 'zip') {
+      const imgFiles = [];
+      let seq = 0;
+      const stripped = v2MapDeep(payload, function (s) {
+        if (!v2IsDataImage(s)) return s;
+        const parsed = v2DataUrlToBytes(s);
+        if (!parsed) return '';
+        const ext = v2ExtFromMime(parsed.mime);
+        const name = 'images/img-' + String(++seq).padStart(4, '0') + '.' + ext;
+        imgFiles.push({ name: name, data: parsed.bytes });
+        return 'zipimg:' + name;
+      });
+      const manifest = new TextEncoder().encode(JSON.stringify({
+        ...stripped, backupFormat: 'study-v2-zip', imagePrefix: 'zipimg:'
+      }, null, 2));
+      const files = [{ name: 'backup.json', data: manifest }].concat(imgFiles);
+      v2DownloadBlob(v2MakeZip(files), '高数学习数据-完整-' + stamp + '.zip');
+      return { kind: 'zip', images: imgFiles.length };
+    }
+    const light = v2MapDeep(payload, function (s) { return v2IsDataImage(s) ? '' : s; });
+    v2DownloadBlob(new Blob([JSON.stringify(light, null, 2)], { type: 'application/json' }), '高数学习数据-轻量-' + stamp + '.json');
+    return { kind: 'json', images: 0 };
+  }
+  async function v2ParseImportFile(file) {
+    const buf = await file.arrayBuffer();
+    const head = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
+    let payload = null;
+    let zipImages = 0;
+    if (head.length >= 4 && head[0] === 0x50 && head[1] === 0x4B) {
+      const map = v2Unzip(buf);
+      const jsonBytes = map.get('backup.json');
+      if (!jsonBytes) throw new Error('ZIP 中缺少 backup.json');
+      payload = JSON.parse(new TextDecoder().decode(jsonBytes));
+      zipImages = Array.from(map.keys()).filter(function (k) { return k.indexOf('images/') === 0; }).length;
+      payload = v2MapDeep(payload, function (s) {
+        if (s.indexOf('zipimg:') !== 0) return s;
+        const bytes = map.get(s.slice(7));
+        if (!bytes) return '';
+        return v2BytesToDataUrl(bytes, v2MimeFromName(s));
+      });
+    } else {
+      const text = new TextDecoder().decode(new Uint8Array(buf));
+      payload = JSON.parse(text);
+    }
+    if (!payload || payload.kind !== 'full-backup' || !payload.data || typeof payload.data !== 'object') {
+      throw new Error('这不是完整的 V2 学习数据备份（需要 full-backup 格式）');
+    }
+    return { payload: payload, zipImages: zipImages };
+  }
+  function v2ShowImportPreview(parsed) {
+    const payload = parsed.payload, data = payload.data;
+    const when = payload.exportedAt ? new Date(payload.exportedAt).toLocaleString() : '未记录';
+    const rows = v2BackupSummary(data).map(function (r) {
+      return '<div class="study-import-row"><span>' + v2Esc(r[0]) + '</span><b>' + v2Esc(String(r[1])) + '</b></div>';
+    }).join('');
+    const modal = v2Modal(
+      '<div class="study-v2-kicker">导入备份</div>' +
+      '<h3>先确认将导入的数据</h3>' +
+      '<p class="study-v2-desc">导出时间：' + v2Esc(when) + ' ｜ 文件包含 ' + v2Esc(String(parsed.zipImages || 0)) + ' 张图片文件</p>' +
+      '<div class="study-import-preview">' + rows + '</div>' +
+      '<div class="study-import-mode">' +
+        '<label><input type="radio" name="study-import-mode" value="merge" checked> <b>合并导入</b><small>保留当前数据，按较新的记录覆盖，收藏/错题取并集；重复图片只保留一份。</small></label>' +
+        '<label><input type="radio" name="study-import-mode" value="overwrite"> <b>覆盖导入</b><small>先自动导出当前备份，再用这份备份替换全部学习数据。</small></label>' +
+      '</div>' +
+      '<div class="study-v2-actions"><button type="button" class="btn" data-study-v2-dismiss>取消</button><button type="button" class="btn btn-primary" id="study-import-confirm">确认导入</button></div>',
+      'study-import-modal'
+    );
+    modal.querySelector('[data-study-v2-dismiss]').addEventListener('click', function () { modal.remove(); document.body.classList.remove('study-v2-modal-open'); });
+    modal.querySelector('.study-v2-close').addEventListener('click', function () { modal.remove(); document.body.classList.remove('study-v2-modal-open'); });
+    const okBtn = modal.querySelector('#study-import-confirm');
+    okBtn.addEventListener('click', async function () {
+      const mode = modal.querySelector('input[name="study-import-mode"]:checked').value;
+      okBtn.disabled = true; okBtn.textContent = '导入中…';
+      try {
+        if (mode === 'overwrite') {
+          await v2ExportBackup('json');
+          const cleared = await STORAGE.clearAll();
+          if (cleared && cleared.ok === false) throw new Error('清空当前数据失败');
+          try {
+            if (typeof uploadsLoaded !== 'undefined') uploadsLoaded = false;
+            if (typeof uploadsLoadPromise !== 'undefined') uploadsLoadPromise = null;
+            if (typeof uploadItems !== 'undefined' && Array.isArray(uploadItems)) uploadItems = [];
+          } catch (e) {}
+          try { if (typeof reloadLearningState === 'function') reloadLearningState(); } catch (e) {}
+          v2ApplyExtras(data.extras, true);
+        } else {
+          v2ApplyExtras(data.extras, false);
+        }
+        if (typeof applyImportedData === 'function') await applyImportedData(data, 'all');
+        else throw new Error('当前页面未加载数据导入模块');
+        if (typeof reloadLearningState === 'function') reloadLearningState();
+        try { if (typeof applyTheme === 'function') applyTheme(); } catch (e) {}
+        try {
+          const savedFont = localStorage.getItem(FONT_KEY) || '';
+          document.body.classList.remove('study-font-sm', 'study-font-lg', 'study-font-xl');
+          if (savedFont === 'sm' || savedFont === 'lg' || savedFont === 'xl') document.body.classList.add('study-font-' + savedFont);
+        } catch (e) {}
+        modal.remove(); document.body.classList.remove('study-v2-modal-open');
+        v2Toast(mode === 'overwrite' ? '覆盖导入完成' : '合并导入完成');
+        if (typeof render === 'function') { try { render(); } catch (e) {} }
+      } catch (err) {
+        okBtn.disabled = false; okBtn.textContent = '确认导入';
+        alert('导入失败：' + (err && err.message ? err.message : '未知错误'));
+      }
+    });
   }
 
   /* ---------- 备份中心增强 ---------- */
@@ -373,9 +775,14 @@
     if (!first) return;
     const box = document.createElement('section');
     box.className = 'study-backup-center';
-    box.innerHTML = '<div><strong>学习数据完整备份中心</strong><span>一键导出/导入本机所有学习数据（错题、笔记、考试记录、速度、上传题图片、纸质笔记等）。</span></div>' +
+    box.innerHTML = '<div><strong>学习数据完整备份中心</strong><span>支持轻量 JSON、含图片的完整 ZIP、导入前预览，以及合并 / 覆盖两种导入方式。</span></div>' +
       '<div class="study-backup-meta" id="study-backup-meta"></div>' +
-      '<div class="study-backup-actions"><button type="button" class="btn btn-primary" id="study-backup-export">导出完整备份（含图片）</button><button type="button" class="btn" id="study-backup-import">导入备份（合并）</button><input type="file" id="study-backup-file" accept="application/json,.json" hidden></div>';
+      '<div class="study-backup-actions">' +
+        '<button type="button" class="btn" id="study-backup-export-light">导出轻量 JSON</button>' +
+        '<button type="button" class="btn btn-primary" id="study-backup-export">导出完整 ZIP（含图片）</button>' +
+        '<button type="button" class="btn" id="study-backup-import">导入备份（先预览）</button>' +
+        '<input type="file" id="study-backup-file" accept="application/json,.json,application/zip,.zip" hidden>' +
+      '</div>';
     if (first.className && /hero|detail|data-page/.test(first.className)) first.insertAdjacentElement('afterend', box);
     else host.insertBefore(box, first);
     const meta = box.querySelector('#study-backup-meta');
@@ -389,18 +796,30 @@
       const last = localStorage.getItem('gaoshu_study_last_backup_v2') || '尚未导出';
       meta.textContent = '当前本机：错题 ' + wrongN + ' · 收藏 ' + favN + ' · 我的笔记 ' + noteN + ' · 电子错题本 ' + nbN + ' · 考试记录 ' + examN + ' ｜ 上次导出：' + last;
     }
-    box.querySelector('#study-backup-export').addEventListener('click', function () {
-      if (typeof exportAllLearningData === 'function') {
-        Promise.resolve(exportAllLearningData()).then(function () {
-          try { localStorage.setItem('gaoshu_study_last_backup_v2', new Date().toLocaleString()); } catch (e) {}
-          if (meta) meta.textContent = meta.textContent.replace(/上次导出：.*$/, '上次导出：' + new Date().toLocaleString());
-        });
-      }
+    function rememberExport(tag) {
+      const line = new Date().toLocaleString() + '（' + tag + '）';
+      try { localStorage.setItem('gaoshu_study_last_backup_v2', line); } catch (e) {}
+      if (meta) meta.textContent = meta.textContent.replace(/上次导出：.*$/, '上次导出：' + line);
+    }
+    box.querySelector('#study-backup-export').addEventListener('click', async function () {
+      try { await v2ExportBackup('zip'); rememberExport('完整 ZIP'); v2Toast('完整 ZIP 备份已导出'); }
+      catch (err) { alert('导出失败：' + (err && err.message ? err.message : '未知错误')); }
+    });
+    box.querySelector('#study-backup-export-light').addEventListener('click', async function () {
+      try { await v2ExportBackup('json'); rememberExport('轻量 JSON'); v2Toast('轻量 JSON 备份已导出'); }
+      catch (err) { alert('导出失败：' + (err && err.message ? err.message : '未知错误')); }
     });
     box.querySelector('#study-backup-import').addEventListener('click', function () { box.querySelector('#study-backup-file').click(); });
-    box.querySelector('#study-backup-file').addEventListener('change', function (e) {
+    box.querySelector('#study-backup-file').addEventListener('change', async function (e) {
       const f = e.target.files && e.target.files[0];
-      if (f && typeof importAllLearningDataFile === 'function') importAllLearningDataFile(f);
+      e.target.value = '';
+      if (!f) return;
+      try {
+        const parsed = await v2ParseImportFile(f);
+        v2ShowImportPreview(parsed);
+      } catch (err) {
+        alert('读取备份失败：' + (err && err.message ? err.message : '未知错误'));
+      }
     });
   }
 
@@ -414,6 +833,44 @@
     document.body.appendChild(bar);
     const saved = localStorage.getItem(FONT_KEY);
     if (saved === 'sm' || saved === 'lg' || saved === 'xl') document.body.classList.add('study-font-' + saved);
+  }
+  function updateMobileActions(route) {
+    let holder = document.getElementById('study-mobile-actions');
+    const r = route || (typeof parseRoute === 'function' ? parseRoute() : { name: '' });
+    let qid = '';
+    if (r && r.name === 'question') {
+      const card = document.querySelector('.q-card[id^="q-"]');
+      if (card) qid = card.id.slice(2);
+      if (!qid) {
+        const sm = document.querySelector('[data-study-similar]');
+        if (sm) qid = sm.getAttribute('data-study-similar');
+      }
+    }
+    if (!qid) { if (holder) holder.remove(); document.body.classList.remove('study-has-mobile-actions'); return; }
+    document.body.classList.add('study-has-mobile-actions');
+    if (!holder) {
+      holder = document.createElement('div');
+      holder.id = 'study-mobile-actions';
+      holder.className = 'study-mobile-actions';
+      document.body.appendChild(holder);
+    }
+    const faved = typeof isFav === 'function' ? isFav(qid) : false;
+    const wrong = typeof isWrong === 'function' ? isWrong(qid) : false;
+    holder.innerHTML = '<button type="button" data-study-mobile-act="fav" data-mqid="' + v2Esc(qid) + '">' + (faved ? '★ 已收藏' : '☆ 收藏') + '</button>' +
+      '<button type="button" data-study-mobile-act="wrong" data-mqid="' + v2Esc(qid) + '">' + (wrong ? '✓ 已收错题' : '+ 收进错题') + '</button>' +
+      '<button type="button" data-study-mobile-act="next" data-mqid="' + v2Esc(qid) + '">下一题 →</button>';
+  }
+  const AI_VARIANT_KEY = 'gaoshu_ai_variant_config_v1';
+  function initAiVariantPlaceholder() {
+    let cfg = v2StorageGet(AI_VARIANT_KEY, {});
+    if (!cfg || typeof cfg !== 'object') cfg = {};
+    cfg.ai_variant_enabled = false;
+    cfg.schema_version = 1;
+    v2StorageSet(AI_VARIANT_KEY, cfg);
+    window.STUDY_AI_VARIANT_SCHEMA = {
+      id: '', source_qid: '', rule: '', knowledge: [], difficulty: '',
+      content: '', answer: '', explanation: '', source: 'ai', status: 'ai-draft', createdAt: 0
+    };
   }
 
   /* ---------- 题目元数据（来源/真题/频率/建议用时） ---------- */
@@ -464,8 +921,7 @@
       '<button type="button" class="study-layer-btn" data-layer-mode="standard">完整版</button>' +
       '<small>默认展示核心结论与思路；完整版含详细步骤、易错点等</small>';
     plain.parentNode.insertBefore(bar, plain);
-    const saved = localStorage.getItem(LAYER_KEY) ||
-      (window.matchMedia && window.matchMedia('(max-width: 760px)').matches ? 'basic' : 'standard');
+    const saved = localStorage.getItem(LAYER_KEY) || 'basic';
     applyLayerMode(saved);
     bar.addEventListener('click', function (e) {
       const b = e.target.closest('[data-layer-mode]');
@@ -528,6 +984,7 @@
   function enhanceStudyV2(route) {
     if (window.__GAOSHU_STUDY_V2_PRINTING__) return;
     injectMobileBar();
+    initAiVariantPlaceholder();
     if (!onboardingSeen()) showOnboarding(false);
     initFormulaZoom();
     initOfflineIndicator();
@@ -568,12 +1025,14 @@
         const box = document.createElement('div');
         box.className = 'study-question-tools';
         box.innerHTML = '<button type="button" class="btn" data-study-ask="' + v2Esc(qid) + '">我要提问</button>' +
-          '<button type="button" class="btn" data-study-similar="' + v2Esc(qid) + '">再来 2 道同类题</button>' +
+          '<button type="button" class="btn" data-study-similar="' + v2Esc(qid) + '"' + (shouldShowSimilar(qid) ? '' : ' hidden') + '>再来 2 道同类题</button>' +
           '<button type="button" class="btn" disabled title="当前版本尚未接入 AI 模型">AI 变式题（待接入模型）</button>';
         card.appendChild(box);
       }
+      refreshSimilarButtons();
       initLayerBar();
     }
+    updateMobileActions(r);
     // 笔记详情页：我要提问
     if (r.name === 'note') {
       const back = host.querySelector('.back-link');
@@ -617,7 +1076,12 @@
     if (ask) {
       const ctx = ask.getAttribute('data-study-ask') || '';
       const titleEl = document.querySelector('.q-title, .note-title, .note-detail h1');
-      openAskDialog((titleEl ? titleEl.textContent.trim() + ' · ' : '') + (ctx || '通用疑问'));
+      let original = '';
+      if (ctx && typeof qById !== 'undefined' && qById[ctx]) {
+        const q = qById[ctx];
+        original = q.title + '：' + v2PlainText(q.question || q.question_html || '');
+      }
+      openAskDialog((titleEl ? titleEl.textContent.trim() + ' · ' : '') + (ctx || '通用疑问'), original);
       return;
     }
     const report = e.target.closest('[data-study-report]');
@@ -626,6 +1090,22 @@
     if (similar) { openSimilarDialog(similar.getAttribute('data-study-similar')); return; }
     const printBtn = e.target.closest('[data-study-print]');
     if (printBtn) { openPrintDialog(); return; }
+    const mobAct = e.target.closest('[data-study-mobile-act]');
+    if (mobAct) {
+      const act = mobAct.getAttribute('data-study-mobile-act');
+      const qid = mobAct.getAttribute('data-mqid') || '';
+      if (act === 'fav' && qid && typeof toggleFav === 'function') toggleFav(qid);
+      else if (act === 'wrong' && qid && typeof toggleWrong === 'function') toggleWrong(qid, { silent: true });
+      else if (act === 'next' && qid && typeof questions !== 'undefined') {
+        const idx = questions.findIndex(function (q) { return q && q.id === qid; });
+        if (idx >= 0 && questions.length > 1) {
+          const next = questions[(idx + 1) % questions.length];
+          location.hash = '#/q/' + encodeURIComponent(next.id);
+        }
+      }
+      setTimeout(function () { updateMobileActions(); refreshSimilarButtons(); }, 30);
+      return;
+    }
     const mob = e.target.closest('[data-study-mobile]');
     if (mob) {
       const kind = mob.getAttribute('data-study-mobile');
@@ -647,6 +1127,11 @@
         if (mode !== 'md') document.body.classList.add('study-font-' + mode);
         try { localStorage.setItem(FONT_KEY, mode); } catch (err) {}
       }
+    }
+  });
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('[data-progress], [data-wrong-toggle], .wrong-top, [data-notebook-add]')) {
+      setTimeout(function () { refreshSimilarButtons(); updateMobileActions(); }, 60);
     }
   });
   // 页面加载后若 app-main 已在之前渲染完成，补做一次增强
