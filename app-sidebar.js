@@ -158,9 +158,23 @@ function closeNavPathGroup() {
   const btn = document.getElementById('nav-path-toggle');
   if (btn) btn.setAttribute('aria-expanded', 'false');
 }
+let pendingNavPathOpen = false;
+function requestOpenNavPath() {
+  pendingNavPathOpen = true;
+}
+function openNavPathGroup() {
+  const group = document.getElementById('nav-path-group');
+  if (!group || group.hidden) return;
+  if (typeof closeNavGroups === 'function') closeNavGroups();
+  group.classList.add('open');
+  const btn = document.getElementById('nav-path-toggle');
+  if (btn) btn.setAttribute('aria-expanded', 'true');
+}
 function updateNavPath() {
   const group = document.getElementById('nav-path-group');
   if (!group) return;
+  const shouldOpen = pendingNavPathOpen;
+  pendingNavPathOpen = false;
   closeNavPathGroup();
   const ctx = navPathContext();
   if (!ctx) { group.hidden = true; closeNavPathGroup(); return; }
@@ -183,6 +197,7 @@ function updateNavPath() {
       return '<a class="nav-path-link' + (activeEntry === en.key ? ' active' : '') + '" href="' + sideEntryHref(ctx.ch, en.key) + '" data-nav-path-ch="' + escapeHtml(ctx.ch) + '" data-nav-path-entry="' + en.key + '"><span aria-hidden="true">' + en.ico + '</span>' + en.label + '</a>';
     }).join('') + '</div>' +
     '<div class="nav-path-menu-foot"><span>已掌握 ' + ctx.mastered + ' / ' + ctx.total + '</span><span>本章进度 ' + ctx.pct + '%</span></div>';
+  if (shouldOpen) openNavPathGroup();
 }
 
 function renderSidebar(route) {

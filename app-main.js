@@ -324,6 +324,17 @@ function init() {
   });
   if (sidebarEl) {
     sidebarEl.addEventListener('click', function (e) {
+      const pathAnchor = e.target.closest('#sidebar a[href^="#/"]');
+      if (pathAnchor) {
+        if (typeof requestOpenNavPath === 'function') requestOpenNavPath();
+        const sameHash = pathAnchor.getAttribute('href') === location.hash;
+        if (sameHash && !pathAnchor.matches('[data-side-all-questions],[data-side-all-notes]')) {
+          e.preventDefault();
+          // 等本次点击的 document 级关闭逻辑执行完，再渲染并打开顶部路径菜单
+          setTimeout(function () { renderSidebar(parseRoute()); }, 0);
+          return;
+        }
+      }
       if (e.target.closest('#side-close')) { closeMobileNav(); return; }
       const sm = e.target.closest('[data-side-mastery]');
       if (sm) {
