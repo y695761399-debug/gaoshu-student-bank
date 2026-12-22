@@ -326,6 +326,7 @@ function renderSidebar(route) {
   const curPath = activeCh ? escapeHtml(curLabel) + (curEntryLabel ? ' → ' + escapeHtml(curEntryLabel) : '') : '站内导航';
 
   const tools = [
+    { href: '#/graph', ico: '🕸', label: '知识图谱', wide: true },
     { action: 'note', ico: '📝', label: '笔记', wide: false },
     { href: '#/wrong', ico: '✗', label: '错题集', wide: false },
     { href: '#/quiz', ico: '🎲', label: '随机练习', wide: false },
@@ -333,7 +334,8 @@ function renderSidebar(route) {
     { href: '#/exam', ico: '🎯', label: '模拟考试', wide: true },
     { href: '#/submit', ico: '⇧', label: '上传', wide: true },
     { disabled: true, ico: '✦', label: 'AI 识题设置（未上线功能）', wide: true },
-    { href: '#/data', ico: '⚙', label: '数据管理', wide: true }
+    { href: '#/data', ico: '⚙', label: '数据管理', wide: true },
+    { href: '#/materials', ico: '📚', label: '原始资料', wide: true }
   ];
 
   box.innerHTML =

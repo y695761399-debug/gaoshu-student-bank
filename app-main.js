@@ -138,6 +138,9 @@ function render() {
   } else if (r.name === 'about') {
     document.title = '题库使用说明 · 《高等数学》学生题库';
     renderAbout();
+  } else if (r.name === 'materials') {
+    document.title = '原始资料 · 《高等数学》学生题库';
+    renderMaterialsView();
   } else if (r.name === 'data') {
     document.title = '数据管理 · 《高等数学》学生题库';
     renderDataView();

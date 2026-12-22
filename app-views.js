@@ -75,8 +75,10 @@ function updateChoiceUI(qid) {
   if (!q) return;
   const sel = selectedChoiceOf(qid);
   const correct = choiceCorrect(q);
-  document.querySelectorAll('.q-card').forEach(function (card) {
-    if (card.id !== 'q-' + qid) return;
+  document.querySelectorAll('.q-card, .nb-card[data-nb-card]').forEach(function (card) {
+    const isNb = card.classList.contains('nb-card');
+    const cardQid = isNb ? card.getAttribute('data-nb-card') : (card.id.indexOf('q-') === 0 ? card.id.slice(2) : '');
+    if (cardQid !== qid) return;
     card.querySelectorAll('[data-choice-pick]').forEach(function (b) {
       const letter = b.getAttribute('data-choice-pick');
       b.classList.toggle('is-picked', !!sel && letter === sel);
@@ -117,6 +119,10 @@ function questionCard(q, opts) {
     '<div class="q-body">' + ((q.type === '选择题' && !(opts && opts.noChoice)) ? choiceOptionsHtml(q) : (q.question_html || '')) + '</div>' +
     '<details class="answer" data-qid="' + escapeHtml(q.id) + '"' + openAttr + '>' +
       '<summary>查看答案与解析</summary>' +
+      '<div class="answer-mode" role="tablist" aria-label="解析模式">' +
+        '<button type="button" class="answer-mode-btn is-active" data-answer-mode="standard" data-answer-qid="' + escapeHtml(q.id) + '">标准解析</button>' +
+        '<button type="button" class="answer-mode-btn" data-answer-mode="plain" data-answer-qid="' + escapeHtml(q.id) + '">白话解析</button>' +
+      '</div>' +
       '<div class="answer-inner"' + (initialOpen && q.answer_html != null ? ' data-populated="1">' + answerBlocksHtml(q) : '>') + '</div>' +
     '</details>' +
     (q.rule && ruleById[q.rule] ? '<div class="q-rule"><span class="label">同类题型规律</span>' + ruleLink(q.rule, ruleById[q.rule].title) + '</div>' : '') +
@@ -1231,13 +1237,12 @@ function noteRelatedEntryHtml(n) {
   const items = noteRelatedQuestions(n);
   const links = items.slice(0, 6).map(function (it) {
     const st = noteRelatedStatus(it);
-    const mini = it.isUpload ? '' : '<button type="button" class="wrong-mini note-related-wrong' + (isWrong(it.qid) ? ' active' : '') + '" data-wrong-toggle="' + escapeHtml(it.qid) + '" aria-pressed="' + (isWrong(it.qid) ? 'true' : 'false') + '" title="' + (isWrong(it.qid) ? '移出错题集' : '加入错题集') + '" aria-label="' + (isWrong(it.qid) ? '移出错题集' : '加入错题集') + '">' + (isWrong(it.qid) ? '✓' : '+') + '</button>';
     return '<div class="note-related-row">' +
       '<a class="note-related-link" href="' + escapeHtml(it.href) + '">' +
         '<span class="note-related-link-title">' + escapeHtml(it.title) + '</span>' +
         '<span class="note-related-link-meta">' + escapeHtml(it.meta || it.kind) + '</span>' +
         '<span class="note-related-status progress-label ' + escapeHtml(st.state) + '">' + escapeHtml(st.label) + '</span>' +
-      '</a>' + mini +
+      '</a>' +
     '</div>';
   }).join('');
   return '<section class="note-related-entry" aria-label="相关题目">' +
@@ -1387,4 +1392,24 @@ function renderRuleDetail(id) {
     '</div>';
   window.scrollTo(0, 0);
   startReading('rule', id);
+}
+
+function renderMaterialsView() {
+  const pdf = encodeURI('materials/高等数学（全）.pdf');
+  app.innerHTML = hero('原始资料 · 教材 PDF', '原始资料', '课程配套教材《高等数学（全）》PDF，可在线阅读，也可以下载保存到本机。') +
+    '<section class="materials-card" aria-label="原始资料 PDF">' +
+      '<div class="materials-icon" aria-hidden="true">PDF</div>' +
+      '<div class="materials-info">' +
+        '<span class="materials-kicker">原始资料 · 教材</span>' +
+        '<h3>高等数学（全）</h3>' +
+        '<p>高等数学完整教材 PDF，包含教材正文与常用公式等原始内容，适合课后查阅、复印或在电子设备上做笔记。</p>' +
+        '<div class="materials-meta"><span>PDF 文档</span><span>约 23 MB</span><span>仅用于学习查阅</span></div>' +
+        '<div class="materials-actions">' +
+          '<a class="btn primary" href="' + pdf + '" target="_blank" rel="noopener">在线查看 PDF →</a>' +
+          '<a class="btn" href="' + pdf + '" download="高等数学（全）.pdf">下载 PDF</a>' +
+          '<a class="btn" href="#/questions">返回题库</a>' +
+        '</div>' +
+      '</div>' +
+    '</section>';
+  window.scrollTo(0, 0);
 }

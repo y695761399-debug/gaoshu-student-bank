@@ -852,6 +852,21 @@ function answerBlocksHtml(q) {
       '<div class="content">' + q.think_html + '</div>' +
     '</div>' : '');
 }
+function answerPlainHtml(q) {
+  if (typeof plusSplitExplanation !== 'function') return answerBlocksHtml(q);
+  const sec = plusSplitExplanation(q.explanation_html || '');
+  const blocks = [];
+  if (sec.point) blocks.push('<div class="answer-block"><span class="answer-label">这题在考什么</span><div class="content">' + sec.point + '</div></div>');
+  if (sec.idea) blocks.push('<div class="answer-block"><span class="answer-label">怎么想到的</span><div class="content">' + sec.idea + '</div></div>');
+  if (sec.steps || sec.full) blocks.push('<div class="answer-block"><span class="answer-label">一步步做</span><div class="content">' + (sec.steps || sec.full) + '</div></div>');
+  if (sec.pitfall) blocks.push('<div class="answer-block"><span class="answer-label">别踩坑</span><div class="content">' + sec.pitfall + '</div></div>');
+  if (!blocks.length) return answerBlocksHtml(q);
+  if (q.think_html) blocks.push('<div class="answer-block think-block"><span class="answer-label think">做题思路</span><div class="content">' + q.think_html + '</div></div>');
+  return '<div class="answer-block"><span class="answer-label">答案</span><div class="content">' + (q.answer_html || '') + '</div></div>' + blocks.join('');
+}
+function answerModeHtml(details, q) {
+  return details.getAttribute('data-answer-mode') === 'plain' ? answerPlainHtml(q) : answerBlocksHtml(q);
+}
 function ensureAnswer(details) {
   const inner = details.querySelector('.answer-inner');
   if (!inner || inner.getAttribute('data-populated') === '1') return;
@@ -869,13 +884,13 @@ function ensureAnswer(details) {
         return;
       }
       if (!details.open) return;
-      inner.innerHTML = answerBlocksHtml(q);
+      inner.innerHTML = answerModeHtml(details, q);
       inner.setAttribute('data-populated', '1');
       queueTypeset(inner);
     });
     return;
   }
-  inner.innerHTML = answerBlocksHtml(q);
+  inner.innerHTML = answerModeHtml(details, q);
   inner.setAttribute('data-populated', '1');
   queueTypeset(inner);
   retryResumeRestore();
@@ -886,6 +901,20 @@ function bindAnswerDetails(root) {
       d.setAttribute('data-bound', '1');
       d.addEventListener('toggle', function () {
         if (d.open) ensureAnswer(d);
+      });
+      d.querySelectorAll('.answer-mode-btn').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          const mode = btn.getAttribute('data-answer-mode') === 'plain' ? 'plain' : 'standard';
+          d.setAttribute('data-answer-mode', mode);
+          d.querySelectorAll('.answer-mode-btn').forEach(function (b) {
+            b.classList.toggle('is-active', b === btn);
+          });
+          const inner = d.querySelector('.answer-inner');
+          if (inner) inner.removeAttribute('data-populated');
+          d.open = true;
+          ensureAnswer(d);
+        });
       });
     }
     if (d.open) ensureAnswer(d);
@@ -955,6 +984,7 @@ function parseRoute() {
   if (raw === 'quiz' || raw === 'quiz/') return { name: 'quiz' };
   if (raw === 'favs' || raw === 'favs/') return { name: 'favs' };
   if (raw === 'about' || raw === 'about/') return { name: 'about' };
+  if (raw === 'materials' || raw === 'materials/') return { name: 'materials' };
   if (raw === 'notebook' || raw === 'notebook/') return { name: 'notebook' };
   if (raw === 'paper' || raw === 'paper/') return { name: 'paper' };
   if (raw === 'game' || raw === 'game/') return { name: 'game' };

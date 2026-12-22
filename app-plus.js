@@ -133,7 +133,7 @@ function notebookEntryHtml(e) {
       '</div>' +
     '</div>' +
     '<div class="nb-question-wrap">' +
-      '<div class="nb-question">' + (q.question_html || '') + '</div>' +
+      '<div class="nb-question">' + (q.type === '选择题' && typeof choiceOptionsHtml === 'function' ? choiceOptionsHtml(q) : (q.question_html || '')) + '</div>' +
       '<canvas class="nb-canvas" data-nb-canvas="' + plusEscapeAttr(q.id) + '"></canvas>' +
     '</div>' +
     '<div class="nb-tools" data-nb-tools="1">' +
@@ -968,17 +968,7 @@ function plusVariantQuestions(q) {
 function plusDetailPlusHtml(q, sec) {
   const isHard = Number(q.difficulty_level) >= 6;
   const variants = plusVariantQuestions(q);
-  return '<section class="plus-hint-card" aria-label="分步提示">' +
-      '<div class="plus-card-head"><strong>分步提示</strong><span>先自己想，再看提示；看完整解析建议先自己写一步</span></div>' +
-      '<div class="plus-hint-buttons">' +
-        '<button type="button" class="btn" data-plus-hint="1">提示 1：考点</button>' +
-        '<button type="button" class="btn" data-plus-hint="2">提示 2：思路</button>' +
-        '<button type="button" class="btn primary" data-plus-open-answer="1">展开完整解析 ↓</button>' +
-      '</div>' +
-      '<div class="plus-hint-body" data-plus-hint-body="1"><strong>提示 1：</strong>' + (sec.point || '先看清题目问什么，再回忆对应章节的定义和公式。') + '</div>' +
-      '<div class="plus-hint-body" data-plus-hint-body="2"><strong>提示 2：</strong>' + (sec.idea || '把已知条件逐条翻译成公式，按课本例题的方法往下走。') + '</div>' +
-    '</section>' +
-    '<section class="plus-plain-card" aria-label="白话解析" data-plain-mode="standard">' +
+  const plain = '<section class="plus-plain-card" aria-label="白话解析" data-plain-mode="standard">' +
       '<div class="plus-card-head"><strong>白话解析</strong>' +
         '<div class="plain-toggle"><button type="button" class="plain-toggle-btn" data-plain-version="basic">基础版</button><button type="button" class="plain-toggle-btn is-active" data-plain-version="standard">标准版</button></div>' +
       '</div>' +
@@ -990,10 +980,21 @@ function plusDetailPlusHtml(q, sec) {
       '<div class="plain-row plain-basic-only"><span class="plain-num">1</span><div><strong>先说结论</strong><div>' + (sec.point || '先看清题目问什么，再回忆对应章节的定义和公式。') + '</div></div></div>' +
       '<div class="plain-row plain-basic-only"><span class="plain-num">2</span><div><strong>怎么做</strong><div>' + (sec.idea || '把已知条件逐条翻译成公式，按课本例题的方法往下走。') + '</div></div></div>' +
       '<div class="plain-row plain-basic-only"><span class="plain-num">3</span><div><strong>一句话记住</strong><div><p>' + escapeHtml(q.rule || q.chapter || '先识别题型，再套对应公式。') + '：' + escapeHtml(q.title || '') + '</p></div></div></div>' +
-    '</section>' +
-    (isHard ? '<details class="plus-simple-card"><summary>🧩 先看个简单例子</summary>' + plusSimpleExample(q) + '</details>' : '') +
-    (variants.length ? '<section class="plus-variant-card"><div class="plus-card-head"><strong>同类提高题</strong><span>练完这题，再试同类难一点的</span></div><div class="variant-links">' +
-      variants.map(function (x) { return '<a class="variant-link" href="#/q/' + encodeURIComponent(x.id) + '"><span>' + escapeHtml(x.title) + '</span><small>Lv.' + escapeHtml(x.difficulty_level) + '</small></a>'; }).join('') + '</div></section>' : '');
+    '</section>';
+  const hint = '<section class="plus-hint-card" aria-label="分步提示">' +
+      '<div class="plus-card-head"><strong>分步提示</strong><span>先自己想，再看提示；看完整解析建议先自己写一步</span></div>' +
+      '<div class="plus-hint-buttons">' +
+        '<button type="button" class="btn" data-plus-hint="1">提示 1：考点</button>' +
+        '<button type="button" class="btn" data-plus-hint="2">提示 2：思路</button>' +
+        '<button type="button" class="btn primary" data-plus-open-answer="1">展开完整解析 ↓</button>' +
+      '</div>' +
+      '<div class="plus-hint-body" data-plus-hint-body="1"><strong>提示 1：</strong>' + (sec.point || '先看清题目问什么，再回忆对应章节的定义和公式。') + '</div>' +
+      '<div class="plus-hint-body" data-plus-hint-body="2"><strong>提示 2：</strong>' + (sec.idea || '把已知条件逐条翻译成公式，按课本例题的方法往下走。') + '</div>' +
+    '</section>';
+  const simple = '<details class="plus-simple-card"><summary>🧩 先看个简单例子</summary>' + plusSimpleExample(q) + '</details>';
+  const variant = variants.length ? '<section class="plus-variant-card"><div class="plus-card-head"><strong>同类提高题</strong><span>练完这题，再试同类难一点的</span></div><div class="variant-links">' +
+      variants.map(function (x) { return '<a class="variant-link" href="#/q/' + encodeURIComponent(x.id) + '"><span>' + escapeHtml(x.title) + '</span><small>Lv.' + escapeHtml(x.difficulty_level) + '</small></a>'; }).join('') + '</div></section>' : '';
+  return plain + simple + variant + hint;
 }
 function initQuestionDetailPlus(qid) {
   const q = qById[qid];
@@ -1005,7 +1006,7 @@ function initQuestionDetailPlus(qid) {
     host.id = 'detail-plus';
     host.className = 'detail-plus';
     const list = detail.querySelector('.q-list');
-    if (list) detail.insertBefore(host, list); else detail.appendChild(host);
+    if (list) list.insertAdjacentElement('afterend', host); else detail.appendChild(host);
   }
   host.innerHTML = '<div class="plus-loading">正在整理白话解析与分步提示…</div>';
   ensureAnswersLoaded().then(function () {
