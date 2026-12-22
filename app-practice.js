@@ -90,25 +90,71 @@ function shuffleList(arr) {
   }
   return a;
 }
-function startWrongPractice() {
-  wrongPractice = { ids: shuffleList(wrongSet), index: 0, result: null, revealed: false, removed: false, correctCount: 0, wrongCount: 0, log: [] };
+function saveWrongPracticeSession(st) {
+  if (!st || !Array.isArray(st.ids) || !st.ids.length) return;
+  const ids = st.ids.filter(function (id) { return !!qById[id]; }).slice(0, 300);
+  if (!ids.length) return;
+  const idx = Math.max(0, Math.min(ids.length - 1, Number(st.index) || 0));
+  practiceSession = {
+    version: 1,
+    type: 'questions',
+    source: 'wrongPractice',
+    contextHash: '#/wrong/practice',
+    label: '错题重练',
+    queueIds: ids,
+    currentIndex: idx,
+    currentQid: ids[idx],
+    listScrollY: 0,
+    limit: 24,
+    extra: { wrong: st },
+    updatedAt: Date.now()
+  };
+  savePracticeSession();
+}
+function restoreWrongPracticeSession() {
+  const s = practiceSession;
+  if (!s || s.source !== 'wrongPractice' || s.contextHash !== '#/wrong/practice' || !s.extra || !s.extra.wrong) return false;
+  const st = s.extra.wrong;
+  if (!st || !Array.isArray(st.ids) || !st.ids.length) return false;
+  wrongPractice = st;
+  return true;
+}
+function startWrongPractice(force) {
+  const fresh = !!force || /[?&]fresh=1/.test(location.hash);
+  if (!fresh && restoreWrongPracticeSession()) return;
+  wrongPractice = { ids: shuffleList(wrongSet), index: 0, result: null, revealed: false, selected: '', removed: false, correctCount: 0, wrongCount: 0, log: [] };
+  saveWrongPracticeSession(wrongPractice);
 }
 function renderWrongPractice() {
-  if (!wrongPractice) startWrongPractice();
+  const fresh = /[?&]fresh=1/.test(location.hash);
+  if (fresh) {
+    wrongPractice = null;
+    startWrongPractice(true);
+    try { history.replaceState(null, '', '#/wrong/practice'); } catch (err) {}
+  }
+  if (!wrongPractice) startWrongPractice(false);
   const st = wrongPractice;
   const total = st.ids.length;
   if (!total) {
+    if (practiceSession && practiceSession.source === 'wrongPractice') clearPracticeSession();
     app.innerHTML = '<div class="detail"><a class="back-link" href="#/wrong">← 返回错题集</a>' +
       '<div class="empty-state"><strong>错题集还是空的</strong>做题或模拟考试中答错的题目会自动加入错题集，再来重新练吧。</div></div>';
     return;
   }
   if (st.index >= total) {
+    if (practiceSession && practiceSession.source === 'wrongPractice') clearPracticeSession();
     app.innerHTML = hero('错题重练', '本次错题重练完成', '共练 ' + total + ' 题，答对 ' + st.correctCount + ' 题，答错 ' + st.wrongCount + ' 题；错题集剩余 ' + wrongSet.length + ' 道。') +
       '<div class="practice-entry"><button type="button" class="btn primary" id="practice-restart">再练一遍</button><a class="btn" href="#/wrong">返回错题集</a><a class="btn" href="#/questions">返回题库</a></div>';
     const restart = document.getElementById('practice-restart');
-    if (restart) restart.addEventListener('click', function () { wrongPractice = null; render(); });
+    if (restart) restart.addEventListener('click', function () {
+      wrongPractice = null;
+      startWrongPractice(true);
+      try { history.replaceState(null, '', '#/wrong/practice'); } catch (err) {}
+      render();
+    });
     return;
   }
+  saveWrongPracticeSession(st);
   const q = qById[st.ids[st.index]];
   if (!q) { st.index += 1; renderWrongPractice(); return; }
   const choice = q.type === '选择题';
@@ -120,7 +166,11 @@ function renderWrongPractice() {
   let html = hero('错题重练', '把错题重新做一遍', '第 ' + (st.index + 1) + ' / ' + total + ' 题；做完后会自动记录进度，答对后可以将该题移出错题集。') +
     '<div class="detail practice-card">' +
       '<a class="back-link" href="#/wrong">← 返回错题集</a>' +
-      '<div class="practice-progress">第 ' + (st.index + 1) + ' / ' + total + ' 题' + (q.isUpload ? '' : '<button type="button" class="wrong-mini' + (isWrong(q.id) ? ' active' : '') + '" data-wrong-toggle="' + escapeHtml(q.id) + '" aria-pressed="' + (isWrong(q.id) ? 'true' : 'false') + '" title="' + (isWrong(q.id) ? '移出错题集' : '加入错题集') + '" aria-label="' + (isWrong(q.id) ? '移出错题集' : '加入错题集') + '">' + (isWrong(q.id) ? '✓' : '+') + '</button>') + '</div>' +
+      '<div class="practice-nav">' +
+        '<button type="button" class="btn wp-prev"' + (st.index <= 0 ? ' disabled' : '') + '>← 上一题</button>' +
+        '<div class="practice-nav-info">错题重练 · 第 ' + (st.index + 1) + ' / ' + total + ' 题<br><span>答对后可移出错题集</span></div>' +
+        '<button type="button" class="btn wp-next"' + (st.index + 1 >= total ? ' disabled' : '') + '>下一题 →</button>' +
+      '</div>' +
       '<h1 class="detail-title">' + escapeHtml(q.title) + '</h1>' +
       '<div class="detail-meta">' +
         '<span class="badge chapter">' + escapeHtml(q.chapter) + '</span>' +
@@ -160,6 +210,20 @@ function renderWrongPractice() {
   html += '</div>';
   app.innerHTML = html;
   typesetMath(app);
+
+  app.querySelectorAll('.wp-prev, .wp-next').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (btn.disabled) return;
+      const dir = btn.classList.contains('wp-prev') ? -1 : 1;
+      st.index = Math.max(0, Math.min(total - 1, st.index + dir));
+      st.result = null;
+      st.revealed = false;
+      st.selected = '';
+      st.removed = false;
+      saveWrongPracticeSession(st);
+      render();
+    });
+  });
 
   app.querySelectorAll('[data-practice-choice]').forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -263,6 +327,7 @@ function loadQuizSet() {
   }
   const n = quizState.mode === 'daily' ? 1 : Math.max(1, Math.min(Number(quizState.count) || 6, copy.length));
   quizState.ids = copy.slice(0, n).map(function (q) { return q.id; });
+  if (typeof recordQuizPracticeSession === 'function') recordQuizPracticeSession();
   renderQuizList();
 }
 function renderQuizList() {
@@ -295,25 +360,50 @@ function renderQuizList() {
   }).join('');
   bindAnswerDetails(list);
   typesetMath(list, true);
+  highlightQuizCurrent();
+}
+function highlightQuizCurrent() {
+  const s = practiceSession;
+  document.querySelectorAll('#quiz-list .q-card.is-practice-current').forEach(function (c) { c.classList.remove('is-practice-current'); });
+  if (!s || s.source !== 'quiz' || s.contextHash !== location.hash) return null;
+  const card = document.getElementById('q-' + s.currentQid);
+  if (card) card.classList.add('is-practice-current');
+  return card;
+}
+function restoreQuizListScroll() {
+  const s = practiceSession;
+  if (!s || s.source !== 'quiz' || s.contextHash !== location.hash) return;
+  requestAnimationFrame(function () {
+    setTimeout(function () {
+      const card = document.getElementById('q-' + s.currentQid);
+      if (!card) return;
+      window.scrollTo(0, Math.max(0, Number(s.listScrollY) || 0));
+      setTimeout(function () {
+        const r = card.getBoundingClientRect();
+        if (r.top < 70 || r.bottom > window.innerHeight - 20) card.scrollIntoView({ block: 'center' });
+      }, 80);
+    }, 60);
+  });
 }
 function renderQuizView() {
   const qp = readHashQuery();
   const mode = (qp.mode === 'weak' || qp.mode === 'daily' || qp.mode === 'similar') ? qp.mode : 'random';
+  const restored = (typeof restoreQuizPracticeSession === 'function' && restoreQuizPracticeSession());
   const prevMode = quizState.mode;
-  if (mode !== prevMode) {
+  if (!restored && mode !== prevMode) {
     quizState.mode = mode;
     quizState.ids = [];
     if (mode === 'random') quizState.chapter = '';
   }
-  if (mode === 'weak') {
+  if (!restored && mode === 'weak') {
     quizState.scope = qp.scope || '';
     quizState.chapter = quizState.scope;
     quizState.reason = qp.reason || 'mixed';
     quizState.count = Math.max(1, Number(qp.count) || 8);
-  } else if (mode === 'daily') {
+  } else if (!restored && mode === 'daily') {
     quizState.count = 1;
     quizState.chapter = '';
-  } else if (mode === 'similar') {
+  } else if (!restored && mode === 'similar') {
     quizState.rule = qp.rule || '';
     quizState.count = Math.max(1, Number(qp.count) || 6);
   }
@@ -339,7 +429,7 @@ function renderQuizView() {
       '<label class="quiz-field">练习章节 <select id="quiz-chapter">' + chOpts + '</select></label>' +
       '<label class="quiz-field">本次题量 <select id="quiz-count">' + countOpts + '</select></label>' +
       '<button type="button" class="btn btn-primary" id="quiz-start">换一组随机题</button>' +
-      '<a class="btn" href="#/wrong/practice">去错题重练</a><a class="btn" href="#/review">返回今日复习</a>' +
+      '<a class="btn" href="#/wrong/practice?fresh=1">去错题重练</a><a class="btn" href="#/review">返回今日复习</a>' +
     '</div></section>';
   } else {
     const tagText = mode === 'weak'
@@ -349,7 +439,7 @@ function renderQuizView() {
     toolbarHtml = '<section class="toolbar quiz-toolbar"><div class="toolbar-row"><span class="quiz-mode-note">' + tagText + '</span>' +
       '<button type="button" class="btn btn-primary" id="quiz-start">再换一组</button>' +
       '<a class="btn" href="#/review">返回今日复习</a>' +
-      (mode === 'weak' ? '<a class="btn" href="#/wrong/practice">去错题重练</a>' : '') +
+      (mode === 'weak' ? '<a class="btn" href="#/wrong/practice?fresh=1">去错题重练</a>' : '') +
     '</div></section>';
   }
   app.innerHTML = hero(eyebrow, title, desc) + toolbarHtml +
@@ -362,6 +452,10 @@ function renderQuizView() {
   if (countSel) countSel.addEventListener('change', function () { quizState.count = Number(countSel.value) || 6; loadQuizSet(); });
   if (startBtn) startBtn.addEventListener('click', function () { loadQuizSet(); });
   if (!quizState.ids.length) loadQuizSet();
-  else renderQuizList();
+  else {
+    if (!restored && typeof recordQuizPracticeSession === 'function') recordQuizPracticeSession();
+    renderQuizList();
+  }
   window.scrollTo(0, 0);
+  restoreQuizListScroll();
 }

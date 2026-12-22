@@ -228,7 +228,9 @@ function init() {
       e.preventDefault();
       const qid = qOpen.getAttribute('data-q-open');
       if (qid) {
-        if (typeof startPracticeFromList === 'function') startPracticeFromList(qid);
+        const routeNow = parseRoute();
+        if (routeNow.name === 'quiz' && typeof startPracticeFromQuiz === 'function') startPracticeFromQuiz(qid);
+        else if (typeof startPracticeFromList === 'function') startPracticeFromList(qid);
         location.hash = '#/q/' + encodeURIComponent(qid);
       }
       return;

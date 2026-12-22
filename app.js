@@ -616,6 +616,7 @@ function normalizePracticeSession(obj) {
   return {
     version: 1,
     type: 'questions',
+    source: (typeof obj.source === 'string' && obj.source) ? obj.source : 'list',
     contextHash: String(obj.contextHash || '#/questions'),
     label: String(obj.label || '题库列表').slice(0, 80),
     queueIds: ids,
@@ -623,6 +624,7 @@ function normalizePracticeSession(obj) {
     currentQid: qid,
     listScrollY: Math.max(0, Number(obj.listScrollY) || 0),
     limit: Math.max(24, Number(obj.limit) || 24),
+    extra: (obj.extra && typeof obj.extra === 'object' && !Array.isArray(obj.extra)) ? obj.extra : {},
     updatedAt: Number(obj.updatedAt) || Date.now()
   };
 }
@@ -651,6 +653,7 @@ function startPracticeFromList(qid) {
   practiceSession = {
     version: 1,
     type: 'questions',
+    source: 'list',
     contextHash: typeof questionHashFromState === 'function' ? questionHashFromState() : '#/questions',
     label: parts.join(' · '),
     queueIds: ids,
@@ -658,9 +661,76 @@ function startPracticeFromList(qid) {
     currentQid: qid,
     listScrollY: Math.max(0, Math.round(window.scrollY || 0)),
     limit: Math.max(24, Number(state.q.limit) || 24),
+    extra: {},
     updatedAt: Date.now()
   };
   savePracticeSession();
+}
+function practiceQuizLabel() {
+  const qs = (typeof quizState !== 'undefined' && quizState) ? quizState : {};
+  const mode = qs.mode || 'random';
+  if (mode === 'weak') return '薄弱项专练 · ' + (qs.scope || '全部章节') + ' · ' + ((typeof WEAK_REASON_LABELS !== 'undefined' && WEAK_REASON_LABELS[qs.reason]) || '综合薄弱');
+  if (mode === 'similar') return '同类加练 · ' + ((typeof ruleById !== 'undefined' && ruleById[qs.rule] && (ruleById[qs.rule].title || qs.rule)) || '同类题型');
+  if (mode === 'daily') return '每日挑战';
+  return '随机练习 · ' + (qs.chapter || '全部章节');
+}
+function startPracticeFromQuiz(qid) {
+  if (!qById[qid] || typeof quizState === 'undefined' || !Array.isArray(quizState.ids)) return;
+  const ids = quizState.ids.filter(function (id) { return !!qById[id]; }).slice(0, PRACTICE_MAX_ITEMS);
+  const idx = ids.indexOf(qid);
+  if (idx < 0) return;
+  const keepScroll = practiceSession && practiceSession.source === 'quiz' && practiceSession.queueIds.join('|') === ids.join('|');
+  practiceSession = {
+    version: 1,
+    type: 'questions',
+    source: 'quiz',
+    contextHash: location.hash,
+    label: practiceQuizLabel(),
+    queueIds: ids,
+    currentIndex: idx,
+    currentQid: qid,
+    listScrollY: keepScroll ? practiceSession.listScrollY : Math.max(0, Math.round(window.scrollY || 0)),
+    limit: 24,
+    extra: { quiz: { mode: quizState.mode || 'random', chapter: quizState.chapter || '', count: Number(quizState.count) || 6, scope: quizState.scope || '', reason: quizState.reason || 'mixed', rule: quizState.rule || '' } },
+    updatedAt: Date.now()
+  };
+  savePracticeSession();
+}
+function recordQuizPracticeSession() {
+  if (typeof quizState === 'undefined' || !Array.isArray(quizState.ids) || !quizState.ids.length) return;
+  const ids = quizState.ids.filter(function (id) { return !!qById[id]; }).slice(0, PRACTICE_MAX_ITEMS);
+  if (!ids.length) return;
+  const same = practiceSession && practiceSession.source === 'quiz' && practiceSession.queueIds.join('|') === ids.join('|');
+  const qid = (same && ids.indexOf(practiceSession.currentQid) >= 0) ? practiceSession.currentQid : ids[0];
+  practiceSession = {
+    version: 1,
+    type: 'questions',
+    source: 'quiz',
+    contextHash: location.hash,
+    label: practiceQuizLabel(),
+    queueIds: ids,
+    currentIndex: ids.indexOf(qid),
+    currentQid: qid,
+    listScrollY: same ? practiceSession.listScrollY : 0,
+    limit: 24,
+    extra: { quiz: { mode: quizState.mode || 'random', chapter: quizState.chapter || '', count: Number(quizState.count) || 6, scope: quizState.scope || '', reason: quizState.reason || 'mixed', rule: quizState.rule || '' } },
+    updatedAt: Date.now()
+  };
+  savePracticeSession();
+}
+function restoreQuizPracticeSession() {
+  if (typeof quizState === 'undefined') return false;
+  const s = practiceSession;
+  if (!s || s.source !== 'quiz' || s.contextHash !== location.hash || !s.extra || !s.extra.quiz) return false;
+  const qz = s.extra.quiz;
+  quizState.mode = qz.mode || 'random';
+  quizState.chapter = qz.chapter || '';
+  quizState.count = Number(qz.count) || 6;
+  quizState.scope = qz.scope || '';
+  quizState.reason = qz.reason || 'mixed';
+  quizState.rule = qz.rule || '';
+  quizState.ids = s.queueIds.slice();
+  return quizState.ids.length > 0;
 }
 function practiceNavInfo(qid) {
   const s = practiceSession;
@@ -691,8 +761,7 @@ function practiceStep(qid, delta) {
 }
 function updatePracticeListScroll() {
   const s = practiceSession;
-  if (!s || typeof parseRoute !== 'function' || parseRoute().name !== 'questions') return;
-  if (location.hash !== s.contextHash) return;
+  if (!s || location.hash !== s.contextHash) return;
   const y = Math.max(0, Math.round(window.scrollY || 0));
   if (Math.abs(y - s.listScrollY) < 20) return;
   s.listScrollY = y;
@@ -761,7 +830,7 @@ function continueCardHtml() {
   const detailText = ps
     ? '练习队列：第 ' + (practiceIdx + 1) + ' / ' + ps.queueIds.length + ' 题 · 上次看到：' + place + ' · ' + escapeHtml(formatAgo(ps.updatedAt)) + ' · 仅保存在当前浏览器'
     : '上次看到：' + place + ' · ' + escapeHtml(formatAgo(t.ts)) + ' · 仅保存在当前浏览器';
-  const listButton = ps ? '<a class="btn resume-practice-list" href="' + escapeHtml(ps.contextHash) + '" data-practice-back="1">回题库列表</a>' : '';
+  const listButton = ps ? '<a class="btn resume-practice-list" href="' + escapeHtml(ps.contextHash) + '" data-practice-back="1">' + (ps.source === 'list' ? '回题库列表' : '回练习列表') + '</a>' : '';
   return '<section class="resume-card' + (ps ? ' resume-practice-card' : '') + '" aria-label="' + (ps ? '继续练习' : '继续上次学习') + '">' +
     '<div class="resume-main">' +
       '<p class="resume-eyebrow">' + (ps ? '继续练习' : '继续上次学习') + '</p>' +

@@ -248,7 +248,7 @@ function renderWrongView() {
     : '还没有错题。做题时答错的题目会自动加入，也可以在题目卡片底部手动加入。') +
     wrongTabsHtml('wrong') +
     '<div class="practice-entry">' +
-      (all.length ? '<a class="btn primary" href="#/wrong/practice" id="start-wrong-practice">重新做一遍错题（' + all.length + ' 题）→</a>' : '') +
+      (all.length ? '<a class="btn primary" href="#/wrong/practice?fresh=1" id="start-wrong-practice">重新做一遍错题（' + all.length + ' 题）→</a>' : '') +
       '<a class="btn' + (all.length ? '' : ' primary') + '" href="#/submit?mode=wrong" id="upload-entry-wrong">＋ 上传错题</a>' +
       '<span class="practice-entry-tip">' + (all.length ? '按错题集随机出题，答对后可选择移出错题集；收藏、上传错题可一键进入对应列表' : '把不会的题拍照上传，写下自己的思路，直接加入错题集') + '</span>' +
     '</div>' +
