@@ -35,7 +35,7 @@
     const wrap = document.createElement('div');
     wrap.className = 'study-v2-modal ' + (cls || '');
     wrap.innerHTML = '<div class="study-v2-dialog" role="dialog" aria-modal="true"><button type="button" class="study-v2-close" aria-label="关闭">×</button>' + html + '</div>';
-    const host = document.getElementById('app') || document.body;
+    const host = document.body || document.getElementById('app');
     host.appendChild(wrap);
     wrap.addEventListener('click', function (e) {
       if (e.target === wrap || e.target.closest('.study-v2-close')) {
@@ -338,6 +338,7 @@
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem('gaoshu_study_print_opts_v2') || '{}'); } catch (e) {}
     const modal = v2Modal(
+      '<div class="study-print-scroll">' +
       '<div class="study-v2-kicker">打印中心</div>' +
       '<h3>打印错题小卷 / 公式卡</h3>' +
       '<p class="study-v2-desc">建议使用浏览器“打印 → 另存为 PDF”。默认优先输出 PDF。</p>' +
@@ -362,7 +363,8 @@
         '<label><input type="checkbox" id="study-print-cards" checked> 附带公式口袋卡</label>' +
         '<label><input type="checkbox" id="study-print-formula-only"> 只打印公式口袋卡</label>' +
       '</div>' +
-      '<div class="study-v2-actions"><button type="button" class="btn" data-study-v2-dismiss>取消</button><button type="button" class="btn btn-primary" id="study-print-go">打印 / 保存 PDF</button></div>',
+      '</div>' +
+      '<div class="study-v2-actions study-print-actions"><button type="button" class="btn" data-study-v2-dismiss>取消</button><button type="button" class="btn btn-primary" id="study-print-go">打印 / 保存 PDF</button></div>',
       'study-print-modal'
     );
     // 记住上次打印选项

@@ -3005,3 +3005,55 @@ body.study-font-xl .q-card, body.study-font-xl .note-card, body.study-font-xl .n
   .practice-nav .btn { flex: 1; }
   .resume-practice-list { width: 100%; }
 }
+
+/* 打印中心：固定底部操作栏，中间表单滚动，避免显示不全 */
+.study-print-modal { align-items: center; padding: 16px; }
+.study-print-modal .study-v2-dialog {
+  width: min(880px, 100%);
+  max-height: 92vh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.study-print-modal .study-v2-close { top: 12px; right: 14px; z-index: 2; }
+.study-print-modal .study-print-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px 24px 6px;
+}
+.study-print-modal .study-print-actions {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 12px 24px 16px;
+  border-top: 1px solid #e4dccb;
+  background: #fbf8f0;
+}
+.study-print-modal .study-print-row { display: flex; gap: 8px 14px; flex-wrap: wrap; }
+.study-print-modal .study-print-options label,
+.study-print-modal .study-print-checks label { min-width: 0; max-width: 100%; line-height: 1.55; }
+.study-print-modal .study-print-row label { display: flex; align-items: center; gap: 6px; }
+.study-print-modal .study-print-row .study-v2-select { width: auto; min-width: 112px; margin-bottom: 0; height: 32px; padding: 4px 10px; font-size: 12px; }
+.study-print-modal .study-print-chapters { max-height: 116px; }
+.study-print-modal .study-print-kps { max-height: 96px; overflow: auto; }
+.study-print-modal .study-print-card-picks { max-height: 96px; }
+.study-print-modal .study-v2-actions .btn { min-width: 88px; }
+@media (max-width: 760px) {
+  .study-print-modal { align-items: flex-end; padding: 0; }
+  .study-print-modal .study-v2-dialog {
+    width: 100%;
+    max-height: 90vh;
+    border-radius: 16px 16px 0 0;
+  }
+  .study-print-modal .study-print-scroll { padding: 18px 16px 4px; }
+  .study-print-modal .study-print-actions {
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  }
+  .study-print-modal .study-print-options,
+  .study-print-modal .study-print-checks { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .study-print-modal .study-print-row { display: grid; gap: 8px; }
+  .study-print-modal .study-print-row label { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); align-items: center; gap: 8px; }
+  .study-print-modal .study-print-row .study-v2-select { flex: 1 1 auto; min-width: 0; width: 100%; max-width: 100%; }
+}
