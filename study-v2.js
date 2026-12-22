@@ -383,9 +383,9 @@
       let wrongN = 0, favN = 0, noteN = 0, nbN = 0, examN = 0;
       try { wrongN = (typeof wrongSet !== 'undefined' && wrongSet.length) || 0; } catch (e) {}
       try { favN = (typeof favSet !== 'undefined' && favSet.length) || 0; } catch (e) {}
-      try { noteN = Object.keys(v2StorageGet('gaoshu_notes', {}) || {}).length; } catch (e) {}
+      try { noteN = Object.keys(v2StorageGet('gaoshu_user_notes_v2', {}) || {}).length; } catch (e) {}
       try { nbN = v2StorageGet('gaoshu_notebook_v2', []).length; } catch (e) {}
-      try { examN = v2StorageGet('gaoshu_exam_history', []).length; } catch (e) {}
+      try { examN = v2StorageGet('gaoshu_exam_history_v2', []).length; } catch (e) {}
       const last = localStorage.getItem('gaoshu_study_last_backup_v2') || '尚未导出';
       meta.textContent = '当前本机：错题 ' + wrongN + ' · 收藏 ' + favN + ' · 我的笔记 ' + noteN + ' · 电子错题本 ' + nbN + ' · 考试记录 ' + examN + ' ｜ 上次导出：' + last;
     }
