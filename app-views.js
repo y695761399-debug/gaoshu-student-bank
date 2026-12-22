@@ -343,11 +343,12 @@ function progressBattleHtml(mastered, total) {
 }
 function progressDashboardHtml() {
   const total = questions.length;
-  let mastered = 0, fuzzy = 0, unknown = 0;
+  let mastered = 0, fuzzy = 0, unknown = 0, pending = 0;
   const weak = {};
   questions.forEach(function (q) {
     const st = progressStateOf(q.id);
     if (st === 'mastered') mastered += 1;
+    else if (st === 'pending') pending += 1;
     else if (st === 'fuzzy') fuzzy += 1;
     else if (st === 'unknown') unknown += 1;
     const p = progressMap[q.id];
@@ -359,7 +360,7 @@ function progressDashboardHtml() {
   });
   const weakList = Object.keys(weak).map(function (ch) { return { name: ch, count: weak[ch] }; })
     .sort(function (a, b) { return b.count - a.count; }).slice(0, 3);
-  const untouched = Math.max(0, total - mastered - fuzzy - unknown);
+  const untouched = Math.max(0, total - mastered - pending - fuzzy - unknown);
   const dueCount = dueReviewItems().length;
   const uploadBankCount = uploadsAsQuestions().length;
   const weakHtml = weakList.length
@@ -372,9 +373,9 @@ function progressDashboardHtml() {
     '<div class="progress-head"><h2>学习进度</h2><span class="progress-total">内置题库共 ' + total + ' 题' + (uploadBankCount ? ' · 另有我的上传 ' + uploadBankCount + ' 道' : '') + '</span><a class="progress-more" href="#/review">今日复习' + (dueCount ? ' · ' + dueCount + ' 道 →' : ' →') + '</a></div>' +
     '<div class="progress-stats">' +
       '<div class="progress-stat mastered"><strong>' + mastered + '</strong><span>已掌握</span></div>' +
+      '<div class="progress-stat pending"><strong>' + pending + '</strong><span>待验证</span></div>' +
       '<div class="progress-stat fuzzy"><strong>' + fuzzy + '</strong><span>不太熟</span></div>' +
       '<div class="progress-stat review"><strong>' + unknown + '</strong><span>不会</span></div>' +
-      '<div class="progress-stat untouched"><strong>' + untouched + '</strong><span>未做</span></div>' +
     '</div>' +
     progressBattleHtml(mastered, total) +
     (typeof gameMiniHtml === 'function' ? gameMiniHtml() : '') +
@@ -747,10 +748,10 @@ function renderQuestionsView() {
   const uploadByChapter = {};
   uploads.forEach(function (q) { uploadByChapter[q.chapter] = (uploadByChapter[q.chapter] || 0) + 1; });
   const uncatUploads = uploadByChapter['未分类'] || 0;
-  const masteryCounts = { unknown: 0, fuzzy: 0, mastered: 0 };
+  const masteryCounts = { unknown: 0, fuzzy: 0, mastered: 0, pending: 0 };
   questions.forEach(function (q) {
     const m = masteryOf(q.id);
-    if (m === 'unknown' || m === 'fuzzy' || m === 'mastered') masteryCounts[m] += 1;
+    if (m === 'unknown' || m === 'fuzzy' || m === 'mastered' || m === 'pending') masteryCounts[m] += 1;
   });
   const chapterOptions = '<option value="">全部章节（' + totalQuestions + '）</option>' +
     chapters.map(function (c) {
@@ -773,6 +774,7 @@ function renderQuestionsView() {
       return '<option value="' + lv + '"' + (state.q.level === String(lv) ? ' selected' : '') + '>Lv.' + lv + '</option>';
     }).join('');
   const masteryOptions = '<option value=""' + (!state.q.mastery ? ' selected' : '') + '>全部掌握度</option>' +
+    '<option value="pending"' + (state.q.mastery === 'pending' ? ' selected' : '') + '>待验证（' + (masteryCounts.pending || 0) + '）</option>' +
     '<option value="unknown"' + (state.q.mastery === 'unknown' ? ' selected' : '') + '>不会（' + masteryCounts.unknown + '）</option>' +
     '<option value="fuzzy"' + (state.q.mastery === 'fuzzy' ? ' selected' : '') + '>不太熟（' + masteryCounts.fuzzy + '）</option>' +
     '<option value="mastered"' + (state.q.mastery === 'mastered' ? ' selected' : '') + '>会了（' + masteryCounts.mastered + '）</option>';

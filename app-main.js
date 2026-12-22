@@ -156,6 +156,7 @@ function render() {
   if (r.name === 'question' && typeof initQuestionDetailPlus === 'function') initQuestionDetailPlus(r.id);
   if (r.name === 'paper' && typeof paperBindPage === 'function') paperBindPage();
   updateMobileResumeBar();
+  if (typeof enhanceStudyV2 === 'function') enhanceStudyV2(r);
 }
 
 function init() {

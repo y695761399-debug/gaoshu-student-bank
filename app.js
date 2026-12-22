@@ -343,6 +343,7 @@ function reviewInfo(id) {
   const dueAt = rec ? Number(rec.dueAt) || 0 : 0;
   let due = false;
   if (mastery === 'mastered') due = !!dueAt && dueAt <= now;
+  else if (mastery === 'pending') due = true;
   else if (mastery === 'unknown' || mastery === 'fuzzy') due = true;
   else if (typeof isWrong === 'function' && isWrong(id)) due = true;
   const overdueDays = due && dueAt ? Math.max(0, Math.floor((now - dueAt) / REVIEW_DAY_MS)) : 0;
@@ -424,24 +425,26 @@ function reviewKnowledgePoints(items, limit) {
     return { note: note, weakCount: score[id] || 0, questions: recs.slice(0, 3), uploadCount: uploads.length, dueCount: dueCount };
   });
 }
-function recordMastery(id, level) {
+function recordMastery(id, level, opts) {
   // level: mastered（会了） / fuzzy（不太熟） / unknown（不会）
   if (!qById[id]) return;
   if (level !== 'mastered' && level !== 'fuzzy' && level !== 'unknown') return;
+  const verified = !!(opts && opts.verified === true);
   const now = Date.now();
   const old = progressMap[id] || { attempts: 0, correctCount: 0 };
   old.attempts = (old.attempts || 0) + 1;
   if (level === 'mastered') old.correctCount = (old.correctCount || 0) + 1;
   old.mastery = level;
+  old.verified = level === 'mastered' ? verified : false;
   old.lastResult = level === 'mastered' ? 'correct' : 'wrong';
   old.lastReviewAt = now;
   scheduleReviewRecord(old, level, now);
   progressMap[id] = old;
   saveProgress();
-  if (typeof plusOnMastery === 'function') plusOnMastery(id, level);
+  if (typeof plusOnMastery === 'function' && (level !== 'mastered' || verified)) plusOnMastery(id, level);
 }
 function recordQuestionResult(id, ok) {
-  recordMastery(id, ok ? 'mastered' : 'unknown');
+  recordMastery(id, ok ? 'mastered' : 'unknown', { verified: !!ok });
 }
 function selectedChoiceOf(id) {
   const p = progressMap[id];
@@ -457,6 +460,7 @@ function recordChoiceSelection(id, letter) {
   if (ok) old.correctCount = (old.correctCount || 0) + 1;
   old.choice = letter;
   old.mastery = ok ? 'mastered' : 'unknown';
+  old.verified = !!ok;
   old.lastResult = ok ? 'correct' : 'wrong';
   old.lastReviewAt = now;
   scheduleReviewRecord(old, ok ? 'mastered' : 'unknown', now);
@@ -472,8 +476,9 @@ function recordChoiceSelection(id, letter) {
 function masteryOf(id) {
   const p = progressMap[id];
   if (!p) return '';
-  if (p.mastery === 'mastered' || p.mastery === 'fuzzy' || p.mastery === 'unknown') return p.mastery;
-  if (p.lastResult === 'correct') return 'mastered';
+  if (p.mastery === 'mastered') return p.verified === true ? 'mastered' : 'pending';
+  if (p.mastery === 'fuzzy' || p.mastery === 'unknown') return p.mastery;
+  if (p.lastResult === 'correct') return p.verified === true ? 'mastered' : 'pending';
   if (p.lastResult === 'wrong') return 'unknown';
   return '';
 }
@@ -486,6 +491,7 @@ function progressStateOf(id) {
 function masteryLabel(id) {
   const m = masteryOf(id);
   if (m === 'mastered') return '✓ 会了';
+  if (m === 'pending') return '⏳ 待验证';
   if (m === 'fuzzy') return '◐ 不太熟';
   if (m === 'unknown') return '✗ 不会';
   if (typeof isWrong === 'function' && isWrong(id)) return '✗ 待复习';

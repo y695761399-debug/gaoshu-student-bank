@@ -14,8 +14,8 @@
     (function () {
       var host = location.hostname;
       var online = location.protocol === 'https:' && host === 'y695761399-debug.github.io';
-      var commit = '29321049ca72202e5bb7f339fbb85d12e65f9f9b';
-      var ver = '202612220938';
+      var commit = '@@GAOSHU_COMMIT@@';
+      var ver = '202612221827';
       window.__GAOSHU_VER__ = ver;
       window.__GAOSHU_BASE__ = online
         ? 'https://cdn.jsdelivr.net/gh/y695761399-debug/gaoshu-student-bank@' + commit + '/'
@@ -277,7 +277,7 @@
       var parallelFiles = [
         'app.js', 'app-views.js', 'app-sidebar.js', 'app-notes.js',
         'app-exam.js', 'app-upload.js', 'app-collect.js', 'app-theme.js', 'app-ai.js', 'app-ui.js',
-        'app-plus.js'
+        'app-plus.js', 'study-v2.js'
       ];
       Promise.all(coreFiles.map(function (file) { return load(file + '?v=' + ver); })).then(function (coreOk) {
         if (!coreOk[0]) {
